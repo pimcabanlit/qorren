@@ -142,6 +142,9 @@ Confluence optional; see [architecture.md](architecture.md)).
 | 2026-11-15 | Spike: migration time on Forge (`forge logs -e development`) | The installed trigger queued the job at 07:51:59Z; the consumer started at 07:52:01 and logged "finished on attempt 1: 58 applied by this run" at 07:52:34. **34 seconds** for all 58 tables, with no DDL rate-limit retries |
 | 2026-11-15 | Jira > Apps > Qorren on qorren-dev, opened by Pim | The global page shows the "No plant data yet" empty state, so setup reported done. Jira prints the module title above the page, so the pages no longer add their own heading (redeployed as 2.1.0, a minor version: no reinstall) |
 | 2026-11-15 | Rovo on qorren-dev, checked by Pim in admin.atlassian.com > AI and Rovo | The organisation has Rovo (Overview: 0 credits used). Access: "Rovo features are available for all apps", with an empty blocklist. Jira's top bar showed no Chat button at the time; the Rovo spike checks from inside the app with `rovo.isEnabled()` |
+| 2026-11-15 | `forge deploy -e development` of PR #10 (spikes) | Version 2.2.0, a minor version (no new scopes), so no reinstall |
+| 2026-11-15 | Spike: platform check on qorren-dev (admin page > Run platform checks, `forge logs -e development`) | All 8 steps ok. **`INSERT ... ON DUPLICATE KEY UPDATE` is allowed** by the query policy (119 ms). An engine-sized run's SQL took **519 ms**: 30 orders written (39 ms), read and planned (81 ms), 150 operations written in multi-row inserts of 50 with a scenario and a KPI (359 ms), read back by index (40 ms). The consumer then stayed busy for 180 s with 12 SQL calls, the last 181 s into the job. 183 test rows deleted |
+| 2026-11-15 | `rovo.isEnabled()` on the Qorren admin page | **false**, although admin shows Rovo for the organisation with no app blocked. To be resolved with Pim before the agent can be tried |
 
 ## Spikes to run in Phase 1
 
@@ -159,10 +162,10 @@ raw Cypher.
 
 | Question | Why it matters |
 | --- | --- |
-| Does the Forge SQL query policy allow `INSERT ... ON DUPLICATE KEY UPDATE`? | Raw-to-core upserts; otherwise `SELECT` then `INSERT` or `UPDATE` |
+| Does the Forge SQL query policy allow `INSERT ... ON DUPLICATE KEY UPDATE`? **Answered: yes** (Verified) | Raw-to-core upserts; otherwise `SELECT` then `INSERT` or `UPDATE` |
 | How long does `migrationRunner` take for all 58 tables on a fresh install? **Answered: 34 seconds** (Verified) | The "Setting up" state, and the judge's first impression |
-| How long does a 30-order engine run take in a consumer, with its SQL reads and writes? | Whether one job is enough or each strategy needs its own |
-| Is Rovo activated on qorren-dev (**yes**, Verified), and does a minimal agent with one action answer? | The Best Agents prize and the demo |
+| How long does a 30-order engine run take in a consumer, with its SQL reads and writes? **Answered: about half a second of SQL; a consumer ran 3 minutes with SQL throughout** (Verified). One job is enough | Whether one job is enough or each strategy needs its own |
+| Is Rovo activated on qorren-dev, and does a minimal agent with one action answer? **Open**: Rovo is available to the organisation, but `rovo.isEnabled()` says false on the site (Verified) | The Best Agents prize and the demo |
 | From a Jira install, what does the Teamwork Graph API return for an issue and a page, and does it need an org admin step? | The Teamwork Graph prize, and the setup instructions |
 
 ## Lessons learned
