@@ -77,6 +77,11 @@ permissions:
   scopes:
     # Forge KVS, for the setup record (src/setup/record.ts) and, later, app settings.
     - storage:app
+    # Teamwork Graph reads, made as the signed-in user (src/spikes/teamwork-graph.ts): the user the
+    # traversal starts from, and the Jira work items and Confluence pages it returns. Read-only.
+    - read:graph:user:atlassian
+    - read:graph:issue:jira
+    - read:graph:page:confluence
 app:
   runtime:
     name: nodejs24.x

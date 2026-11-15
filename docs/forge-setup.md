@@ -21,9 +21,9 @@ New to Atlassian? Three terms used throughout:
 | Development site | `qorren-dev.atlassian.net` (free cloud developer site with Jira and Confluence) |
 | Demo site (Rovo) | `one-atlas-cfcv.atlassian.net`, from `forge site provision` on Nov 15 with Pim's go-ahead: enterprise Jira, Confluence and Rovo with sample data, free, expires Feb 13, 2027. Qorren's development environment is installed in its Jira. Used to try the Rovo agent, because qorren-dev has no Rovo (lesson 16) |
 | App | `qorren`, registered with `forge create` on Nov 15 (blank template, files in `app/`). App ID is in `app/manifest.yml` |
-| Manifest (Phase 1) | Jira required, Confluence optional; `jira:globalPage`, `jira:adminPage`, `sql`, a lifecycle `trigger`, a `consumer` on the `qorren-jobs` queue (900-second timeout); one scope, `storage:app`. Code in TypeScript, UI Kit only |
+| Manifest (Phase 1) | Jira required, Confluence optional; `jira:globalPage`, `jira:adminPage`, `sql`, a lifecycle `trigger`, a `consumer` on the `qorren-jobs` queue (900-second timeout), a spike `rovo:agent` with one `action`; scopes `storage:app` and, for the Teamwork Graph spike, `read:graph:user:atlassian`, `read:graph:issue:jira` and `read:graph:page:confluence`. Code in TypeScript, UI Kit only |
 | Forge terms | Accepted by `forge create --accept-terms` on Nov 15, with Pim's approval. They include agreeing to be billed for usage beyond the free allowance |
-| Deployed | Development environment, version 2.0.0, deployed Nov 15 with Pim's go-ahead (PR #9's branch). Installed in Jira on qorren-dev. Staging and production: nothing yet |
+| Deployed | Development environment, version 3.0.0 (PR #11's branch), deployed Nov 15 with Pim's go-ahead; a major version because of the new read:graph scopes. Installed in Jira on qorren-dev and on the demo site, both upgraded with `forge install --upgrade`. Staging and production: nothing yet |
 | Runtime in the manifest | `nodejs24.x`, 256 MB, arm64 (from the template) |
 | Forge CLI | 15.1.0 (the current release on Nov 15) |
 | Node.js | 22 in the repo (`.nvmrc`); 22.23.4 in the cloud sessions |
@@ -44,6 +44,7 @@ The cloud environment's network policy must allow:
 | `*.atlassian.com` | Forge CLI, developer console, Forge and Design System MCP servers, the dev site |
 | `forge-templates-bifrost.prod-east.frontend.public.atl-paas.net` | `forge create` downloads templates from here; `*.atlassian.com` does not cover it |
 | `forge-node-runtime.prod-east.frontend.public.atl-paas.net` | `forge deploy` downloads the Forge runtime wrapper from here while packaging |
+| `one-atlas-cfcv.atlassian.net` | The demo site: checking Teamwork Graph queries against its schema (`*.atlassian.com` does not cover `*.atlassian.net`). Added Nov 15 with Pim's approval |
 | `registry.npmjs.org` | Installing the Forge CLI and app dependencies |
 
 ## Set it up again
@@ -148,6 +149,10 @@ Confluence optional; see [architecture.md](architecture.md)).
 | 2026-11-15 | `rovo.isEnabled()` on the Qorren admin page | **false**, although admin shows Rovo for the organisation with no app blocked. To be resolved with Pim before the agent can be tried |
 | 2026-11-15 | `forge site provision`, then `forge install -e development --site one-atlas-cfcv.atlassian.net --product jira` | Demo site active (expires 2027-02-13). Second fresh install: the installed trigger queued the migration at 08:29:19Z and it finished at 08:29:43 on attempt 1, 58 applied (**23 seconds**) |
 | 2026-11-15 | Spike: Rovo agent on the demo site, tried by Pim (Ask Rovo > Qorren (spike) > "Is Qorren set up on this site?") | The admin page shows "Rovo on this site: on". The agent called the action (`[qorren-rovo] Action get-qorren-setup-status called` at 08:33:44Z) and answered that all 58 tables are ready and no plant data is loaded. Rovo also suggested follow-up questions |
+| 2026-11-15 | Teamwork Graph from a cloud session against the demo site, with the Forge CLI's API token | The schema (`/gateway/api/graphql/twg/schema`) is readable, and the spike's `atlassianUserWorkQuery` query passes validation (a misspelt field is rejected). The data itself can't be read this way: the gateway treats the API token as unauthenticated for graph data, and the persisted-query registration endpoint answers 401 (lesson 17) |
+| 2026-11-15 | `forge deploy -e development --approve MAJOR_VERSION_RULE` of PR #11, then `forge install --upgrade -e development --site <site> --product jira` on the demo site and qorren-dev | Version 3.0.0. The deploy refuses a major version until `--approve MAJOR_VERSION_RULE` is passed. Both upgrades completed from the CLI; each printed that the app's scopes span several products and suggested `forge install -p Confluence` on the same site |
+| 2026-11-15 | A second migration run on Forge: the `avi:forge:upgraded:app` events from those upgrades | Both sites: the trigger queued the migration, and the consumer logged "finished on attempt 1: **0 applied** by this run" in under a second (08:49:05 to 08:49:06Z, and 08:49:16 to 08:49:17Z). A second run changes nothing |
+| 2026-11-15 | Spike: Teamwork Graph on the demo site, run by Pim (Qorren admin > Run Teamwork Graph check, version 3.1.0) | `echo` answered (324 ms). The curated `atlassianUserWorkQuery`, read as Pim through `requestTeamworkGraph`, returned 4 pages of 25 in 9.8 s: 4 Jira work items, 10 Confluence pages, 48 Atlassian projects and 34 goals. It included a test issue (DESIGN-8) and a test page created through the REST API a few minutes earlier, so new items reach the graph within minutes. Confluence pages came back although Qorren is installed only in Jira. The same issue can appear more than once (one row per relationship, such as created and viewed), so callers must de-duplicate. Before Pim had created anything, the first page was 25 projects and nothing else |
 
 ## Spikes to run in Phase 1
 
@@ -159,9 +164,12 @@ reads and writes (150 scheduled operations in multi-row inserts), then keeps the
 minutes with a SQL call every 15 seconds, and deletes every test row. The results show on the admin page
 and in `forge logs`. The same panel shows whether Rovo is on for the site (`rovo.isEnabled()`). The Rovo
 question: Jira > **Chat** > browse agents > **Qorren (spike)**, ask "Is Qorren set up on this site?",
-and look for `[qorren-rovo]` in `forge logs`. The Teamwork Graph question needs a registered
-(persisted) query, so it has its own PR: calls run only as the user (`asUser`), and new apps can't send
-raw Cypher.
+and look for `[qorren-rovo]` in `forge logs`. The Teamwork Graph question: admin page > **Run Teamwork
+Graph check**. It runs in the browser as the signed-in admin (Teamwork Graph calls only run as a user):
+an `echo` to test the connection, then the curated `atlassianUserWorkQuery` for that admin's recent work,
+counting the Jira work items and Confluence pages that come back. Curated queries need no registration;
+new apps can't send raw Cypher, and a persisted query can only be registered from a browser (lesson 17).
+The results show on the page and in the browser console as `[qorren-twg]`.
 
 | Question | Why it matters |
 | --- | --- |
@@ -169,7 +177,7 @@ raw Cypher.
 | How long does `migrationRunner` take for all 58 tables on a fresh install? **Answered: 34 seconds** (Verified) | The "Setting up" state, and the judge's first impression |
 | How long does a 30-order engine run take in a consumer, with its SQL reads and writes? **Answered: about half a second of SQL; a consumer ran 3 minutes with SQL throughout** (Verified). One job is enough | Whether one job is enough or each strategy needs its own |
 | Is Rovo activated on qorren-dev, and does a minimal agent with one action answer? **Answered**: not on qorren-dev (lesson 16); on the demo site it is, and the agent called its action and answered (Verified) | The Best Agents prize and the demo |
-| From a Jira install, what does the Teamwork Graph API return for an issue and a page, and does it need an org admin step? | The Teamwork Graph prize, and the setup instructions |
+| From a Jira install, what does the Teamwork Graph API return for an issue and a page, and does it need an org admin step? **Answered**: from the Jira-only install, the admin's own Jira work items and Confluence pages come back with their key, summary and title, with no Confluence install; the three `read:graph` scopes are approved at install or upgrade by an org admin (Verified). Each page of 25 took about 2.5 s | The Teamwork Graph prize, and the setup instructions |
 
 ## Lessons learned
 
@@ -191,6 +199,7 @@ raw Cypher.
 | 14 | `forge deploy` failed: "TypeScript emitted no output for src/index.ts" | Forge bundles with `ts-loader`, which obeys `noEmit` in `tsconfig.json` | Keep `noEmit` out of `tsconfig.json`; the `typecheck` script passes `--noEmit` itself |
 | 15 | `forge deploy` failed in a cloud session: `getaddrinfo ENOTFOUND forge-node-runtime.prod-east...` | The packager fetches the runtime wrapper with Node's plain `https` module, which ignores the session proxy, and the host was not on the allowlist | Allowed the host (Network access, above) and ran the deploy with `NODE_USE_ENV_PROXY=1` (Node 22.21 or later) so Node uses the proxy |
 | 16 | `rovo.isEnabled()` false on qorren-dev, and no "Ask Rovo" button in Jira, although admin > AI and Rovo shows the organisation with no app blocked | The free developer site doesn't have Rovo switched on for its Jira | `forge site provision` gives a free demo development site (enterprise Jira, Confluence and Rovo, sample data, 90 days, one per developer); install with `forge install --demo-site`. Pim chose the demo site: `one-atlas-cfcv.atlassian.net`, where Rovo is on |
+| 17 | Registering a persisted Teamwork Graph query with `POST /gateway/api/twg/cypher-queries` and the API token failed: 401, `x-failure-category: FAILURE_CLIENT_AUTH_MISMATCH` | The endpoint takes a browser session of an app contributor, not an API token; graph reads over basic auth are also refused ("UNAUTHENTICATED is not allowed in service graph_store") | Use curated queries where they fit (no registration). A persisted query is registered by Pim, signed in, in TWG Labs (`https://teamwork-graph.atlassian.com/query-builder`), and its `queryKey` goes in the code |
 
 ## Observed cost
 
@@ -205,9 +214,11 @@ Checked in the developer console at the end of each phase from Phase 2 on.
 - [ ] Node.js 22 in `.nvmrc` against `nodejs24.x` in the manifest: choose one (the runtime is a High-risk
       manifest change, so it gets its own PR)
 - [ ] Add the Forge CLI install to the cloud setup script (lesson 10)
-- [ ] Activate Rovo on qorren-dev if it is not active
-- [ ] Run the Phase 1 spikes above
-- [ ] First deploy and install on qorren-dev (needs Pim's go-ahead)
+- [x] Rovo: not on qorren-dev; the demo site has it (lesson 16)
+- [x] Run the Phase 1 spikes above
+- [x] First deploy and install on qorren-dev (needs Pim's go-ahead)
+- [ ] Delete the two test items on the demo site (DESIGN-8 and the Marketing page "Qorren test: Teamwork Graph check") once they are no longer useful
+- [ ] A persisted Cypher query for pages linked to a disruption issue, registered by Pim in TWG Labs, if Phase 4 needs it (lesson 17)
 - [ ] A second, clean site for the fresh-install test
 - [ ] Production deploy and the sharing link (needs Pim's go-ahead)
 - [x] CI workflow for lint, type check and tests (never deploys): `.github/workflows/ci.yml`

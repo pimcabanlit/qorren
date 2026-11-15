@@ -74,7 +74,7 @@ the authority; this is a working summary.
 | Prize | Eligibility in the rules | Status | Qorren's plan | Phase |
 | --- | --- | --- | --- | --- |
 | Best Agents (Rovo / assignable agents) | A Forge app with `rovo:agent`, `rovo:agentConnector`, or reusable `rovo:skill` and `rovo:action` modules other agents can call | In progress | **Core.** A spike agent with one read-only action answers on the Rovo demo site (Phase 1); the "Qorren planner" `rovo:agent` and ten `action` modules, reusable by other agents: a code-built disruption brief, memory of similar past decisions, a what-if loop checked by the engine, and visible steps | 4 |
-| Best apps with Teamwork Graph integration | Connects data into the graph and/or consumes data from the Teamwork Graph API | Not started | **Core.** Reads related issues, pages and people for a disruption through the Teamwork Graph API. Stretch: a `graph:connector` for orders and work centers | 4 |
+| Best apps with Teamwork Graph integration | Connects data into the graph and/or consumes data from the Teamwork Graph API | In progress | **Core.** A Phase 1 spike reads the admin's Jira work items and Confluence pages through a curated query (`requestTeamworkGraph`, three `read:graph` scopes). Reads related issues, pages and people for a disruption through the Teamwork Graph API. Stretch: a `graph:connector` for orders and work centers | 4 |
 | Best app with Atlassian MCP | A Forge app exposing tools through the Atlassian MCP server with `rovo:mcp` (optionally with skill.md files) | Not started | **Stretch.** `rovo:mcp` exposing the read actions | 5 |
 | Best Marketplace published app | Published to Marketplace or submitted for listing | Not planned | A Jira plus Confluence app can only be listed as paid; not worth the time before the deadline | — |
 
@@ -98,9 +98,9 @@ Things judges did not ask for, built because they make Qorren trustworthy:
 
 In order of risk to the submission:
 
-1. **Nothing is deployed.** The first deploy and install on qorren-dev (Phase 1) need Pim's go-ahead.
-2. **Rovo activation and Teamwork Graph access** on qorren-dev and on a judge's site are unproven;
-   Phase 1 spikes answer them, and the setup instructions must cover them.
-3. **Fresh-install path** (schema setup, Jira project setup, empty states) is the most likely thing to
+1. **Rovo and Teamwork Graph on a judge's site.** Both work on the demo site (Phase 1 spikes), but
+   qorren-dev has no Rovo, and the `read:graph` scopes need an org admin to approve them. The setup
+   instructions must say so, and Phase 5 checks them on a clean site.
+2. **Fresh-install path** (schema setup, Jira project setup, empty states) is the most likely thing to
    fail for a judge; Phase 5 tests it on a clean site.
-4. **The video and submission text** are all in Phase 6, after the feature freeze on Dec 14.
+3. **The video and submission text** are all in Phase 6, after the feature freeze on Dec 14.
