@@ -1,0 +1,13 @@
+{
+  "extraKnownMarketplaces": {
+    "atlassian-forge-skills": {
+      "source": {
+        "source": "github",
+        "repo": "atlassian/forge-skills"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "forge-skills@atlassian-forge-skills": true
+  }
+}
