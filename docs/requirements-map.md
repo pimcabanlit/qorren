@@ -98,9 +98,9 @@ Things judges did not ask for, built because they make Qorren trustworthy:
 
 In order of risk to the submission:
 
-1. **Nothing is deployed.** The first deploy and install on qorren-dev (Phase 1) need Pim's go-ahead.
-2. **Rovo activation and Teamwork Graph access** on qorren-dev and on a judge's site are unproven;
-   Phase 1 spikes answer them, and the setup instructions must cover them.
-3. **Fresh-install path** (schema setup, Jira project setup, empty states) is the most likely thing to
+1. **Rovo and Teamwork Graph on a judge's site.** Both work on the demo site (Phase 1 spikes), but
+   qorren-dev has no Rovo, and the `read:graph` scopes need an org admin to approve them. The setup
+   instructions must say so, and Phase 5 checks them on a clean site.
+2. **Fresh-install path** (schema setup, Jira project setup, empty states) is the most likely thing to
    fail for a judge; Phase 5 tests it on a clean site.
-4. **The video and submission text** are all in Phase 6, after the feature freeze on Dec 14.
+3. **The video and submission text** are all in Phase 6, after the feature freeze on Dec 14.
