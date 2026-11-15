@@ -11,7 +11,8 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "check": "npm run lint && npm run typecheck && npm run test"
+    "check": "npm run lint && npm run typecheck && npm run test",
+    "sample:embed": "node scripts/embed-sample-plant.mjs"
   },
   "dependencies": {
     "@forge/bridge": "7.3.0",
@@ -27,6 +28,7 @@
     "@types/node": "24.19.2",
     "@types/react": "18.3.31",
     "eslint": "10.15.0",
+    "mysql2": "3.24.6",
     "typescript": "6.0.3",
     "typescript-eslint": "8.72.2",
     "vitest": "5.1.0"

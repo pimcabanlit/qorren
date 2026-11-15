@@ -3,12 +3,17 @@
 import { randomUUID } from 'node:crypto';
 import { InvocationError, InvocationErrorCode, type AsyncEvent } from '@forge/events';
 import { sql } from '@forge/sql';
+import { forgeExecute } from '../data/db';
+import { runDataJob, type JobFile } from '../data/job';
+import { writeDataRun } from '../data/job-record';
 import { LATEST_MIGRATION, applyMigrations, schemaRunner } from '../db/migrate';
+import { SAMPLE_PLANT_FILES } from '../sample/files.generated';
+import type { FileImportResult } from '../shared/data';
 import { updateRunRecord } from '../setup/record';
 import { describeError } from '../setup/status';
 import { runPlatformCheck } from '../spikes/platform-check';
 import { readPlatformCheck, writePlatformCheck } from '../spikes/record';
-import type { JobBody } from './queue';
+import type { DataJobBody, JobBody } from './queue';
 
 /**
  * Stop retrying inside one invocation well before the 900-second function timeout: the last attempt
@@ -19,6 +24,12 @@ const MIGRATION_BUDGET_MS = 11 * 60 * 1000;
 const RETRY_DELAY_MS = 20 * 1000;
 /** After this many platform retries of the same event, give up and show the failure. */
 const MAX_EVENT_RETRIES = 3;
+/**
+ * A data job that throws hit the database or the platform, not the data (file problems are results).
+ * It is retried twice; the retry skips files already imported (same content hash).
+ */
+const MAX_DATA_JOB_RETRIES = 2;
+const DATA_RETRY_AFTER_SECONDS = 30;
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 const log = (line: string) => console.log(`[qorren-jobs] ${line}`);
@@ -30,6 +41,9 @@ export async function handler(event: AsyncEvent<JobBody>): Promise<InvocationErr
       return migrateSchema(event, body.reason);
     case 'PLATFORM_CHECK':
       return platformCheck(body.holdSeconds);
+    case 'LOAD_SAMPLE_PLANT':
+    case 'IMPORT_CSV':
+      return dataJob(event, body);
     default:
       // A job type this version does not know (for example, pushed by a newer version just before a
       // rollback). Retrying would not help, so it is logged and dropped.
@@ -67,6 +81,37 @@ async function migrateSchema(event: AsyncEvent<JobBody>, reason: string): Promis
     // Out of retries: record the failure so the screens show it and an admin can run setup again.
     log(`Schema migration failed for good: ${message}`);
     await updateRunRecord({ lastError: message, failedAt: new Date().toISOString() });
+  }
+}
+
+async function dataJob(event: AsyncEvent<JobBody>, body: DataJobBody): Promise<InvocationError | void> {
+  const retryCount = event.retryContext?.retryCount ?? 0;
+  const startedAt = new Date().toISOString();
+  let results: FileImportResult[] = [];
+  log(`Data job ${body.type} started (retry ${retryCount})`);
+  await writeDataRun({ startedAt, results });
+  try {
+    const files: JobFile[] =
+      body.type === 'LOAD_SAMPLE_PLANT' ? [...SAMPLE_PLANT_FILES] : [{ table: body.table, fileName: body.fileName, text: body.text }];
+    results = await runDataJob(forgeExecute, files, {
+      sourceSystem: body.type === 'LOAD_SAMPLE_PLANT' ? 'SAMPLE' : 'CSV',
+      startedBy: body.startedBy,
+      onProgress: async (done) => {
+        results = [...done];
+        await writeDataRun({ startedAt, results });
+      },
+    });
+    await writeDataRun({ startedAt, finishedAt: new Date().toISOString(), results });
+    // Counts only: file names and contents stay out of the logs.
+    log(`Data job ${body.type} finished: ${results.map((r) => `${r.table} ${r.outcome} ${r.accepted}/${r.received}`).join(', ')}`);
+  } catch (error) {
+    const message = describeError(error);
+    if (retryCount < MAX_DATA_JOB_RETRIES) {
+      log(`Data job ${body.type} will be retried by the platform: ${message}`);
+      return new InvocationError({ retryAfter: DATA_RETRY_AFTER_SECONDS, retryReason: InvocationErrorCode.FUNCTION_RETRY_REQUEST });
+    }
+    log(`Data job ${body.type} failed for good: ${message}`);
+    await writeDataRun({ startedAt, results, error: message, failedAt: new Date().toISOString() });
   }
 }
 

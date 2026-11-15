@@ -214,6 +214,12 @@ Checked in the developer console at the end of each phase from Phase 2 on.
 - [x] Node.js 22 in `.nvmrc` against `nodejs24.x` in the manifest: Pim chose 24 everywhere (Nov 15), so only
       `.nvmrc`, `engines` and `@types/node` changed; the manifest stays as it is
 - [ ] Add the Forge CLI install to the cloud setup script (lesson 10)
+- [ ] Phase 2 on qorren-dev (needs Pim's go-ahead): deploy as a minor version (no manifest change), load the
+      sample plant from the admin page, check the Qorren page shows its 30 orders, 18 imports and no issues
+- [ ] Indexes for lookups that scan as data grows (none matter at sample size): `system_data_quality_issue`
+      by `import_batch_id`, raw BOM and routing headers by `source_record_id`. Needs a migration and a
+      data dictionary change
+- [ ] The integration tests (`app/test/integration/`) need a local TiDB; CI does not run them yet
 - [x] Rovo: not on qorren-dev; the demo site has it (lesson 16)
 - [x] Run the Phase 1 spikes above
 - [x] First deploy and install on qorren-dev (needs Pim's go-ahead)

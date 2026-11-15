@@ -112,7 +112,8 @@ rows can be kept unchanged forever.
 
 ### Plant and resources
 
-**raw_plant** (ERP or CSV; one row per plant). Natural key: plant code.
+**raw_plant** (ERP or CSV; one row per plant). No natural key column: the file gives the plant code as
+`source_record_id`.
 
 | Column | SQL type | Null? | Description |
 | --- | --- | --- | --- |
@@ -253,8 +254,8 @@ consumable). Natural key: `item_code`.
 
 ### Demand and production
 
-**raw_customer_order_line** (ERP; one row per customer order line). Natural key:
-`customer_order_id|line_number`.
+**raw_customer_order_line** (ERP; one row per customer order line). No natural key column (there is no
+line number column): the file gives each line's ID as `source_record_id`, such as `SO-5001-1`.
 
 | Column | SQL type | Null? | Description |
 | --- | --- | --- | --- |
@@ -319,8 +320,8 @@ change from the existing plan" KPI is measured against it.
 | `blocked_qty` | DECIMAL(18,4) | No | Quality-held or blocked stock |
 | `snapshot_time` | DATETIME | No | Snapshot time, UTC |
 
-**raw_purchase_order_line** (ERP; one row per purchased item line). Natural key:
-`purchase_order_id|line_number`.
+**raw_purchase_order_line** (ERP; one row per purchased item line). No natural key column (there is no
+line number column): the file gives each line's ID as `source_record_id`, such as `POL-3001`.
 
 | Column | SQL type | Null? | Description |
 | --- | --- | --- | --- |
@@ -333,7 +334,8 @@ change from the existing plan" KPI is measured against it.
 | `expected_delivery_date` | DATETIME | No | Expected receipt time, UTC |
 | `status` | VARCHAR(32) | No | `OPEN`, `PARTIALLY_RECEIVED`, `CLOSED`, `CANCELLED` |
 
-**raw_equipment_downtime** (MES or Jira; one row per downtime event). Natural key: the source's event ID.
+**raw_equipment_downtime** (MES or Jira; one row per downtime event). No natural key column: the file
+gives the source's event ID as `source_record_id`.
 
 | Column | SQL type | Null? | Description |
 | --- | --- | --- | --- |
@@ -367,6 +369,8 @@ stays in raw: `import_batch_id` says which raw row is behind the current values.
 the exception: each snapshot is its own core row, and old snapshots are kept.
 
 Only `ACTIVE` BOM and routing versions whose validity covers the planning start are promoted to core.
+**Phase 2:** until the engine has a planning horizon, the import's UTC date stands in for the planning
+start.
 
 ### Plant and resources
 
@@ -1219,22 +1223,82 @@ the `save-investigation-summary` action, and before Qorren shows it on the disru
 issue panel, code compares every number in it with the figures logged for that disruption and marks any
 number that is not among them.
 
+## The CSV import
+
+Every file, the sample plant's included, goes through the same import (`app/src/data/`). One file fills
+one raw table and becomes one `system_import_batch`.
+
+**File format.** UTF-8 text (a byte order mark is fine), comma separated, with a header row naming the
+raw table's own columns in any order, lower or upper case. Values with commas, quotes or line breaks are
+quoted (RFC 4180). Columns the table does not have are kept in `row_payload` and otherwise ignored.
+`source_record_id` and `source_updated_at` are optional columns, except where a table has no natural key
+(plants, customer order lines, purchase order lines, downtime), where `source_record_id` is required.
+An empty value is NULL.
+
+| Type | Written as |
+| --- | --- |
+| `DATE` | `2026-12-08` |
+| `DATETIME` | `2026-12-08 06:00`, `2026-12-08T06:00:00`, or with a zone (`Z`, `+08:00`). Without a zone it is UTC. Stored in UTC |
+| `DECIMAL` | Plain digits, at most the column's decimal places (`1.05`, never `1,05` or `1e3`); never rounded |
+| `INT` | Whole numbers |
+| `BOOLEAN` | `true`/`false`, `yes`/`no`, `1`/`0` |
+
+**Limits.** An upload from the admin page is at most 90 KB: it travels inside one background job event
+(Forge allows 100 KB). Larger data is split into several files of the same table.
+
+**Steps of one file.** (1) A file with the same SHA-256 already imported into the same table with a
+`COMPLETED` batch is skipped and reported. A batch for that file left `PROCESSING` by a failed attempt is
+marked `FAILED` first. (2) The file is parsed; a file that can't be read (no header, a required column
+missing, broken quoting) gets a `FAILED` batch and one issue. (3) The batch is inserted as
+`PROCESSING`, then the rows that can be stored are inserted into the raw table. (4) The validation rules
+below run on the stored rows. (5) Valid rows are upserted into core, then their source-ID mappings, then
+the issues are written. (6) The batch gets its counts and `COMPLETED`. Files of one job run in the order
+of the raw tables in this document, so each finds the records it refers to.
+
+**Internal IDs.** A core row's ID is derived from its entity and business key (a name-based UUID,
+version 8, from SHA-256), so a retried import, or the same record from another source system, always lands
+on the same core row. Raw rows, batches and issues get random UUIDs.
+
+**References.** A raw column such as `item_id` holds the source's ID. It resolves through
+`system_integration_mapping` (`target_system = SOURCE`): a mapping from the same source system wins;
+otherwise a mapping from exactly one other source system is used; two or more is ambiguous and the row is
+rejected. Mappings are written for plants, lines, work centers, machines, items, routing operations,
+customer order lines, production orders and purchase order lines. Production orders are found by
+`order_number` (a parent order in the same plant, in core or in the same file).
+
+**BOM and routing headers** have no core table. Their lines resolve the header from raw: the latest
+`COMPLETED` batch's row for that `source_record_id` (same source system first), checked again with the
+header rules. Lines of a version that is not current (see Core tables) are accepted but stay in raw, with
+no issue. A header changed later does not change core lines until the lines are imported again.
+
+**Operations with no machine.** After a job's files, every routing operation in core with no machine
+listed gets every `ACTIVE` machine of its work center at `efficiency_factor` 1 and `is_primary` false,
+with `source_record_id` `DEFAULTED|<operation's source ID>|<equipment_code>`, and a `DEFAULTED` warning on
+the batch that imported the operation. Importing machines for that operation later removes the defaulted
+rows first.
+
 ## Validation rules
 
 Run by the raw-to-core transform before any calculation sees the data. **Reject** keeps the raw row but
 does not promote it, and records an `ERROR` quality issue. **Flag** promotes it and records a `WARNING`.
+A value the raw column can't hold (text in a number column, an impossible date, a value too long) is
+checked first, when the file is parsed: that row is rejected **and not stored in raw**, because the typed
+raw table would refuse it. Its issue keeps the line number, and `records_received` still counts it.
 
 | Level | Rule | Action |
 | --- | --- | --- |
+| Row | Every value parses as its column's type and fits its length; one row per `source_record_id` in a file | Reject (not stored in raw) |
 | Row | Required columns present; status and type values in their lists | Reject |
 | Row | Quantities ≥ 0; `scrap_factor` from 0 to less than 1; `efficiency_factor` above 0 and at most 2; durations ≥ 0 | Reject |
 | Row | `shift_end` after `shift_start`; `available_minutes` ≤ shift length − breaks | Reject |
 | Row | Downtime `end_time`, when set, after `start_time` | Reject |
+| Row | `priority` ≥ 1; a BOM or routing version's `effective_to`, when set, after its `effective_from`; a plant's `timezone` is an IANA zone | Reject |
 | Row | `available_qty` below zero (reserved plus blocked above on hand) | Flag |
 | Reference | Every source ID reference resolves to a promoted core row (plant, item, work center, machine, routing, order) | Reject |
 | Reference | A machine in `operation_equipment` belongs to the operation's work center | Reject |
-| Reference | A planned operation's routing operation belongs to the order item's active routing | Reject |
-| Reference | A child order's item is a component somewhere in its parent order's BOM | Reject |
+| Reference | A planned operation's routing operation belongs to the order item's active routing, and its machine, when set, is in its work center | Reject |
+| Reference | A BOM or routing line's header was accepted when it was imported | Reject |
+| Reference | A child order's item is a component somewhere in its parent order's BOM; a child of a rejected parent is rejected too | Reject |
 | Batch | Duplicate business key inside one batch | Reject the later rows |
 | Batch | Identical file (same `content_hash`) already imported | Skip the batch and say so |
 | Structure | A BOM cycle (an item that requires itself at any depth) | Reject the BOM |
@@ -1304,13 +1368,13 @@ The sample plant that a judge loads is imported through the same CSV import as a
 | Items | 30 (finished goods, subassemblies, purchased components, raw materials) |
 | BOM headers / components | 15 / 40 |
 | Routing headers / operations | 15 / 45 |
-| Operation-machine pairs | about 60 (several operations with two capable machines at different efficiencies) |
-| Changeover rules | about 8 (at least two categories on a shared work center) |
+| Operation-machine pairs | 61 (several operations with two capable machines at different efficiencies) |
+| Changeover rules | 8 (at least two categories on a shared work center) |
 | Customer order lines / production orders | 30 / 30 (including at least two motor-assembly orders feeding pump orders) |
-| Baseline plan operations | about 90 |
+| Baseline plan operations | 91 |
 | Inventory snapshots / purchase order lines | 30 / 15 |
 | Downtime events | 5 |
-| Shifts | two shifts a day for the horizon |
+| Shifts | 28: two shifts a day, Dec 8 to 21, 2026 (weekends listed as non-working) |
 
 It must include at least: one multi-level BOM; one component shared by several products; two purchase
 order lines from the same supplier that can each be entered as a delay (so a second delay finds the
@@ -1318,6 +1382,24 @@ first decision as a similar past decision); one machine outage; two competing or
 with limited capacity; different customer priorities; a changeover between categories; a subassembly
 order linked to its parent; and an operation with an alternative machine. That is enough to tell a
 material-constrained schedule from a capacity-constrained one.
+
+**The sample plant as built** (`app/sample-plant/*.csv`, plant `PLT-01` "Sample Pump Plant", time zone
+UTC). It holds the worked example exactly, and `app/test/sample-plant.test.ts` checks that its baseline
+plan is consistent (capable machines, working shifts, no overlaps, no downtime, operation order and
+transfer times, child orders before parents, every order on time).
+
+| Requirement | Where |
+| --- | --- |
+| Multi-level BOM | `P-100` → `MA-15` → `ST-15` (a phantom stator) → `LAM-S`, `CU-WIRE`, `VARNISH` |
+| Shared component | `MA-15` in four pumps; `SEAL-K`, `BRG-S`, `BOLT-M8` across products |
+| Two delayable lines, one supplier | `POL-3001` (`HSG-200`, the worked example) and `POL-3002` (`HSG-300`), both from `SUP-CAST`; `POL-3002` arrives six hours before the order that needs it |
+| Machine outage | `ASM-02`, Dec 8 06:00–22:00 (`OPEN`); `MAS-02` planned maintenance Dec 15 |
+| Two competing orders | `MO-1001` and `MO-1002` on `ASM-01`, sharing `HSG-200`; `ASM-01` is kept free on Dec 9 |
+| Limited-capacity work center | `WC-TEST` with one test stand, `TST-01`, which carries the most load |
+| Customer priorities | 1 to 5 on the 20 open customer lines and their orders |
+| Changeover between categories | `PUMP_STD` ↔ `PUMP_HD` on `WC-TEST`; impeller ↔ housing on `WC-MACH`; motor sizes on `WC-WIND`, `WC-MASM` |
+| Subassembly orders linked to parents | `MO-2001`–`MO-2006` (motors), `MO-3001`–`MO-3004` (machined parts) |
+| Alternative machine | `ASM-02` at efficiency 0.8 for the `P-100` and `P-200` assembly; `WND-02`, `MAS-02`, `CNC-02` elsewhere |
 
 ## Changes from v1.0
 

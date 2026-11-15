@@ -1,6 +1,6 @@
-// The Qorren admin page (Jira settings > Apps > Qorren admin). In Phase 1 it shows setup status and
-// lets an admin run setup again. Later phases add Jira project setup, Confluence, the sample plant and
-// CSV import here.
+// The Qorren admin page (Jira settings > Apps > Qorren admin): setup status (and running setup again),
+// then plant data: loading the sample plant and importing CSV files. Later phases add Jira project
+// setup and Confluence here.
 
 import React, { useState } from 'react';
 import ForgeReconciler, {
@@ -13,6 +13,7 @@ import ForgeReconciler, {
 } from '@forge/react';
 import { makeInvoke } from '@forge/bridge';
 import type { AdminPageResolvers } from '../shared/setup';
+import { PlantData } from './components/PlantData';
 import { PlatformCheck } from './components/PlatformCheck';
 import { SetupProgress } from './components/SetupProgress';
 import { TeamworkGraphCheck } from './components/TeamworkGraphCheck';
@@ -70,6 +71,7 @@ const App = () => {
         </LoadingButton>
       ) : null}
       {notice ? <Text>{notice}</Text> : null}
+      {status.state === 'READY' ? <PlantData /> : null}
       {status.state === 'READY' ? <PlatformCheck /> : null}
       <TeamworkGraphCheck />
     </Stack>

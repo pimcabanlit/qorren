@@ -1,0 +1,3 @@
+bom_id,component_item_id,quantity_per,uom,scrap_factor,sequence_no
+BOM-LAMS-X,MA-15,1,EA,0,10
+BOM-LAMS-X,WIDGET-9,1,EA,0,20

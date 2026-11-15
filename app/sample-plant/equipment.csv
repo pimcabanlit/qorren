@@ -1,0 +1,11 @@
+work_center_id,equipment_code,equipment_name,equipment_type,nominal_capacity,capacity_uom,status
+WC-WIND,WND-01,Winder 1,WINDER,,,ACTIVE
+WC-WIND,WND-02,Winder 2,WINDER,,,ACTIVE
+WC-MASM,MAS-01,Motor bench 1,ASSEMBLY_BENCH,,,ACTIVE
+WC-MASM,MAS-02,Motor bench 2,ASSEMBLY_BENCH,,,ACTIVE
+WC-MACH,CNC-01,CNC lathe 1,CNC_LATHE,,,ACTIVE
+WC-MACH,CNC-02,CNC machining center 2,CNC_MILL,,,ACTIVE
+WC-MACH,CNC-03,CNC machining center 3,CNC_MILL,,,ACTIVE
+WC-ASM,ASM-01,Assembly cell 1,ASSEMBLY_CELL,,,ACTIVE
+WC-ASM,ASM-02,Assembly cell 2,ASSEMBLY_CELL,,,ACTIVE
+WC-TEST,TST-01,Test stand 1,TEST_STAND,,,ACTIVE
