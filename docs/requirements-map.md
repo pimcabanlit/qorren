@@ -1,0 +1,101 @@
+# Requirements map
+
+Every Codegeist 2026 rule, judging criterion and bonus prize that applies to Qorren, against what is
+built. **Update a row when its status changes**, in the same PR as the change.
+
+Source: the Codegeist 2026 Official Rules at
+[codegeist2026.devpost.com](https://codegeist2026.devpost.com/rules), read on 2026-11-15. The rules are
+the authority; this is a working summary.
+
+| Status | Meaning |
+| --- | --- |
+| **Not started** | Planned, no work yet |
+| **In progress** | Work started, not yet shown working on the dev site |
+| **Implemented** | Works on the dev site (or, for submission items, done) |
+| **Not planned** | Deliberately out of scope |
+
+## Key dates (Pacific Time)
+
+| Milestone | Date |
+| --- | --- |
+| Submissions open | Tue Oct 27, 2026, 9:00 AM |
+| **Submission deadline** | **Tue Dec 22, 2026, 12:00 PM** (Wed Dec 23, 4:00 AM Manila). Target: Mon Dec 21 |
+| Judging | Tue Jan 5, 1:00 PM, to Wed Feb 3, 2027, 5:00 PM |
+| Winners announced | On or around Mon Feb 15, 2027 |
+
+## Project requirements
+
+| Requirement | Status | How Qorren meets it | Phase |
+| --- | --- | --- | --- |
+| Built on Atlassian Forge | In progress | Forge app `qorren`, registered and scaffolded in `app/` on Nov 15 | 1 |
+| Integrates with at least one Atlassian product or capability | Not started | Jira (required product), Confluence (optional), Rovo agent and actions, Teamwork Graph API | 1–4 |
+| Fits a category | In progress | Apps for Specialized Industries: manufacturing planners get the context to respond to disruptions ([concept.md](concept.md)) | — |
+| Installs in a judge's test environment through an installation link | Not started | Production deploy plus the sharing link; fresh-install test on a clean site | 5 |
+| Runs consistently and works as shown in the video and description | Not started | Fresh-install test; every screen has empty, loading and error states; no hard-coded demo paths | 5 |
+| New project (or rebuilt in Forge after Oct 27) with a manifest and at least one Forge module | In progress | Created Nov 15, after the submission period opened. The manifest has a function module; product modules come in Phase 1 | 1 |
+| Authorized use of any third-party SDKs, APIs or data | Implemented | No third-party APIs or data. The sample plant is fictional and written for Qorren | — |
+| Not developed with financial or preferential support from Atlassian or Devpost | Implemented | Solo project, no funding | — |
+
+## Submission requirements
+
+| Requirement | Status | How Qorren meets it | Phase |
+| --- | --- | --- | --- |
+| Demonstration video under 5 minutes | Not started | Storyboard in [build-plan.md](build-plan.md), aiming for about 3:30 | 6 |
+| Video shows the project working on the platform it was built for | Not started | Recorded on the production install in Jira and Confluence | 6 |
+| Video public on YouTube, linked on the form | Not started | | 6 |
+| No third-party trademarks, copyrighted music or other material without permission | Not started | No music or only licensed music; fictional plant, products and suppliers | 6 |
+| Original work, solely owned | Implemented | Written for this project; all rights reserved, no licence granted | — |
+| Installation link for judges | Not started | Developer console > Distribution > Sharing, from `production` | 5 |
+| Instructions for every configuration step and integration | Not started | Setup: install, connect Confluence, activate Rovo, run the admin setup, load the sample plant. Tested on a clean site | 5 |
+| Text description of features and functionality | Not started | From [concept.md](concept.md) and [architecture.md](architecture.md) | 6 |
+| Explanation of how it meets the main technology requirement | Not started | Forge app with Jira, Confluence, Rovo and Teamwork Graph, each with where to see it | 6 |
+| Category and bonus prizes selected, with a write-up per bonus prize | Not started | See below | 6 |
+| All materials in English | In progress | Docs, UI and video in English | 6 |
+
+## Stage One (pass or fail)
+
+| Criterion | Status | How Qorren meets it |
+| --- | --- | --- |
+| Reasonably fits the theme | In progress | A manufacturing tool for planners, in the Specialized Industries category |
+| Reasonably applies the required APIs and SDKs | Not started | Forge modules, Forge SQL, Jira and Confluence REST APIs, Rovo `rovo:agent` and `action`, Teamwork Graph API |
+
+## Stage Two (equally weighted; ties broken in this order)
+
+| Criterion | What the rules ask | Status | How Qorren answers it |
+| --- | --- | --- | --- |
+| Technological Implementation | A genuine, working, non-trivial implementation when tested, not a shallow wrapper or a single hard-coded demo path | Not started | A real data model (56 tables, five layers), a deterministic engine with a separate validator, any disruption with any numbers through the effect overlay, sample data loaded through the normal import, determinism and random-disruption tests |
+| Design | A complete, coherent product experience, not a technical proof of concept | Not started | One flow from report to decision to follow-up, inside Jira; setup on a fresh site; empty and loading states; UI Kit so it looks like Atlassian |
+| Potential Impact | A credible, specific case for a real problem and audience, and a solution that addresses it as shown | In progress | Production planners rescheduling after a supplier delay, an outage, a quality hold or a priority change; the worked example shows the trade-off and the follow-up |
+| Innovation / Idea | Creative and novel; differs from existing concepts | In progress | Not another scheduler: a coordination layer where an engine proves feasibility, an agent explains it with evidence, and people approve every change ([concept.md](concept.md), Positioning) |
+| Presentation | The video shows it working end to end; the pitch says what, who and why; easy to follow | Not started | Storyboard in [build-plan.md](build-plan.md) |
+
+## Bonus prizes
+
+| Prize | Eligibility in the rules | Status | Qorren's plan | Phase |
+| --- | --- | --- | --- | --- |
+| Best Agents (Rovo / assignable agents) | A Forge app with `rovo:agent`, `rovo:agentConnector`, or reusable `rovo:skill` and `rovo:action` modules other agents can call | Not started | **Core.** The "Qorren planner" `rovo:agent` and six `action` modules, reusable by other agents | 4 |
+| Best apps with Teamwork Graph integration | Connects data into the graph and/or consumes data from the Teamwork Graph API | Not started | **Core.** Reads related issues, pages and people for a disruption through the Teamwork Graph API. Stretch: a `graph:connector` for orders and work centers | 4 |
+| Best app with Atlassian MCP | A Forge app exposing tools through the Atlassian MCP server with `rovo:mcp` (optionally with skill.md files) | Not started | **Stretch.** `rovo:mcp` exposing the read actions | 5 |
+| Best Marketplace published app | Published to Marketplace or submitted for listing | Not planned | A Jira plus Confluence app can only be listed as paid; not worth the time before the deadline | — |
+
+## Beyond the brief
+
+Things judges did not ask for, built because they make Qorren trustworthy:
+
+| Item | Status | Where |
+| --- | --- | --- |
+| Evidence references on every figure, and a code check on the agent's numbers | Not started | [data-dictionary.md](data-dictionary.md), Evidence references |
+| Full lineage from import batch to decision | Not started | [data-dictionary.md](data-dictionary.md), System and lineage tables |
+| Data quality issues shown per import row | Not started | [data-dictionary.md](data-dictionary.md), Validation rules |
+| Validator separate from the scheduler | Not started | [architecture.md](architecture.md), Engine |
+
+## Gaps to close
+
+In order of risk to the submission:
+
+1. **Nothing is deployed.** The first deploy and install on qorren-dev (Phase 1) need Pim's go-ahead.
+2. **Rovo activation and Teamwork Graph access** on qorren-dev and on a judge's site are unproven;
+   Phase 1 spikes answer them, and the setup instructions must cover them.
+3. **Fresh-install path** (schema setup, Jira project setup, empty states) is the most likely thing to
+   fail for a judge; Phase 5 tests it on a clean site.
+4. **The video and submission text** are all in Phase 6, after the feature freeze on Dec 14.

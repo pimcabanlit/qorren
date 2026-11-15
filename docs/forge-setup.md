@@ -1,0 +1,174 @@
+# Forge setup
+
+The log of Qorren's Atlassian and Forge setup: what exists, how to set it up again, what was checked,
+what went wrong and how it was fixed, and what is still to do. **No secrets here:** tokens and emails are
+placeholders, and real values live only in environment variables outside the repo.
+
+New to Atlassian? Three terms used throughout:
+
+- **Forge** is Atlassian's platform for apps that run inside Jira and Confluence. Atlassian hosts the
+  code, the database and the logs ("Runs on Atlassian"), so there is no server of our own.
+- **A site** (for example `qorren-dev.atlassian.net`) is one Atlassian cloud account with its own Jira
+  and Confluence. An app is *installed* on a site.
+- **An environment** is one copy of the deployed app: `development`, `staging` or `production`. Each
+  install uses one environment, and each environment has its own data.
+
+## Current state (2026-11-15)
+
+| Item | Value |
+| --- | --- |
+| Developer Space | **Qorren** (in the developer console). Pim is admin and billing admin |
+| Development site | `qorren-dev.atlassian.net` (free cloud developer site with Jira and Confluence) |
+| App | `qorren`, registered with `forge create` on Nov 15 (blank template, files in `app/`). App ID is in `app/manifest.yml` |
+| Forge terms | Accepted by `forge create --accept-terms` on Nov 15, with Pim's approval. They include agreeing to be billed for usage beyond the free allowance |
+| Deployed | Nothing yet. No environment has a deploy and no site has an install |
+| Runtime in the manifest | `nodejs24.x`, 256 MB, arm64 (from the template) |
+| Forge CLI | 15.1.0 (the current release on Nov 15) |
+| Node.js | 22 in the repo (`.nvmrc`); 22.23.4 in the cloud sessions |
+| CLI sign-in | `FORGE_EMAIL` and `FORGE_API_TOKEN` environment variables (a plain API token, not a scoped one) |
+| CLI analytics | Turned off |
+| Forge AI plugin | `forge-skills@atlassian-forge-skills`, enabled in `.claude/settings.json` |
+| Design System MCP | `ads-mcp`, declared again in `.mcp.json` as an http server |
+| Rovo MCP (live site access) | Not committed; added per machine by hand |
+| Desktop | Repo cloned to `Documents\qorren` on Pim's Windows PC; Git 2.56.0 |
+| Cost so far | $0 |
+
+## Network access (cloud sessions)
+
+The cloud environment's network policy must allow:
+
+| Host | Why |
+| --- | --- |
+| `*.atlassian.com` | Forge CLI, developer console, Forge and Design System MCP servers, the dev site |
+| `forge-templates-bifrost.prod-east.frontend.public.atl-paas.net` | `forge create` downloads templates from here; `*.atlassian.com` does not cover it |
+| `registry.npmjs.org` | Installing the Forge CLI and app dependencies |
+
+## Set it up again
+
+### 1. Atlassian account, site and Developer Space
+
+1. Get a free developer site at [go.atlassian.com/cloud-dev](https://go.atlassian.com/cloud-dev). Use a
+   separate site for development, never a production one.
+2. In the [developer console](https://developer.atlassian.com/console), create a Developer Space named
+   `Qorren`. You become its admin and billing admin. Apps belong to a Developer Space.
+
+### 2. API token for the Forge CLI
+
+1. At [id.atlassian.com/manage-profile/security/api-tokens](https://id.atlassian.com/manage-profile/security/api-tokens),
+   signed in as the account that owns the site, choose **Create API token** (the plain one, not "with
+   scopes"). Name it `qorren-forge-cli` and give it an expiry after judging ends (Feb 3, 2027).
+2. Copy it at once; Atlassian shows it only once.
+3. Add two environment variables where the CLI runs (the cloud environment's settings, or your shell
+   profile on a laptop). Never put them in the repo, a `.env` file that is committed, or a chat:
+
+   ```
+   FORGE_EMAIL=<your Atlassian account email>
+   FORGE_API_TOKEN=<the token>
+   ```
+
+### 3. Node.js and the Forge CLI
+
+```
+nvm use                              # Node 22, from .nvmrc
+npm install -g @forge/cli@15.1.0
+forge settings set usage-analytics false   # before any non-interactive run, or the CLI stops to ask
+forge whoami                         # shows the signed-in account
+```
+
+### 4. Forge AI plugin and MCP servers
+
+The repo enables the plugin in `.claude/settings.json`. Claude Code asks once per machine to install it
+and to approve the project's MCP servers; check with `/mcp`.
+
+- **Cloud sessions:** the "First TEst" cloud environment's setup script installs the plugin and
+  registers `ads-mcp` as an http server at the start of every new session. It runs for every repo on
+  that environment and adds about 1,400 tokens to each session.
+- **Desktop or laptop:** `/plugin install forge-skills@atlassian-forge-skills` if it is not offered.
+- **Rovo MCP** (reads and writes the live dev site, needs a browser sign-in, so laptop only):
+  `claude mcp add --transport http atlassian https://mcp.atlassian.com/v2/mcp`.
+
+### 5. The app (already done; for a new app only)
+
+```
+forge create --template blank --developer-space-id <space id> --accept-terms -d app qorren
+```
+
+`--accept-terms` accepts the Atlassian Developer Terms on the account's behalf, so it needs Pim's yes.
+
+### 6. Deploy and install (not done yet; each needs Pim's go-ahead)
+
+```
+cd app
+forge lint
+forge deploy -e development
+forge install -e development --site qorren-dev.atlassian.net --product jira
+```
+
+Confluence is then connected to the same installation from the site (Jira is the required product,
+Confluence optional; see [architecture.md](architecture.md)).
+
+### 7. Production and the judges' link (Phase 5)
+
+1. `forge deploy -e production`, then install on a second, clean site and run the setup instructions.
+2. Developer console > the app > **Distribution** > **Sharing**: turn on sharing to get the installation
+   link. Whoever installs from it must be a site admin.
+
+## Verified
+
+| Date | Check | Result |
+| --- | --- | --- |
+| 2026-11-15 | `forge whoami` in a cloud session | Signed in to the Qorren account |
+| 2026-11-15 | `forge create` (blank template) | App registered; scaffold merged in PR #2 |
+| 2026-11-15 | `forge lint` on the scaffold | One expected error: the blank template has no product module yet |
+| 2026-11-15 | Forge MCP `list-ui-kit-components` from the desktop | 106 components returned |
+| 2026-11-15 | Design System MCP `ads_search_icons` | Answered |
+| 2026-11-15 | Cloud session: 7 Forge skills and the `forge` MCP server | Connected |
+
+## Spikes to run in Phase 1
+
+Each answer goes in the table above with the command or code used.
+
+| Question | Why it matters |
+| --- | --- |
+| Does the Forge SQL query policy allow `INSERT ... ON DUPLICATE KEY UPDATE`? | Raw-to-core upserts; otherwise `SELECT` then `INSERT` or `UPDATE` |
+| How long does `migrationRunner` take for all 56 tables on a fresh install? | The "Setting up" state, and the judge's first impression |
+| How long does a 30-order engine run take in a consumer, with its SQL reads and writes? | Whether one job is enough or each strategy needs its own |
+| Is Rovo activated on qorren-dev, and does a minimal agent with one action answer? | The Best Agents prize and the demo |
+| From a Jira install, what does the Teamwork Graph API return for an issue and a page, and does it need an org admin step? | The Teamwork Graph prize, and the setup instructions |
+
+## Lessons learned
+
+| # | Symptom | Cause | Fix |
+| --- | --- | --- | --- |
+| 1 | A cloud session could not find the repo's files | Cloud sessions start in the folder above the repos | `cd` into `qorren` first; use absolute paths |
+| 2 | `ads-mcp` never appeared in Claude Code | The plugin (v0.1.0) declares it without `"type": "http"`, so Claude Code skips it | Declared again in `.mcp.json` (PR #5) and in the cloud setup script |
+| 3 | The first `forge create` failed on the network | A proxy setting in the cloud session | Fixed in the scaffold session before the second run. If it happens again, check the session's proxy notes before changing anything else |
+| 4 | `forge create` refused the repo root | It only scaffolds into a new, empty directory | `-d app`: the app lives in `app/` |
+| 5 | The CLI stopped to ask a question in a non-interactive run | The usage analytics prompt appears on first use | `forge settings set usage-analytics false` first |
+| 6 | A network policy change did not help the running session | Network settings reach new sessions only | Start a new session after changing them |
+| 7 | Template download blocked | The template host is not under `*.atlassian.com` | Allowed `forge-templates-bifrost.prod-east.frontend.public.atl-paas.net` |
+| 8 | On the desktop app, `/mcp` opened a connectors page instead of a list | The desktop app handles `/mcp` differently from the terminal | Check servers from the connectors page |
+| 9 | Forge MCP tools seemed missing at the start of a session | MCP servers connect a little after the session starts, and their tools are loaded on demand | Look them up with ToolSearch before concluding they are absent |
+| 10 | `forge` not found in a new cloud session (Nov 15) | The setup script installs the plugin, not the CLI | Add `npm install -g @forge/cli@15.1.0` to the setup script (follow-up) |
+
+## Observed cost
+
+| Period | Forge usage | Cost |
+| --- | --- | --- |
+| Nov 15, 2026 | Nothing deployed | $0 |
+
+Checked in the developer console at the end of each phase from Phase 2 on.
+
+## Follow-ups
+
+- [ ] Node.js 22 in `.nvmrc` against `nodejs24.x` in the manifest: choose one (the runtime is a High-risk
+      manifest change, so it gets its own PR)
+- [ ] Add the Forge CLI install to the cloud setup script (lesson 10)
+- [ ] Activate Rovo on qorren-dev if it is not active
+- [ ] Run the Phase 1 spikes above
+- [ ] First deploy and install on qorren-dev (needs Pim's go-ahead)
+- [ ] A second, clean site for the fresh-install test
+- [ ] Production deploy and the sharing link (needs Pim's go-ahead)
+- [ ] CI workflow for lint, type check and tests (never deploys)
+- [ ] Billing details in the Developer Space checked before the first deploy
+- [ ] The API token expires after Feb 3, 2027; revoke it once judging ends

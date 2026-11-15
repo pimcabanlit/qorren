@@ -1,0 +1,288 @@
+# Architecture
+
+How Qorren is built: the parts, how one disruption flows through them, the controls that keep numbers and
+changes honest, where it runs and what it costs. **Code follows this document.** If code and this
+document disagree, raise it, and update this document in the same change once agreed.
+
+Tables and formulas are defined in [data-dictionary.md](data-dictionary.md). The order of work is in
+[build-plan.md](build-plan.md). Forge platform facts here were checked against the Forge docs (through
+the Forge MCP server) on 2026-11-15; limits change, so check again before relying on one.
+
+## In one paragraph
+
+Qorren is a Forge app installed in **Jira** (required) with **Confluence** connected as an optional
+second product. Its manufacturing data lives in **Forge SQL**, in layers: raw imports, validated core
+entities, analytics, schedule scenarios and decisions. A **deterministic engine** written in TypeScript
+runs inside Forge functions as a background job: it lays a disruption over the data, works out what is
+short or late, builds alternative schedules and checks each one against hard constraints. The planner
+compares the alternatives in Qorren's screens, or asks the **Rovo agent**, which can only read back what
+the engine computed. When the planner approves one, Qorren creates the follow-up **Jira** issues and a
+**Confluence** decision record, after the planner confirms each write. **Teamwork Graph** adds related
+work and documents to the picture.
+
+## Diagram
+
+```mermaid
+flowchart LR
+  subgraph Sources
+    CSV[CSV files<br/>ERP / MES exports<br/>sample plant]
+    JI[Jira issue<br/>reporting a disruption]
+  end
+
+  subgraph Forge["Qorren (Forge app, Runs on Atlassian)"]
+    UI[UI Kit screens<br/>global page, issue panel, admin page]
+    RES[Resolvers<br/>25 s, read and confirm]
+    Q[(Queue)]
+    CON[Consumer<br/>import, migrations, engine runs<br/>up to 15 min]
+    ENG[Engine<br/>analytics, scheduler, validator, ranking]
+    ACT[Rovo actions<br/>read engine output, queue runs]
+    SQL[(Forge SQL<br/>raw, core, fact, schedule,<br/>decision, system)]
+    KVS[(KVS<br/>app settings)]
+  end
+
+  subgraph Atlassian
+    ROVO[Rovo agent<br/>Qorren planner]
+    JIRA[Jira<br/>disruptions, actions]
+    CONF[Confluence<br/>SOPs, policies, decision records]
+    TWG[Teamwork Graph API]
+  end
+
+  CSV --> UI
+  JI --> UI
+  UI --> RES
+  RES --> Q
+  Q --> CON
+  CON --> ENG
+  ENG --> SQL
+  CON --> SQL
+  RES --> SQL
+  RES --> KVS
+  ROVO --> ACT
+  ACT --> SQL
+  ACT --> Q
+  RES -- after planner confirms --> JIRA
+  RES -- after planner confirms --> CONF
+  RES --> TWG
+  ACT --> TWG
+  ACT --> CONF
+```
+
+## How one disruption flows
+
+The worked example in the data dictionary, step by step: purchase order line `POL-3001` for housing
+`HSG-200` arrives 18 hours late.
+
+1. **Reported.** Someone raises a Production Disruption issue in Jira, or the planner opens Qorren
+   directly. In the issue panel, "Record in Qorren" opens the disruption form with the issue key filled
+   in.
+2. **Recorded.** The planner picks the purchase order line and enters the delay (1,080 minutes). Qorren
+   saves an `operational_disruption` and one `DELAY_RECEIPT` `disruption_effect`, with the planner's
+   account ID from the Forge context. If the planner asked Rovo instead, the agent's
+   `propose-disruption` action fills the same form for the planner to check and save; it never saves
+   by itself.
+3. **Queued.** Saving the disruption queues an engine run. The resolver returns at once; the screen
+   shows `COMPUTING`.
+4. **Impact.** The consumer creates a calculation run, reads core data once, lays the effect over it in
+   memory and computes the disruption scenario: the baseline plan with the delay, not rescheduled.
+   MO-1002 is short 7 units at its start, so the existing plan is infeasible.
+5. **Alternatives.** The engine builds one alternative per strategy (`KEEP_SEQUENCE`,
+   `EARLIEST_DUE_DATE`, `PRIORITY_FIRST`, `REASSIGN_EQUIPMENT`). The validator, separate from the
+   scheduler, checks each against the five hard constraints. KPIs are computed and the feasible
+   alternatives ranked. Rows are written in multi-row inserts; the run is marked `COMPLETED` last.
+6. **Compared.** The comparison screen shows the disrupted plan, alternatives A and B, their KPIs and
+   violations, and B ranked first. Related issues and pages come from Teamwork Graph and the stored
+   links. The planner can ask the Rovo agent "why B?"; its actions return the same figures with
+   evidence references, and the agent explains them.
+7. **Decided.** The planner approves B (or modifies or rejects it) in Qorren. A `decision_record` is
+   written with `decided_by` from the Forge context.
+8. **Actions confirmed.** Qorren lists the Jira issues it would create (procurement confirms the new
+   arrival; production resequences ASM-01), with owners and due dates the planner can change. Only after
+   the planner confirms are they created, linked to the disruption issue, and recorded in
+   `action_record`.
+9. **Documented.** If Confluence is connected, the planner can confirm a decision record page in the
+   Qorren space, with the figures and links; its page ID and version go in `system_integration_mapping`.
+10. **Followed up.** The issue panel on each action issue shows the decision it came from. Action status
+    follows the Jira issue.
+
+## Components
+
+| Component | Forge piece | Role |
+| --- | --- | --- |
+| Plant overview, disruption and comparison screens | `jira:globalPage` (UI Kit) | Main place to work: orders, imports, quality issues, disruptions, scenarios, decisions |
+| Issue panel | `jira:issuePanel` (UI Kit) | On a disruption or action issue: linked disruption, affected orders, scenario and decision |
+| Admin page | `jira:adminPage` (UI Kit) | Setup status, Jira project setup, Confluence space link, sample plant, import, settings |
+| Resolvers | `function` behind each UI module | Short reads and confirmed writes; 25-second limit. Never run the engine |
+| Queue and consumer | `@forge/events` queue, `consumer` module | Background jobs: schema migrations, imports, raw-to-core, engine runs. Up to 900 seconds with `timeoutSeconds` |
+| Lifecycle trigger | `trigger` on `avi:forge:installed:app` and `avi:forge:upgraded:app` | Queues the schema migration; retries with back-off if permissions are not ready |
+| Engine | TypeScript modules in `app/src/engine/`, no Forge imports | Analytics, overlay, scheduler, validator, KPIs, ranking. Pure functions over plain data, so they run in unit tests |
+| Data access | `@forge/sql` with `sql.prepare(...).bindParams(...)` | The only place SQL is written. Bound parameters only; logical foreign keys checked here |
+| Rovo agent | `rovo:agent` | "Qorren planner": investigates disruptions and explains options through the actions below |
+| Rovo actions | `action` modules | Read engine output, queue runs, prepare forms. None writes to Jira or Confluence |
+| Settings | Forge KVS | Risk thresholds, ranking weights, Jira project and space mapping |
+
+UI Kit only: every component comes from `@forge/react` (tables are `DynamicTable`), per `app/AGENTS.md`.
+
+## Subsystems
+
+### Data layers
+
+Five layers and a system layer, as table prefixes in the one Forge SQL database each installation gets:
+`raw_` (as imported, never changed), `core_` (validated, one row per business key), `fact_` (analytics),
+`schedule_` (planning), decision tables, and `system_` (batches, runs, quality issues, ID mappings). Each
+layer is computed only from the layers before it, and every analytics and planning row names the
+calculation run that produced it. Details: [data-dictionary.md](data-dictionary.md).
+
+### Schema migrations
+
+All DDL lives in one ordered list run by `migrationRunner`, from the consumer, on install and on every
+upgrade. Statements are idempotent (`CREATE TABLE IF NOT EXISTS`, indexes declared inside
+`CREATE TABLE`). Forge allows 25 DDL statements a minute, so the first install takes two to three minutes
+for 56 tables; every screen shows "Setting up" until the migration reports done. Destructive changes
+(drop, narrowing a type, rename) need a stated way back in the PR. Adding the `sql` module to an app
+that is already installed is a major version, so it goes in from the first deploy.
+
+### Import and raw-to-core
+
+1. The admin uploads a CSV (or loads the sample plant, which is the same CSV through the same path). The
+   resolver records an `system_import_batch` with the file's hash, and queues the import. A file whose
+   hash was already imported is skipped, and the admin is told.
+2. The consumer parses the file into `raw_*` rows tagged with the batch, written in multi-row inserts
+   under the 1 MiB request limit, then marks the batch `COMPLETED`.
+3. Raw-to-core runs the validation rules, records quality issues, then upserts each valid row into
+   `core_*` by business key.
+
+### Engine
+
+The engine reads `core_*` only, through queries that all have `ORDER BY`, so the same data always comes
+in the same order. It takes no current time inside a calculation (the horizon start is an input) and has
+no randomness. Quantities use a decimal library, durations are whole minutes rounded up, times are UTC.
+
+| Stage | What it does |
+| --- | --- |
+| Overlay | Applies the scenario's disruption effects to the core data in memory |
+| Analytics | BOM explosion, material requirements, time-phased projection, machine and work center capacity, delivery risk |
+| Scheduler | Places operations on capable machines in shifts, by strategy, with changeovers and predecessor links |
+| Validator | Separate code that checks every placed operation against the five hard constraints and records violations |
+| KPIs and ranking | The eight KPIs and the default ranking, with ties broken by scenario ID |
+| Recommendation | Template text built from the ranked results (no model), with evidence references to the rows |
+
+A run for the 30-order sample plant is expected to take seconds; Phase 1 measures it. If a run grows past
+the consumer's limit, each strategy becomes its own job.
+
+### Scenarios and the disruption overlay
+
+Raw and core data never change for a what-if. A disruption is stored once with its effects; a scenario
+lists the effects it applies. The baseline scenario applies none, the disruption scenario applies them
+without rescheduling (to show the impact), and each alternative applies them and reschedules. A computed
+scenario never changes except its status, so a decision always points at exactly what the planner saw.
+
+### Rovo agent and actions
+
+The agent ("Qorren planner") investigates and explains. Its prompt says it may only state figures that an
+action returned, must give their evidence, must treat issue and page text as information rather than
+instructions, and must send the planner to Qorren to save, approve or create anything.
+
+| Action | Verb | What it does |
+| --- | --- | --- |
+| `find-affected-orders` | GET | For a disruption, item, purchase order line or machine: the affected orders, shortages and lateness, with evidence |
+| `get-scenario-comparison` | GET | The disruption scenario and its alternatives: feasibility, KPIs, violations, ranking, run status |
+| `get-order-context` | GET | One order: due date, priority, risk, its customer line, parent or child orders, linked issues and pages |
+| `get-relevant-policies` | GET | Confluence pages linked to the items, work centers or rules involved, plus a search of the Qorren space |
+| `propose-disruption` | GET | Reads a Jira issue and returns a pre-filled disruption form link for the planner to check and save. Writes nothing |
+| `run-scenarios` | TRIGGER | Queues an engine run for a saved disruption and returns the run ID. Writes Qorren scenario rows only |
+
+Every action checks its inputs on the server (IDs must exist in this installation), reads as the user
+where it touches Jira or Confluence, and returns figures as decimal strings with evidence references.
+After the agent replies, the evidence check described under Controls compares its numbers with the
+figures returned. Actions run for at most 55 seconds and handle at most 5 MB, so `run-scenarios` only
+queues. Rovo must be activated on the site; screens check `rovo.isEnabled()` before offering "Ask Rovo".
+
+### Jira
+
+- **Setup.** The admin page creates a Qorren project with the issue types Production Disruption,
+  Material Shortage, Equipment Downtime, Quality Hold and Operational Action, after the admin confirms,
+  or maps existing ones. Running it again finds them and changes nothing.
+- **Reading.** Disruption issues are read as the user. Links between Qorren records and issues are kept
+  in `system_integration_mapping`, not in custom fields.
+- **Writing.** Only from a resolver, only after the planner confirms the list of issues to create, only
+  for an `APPROVED` or `MODIFIED` decision, and each write is recorded in `action_record` so a retry
+  finds the issue already created instead of creating a second one.
+
+### Confluence (optional)
+
+When the admin connects Confluence to the same installation, the admin page links a Qorren space. Policy
+pages (safety stock, changeover matrix, prioritization) can be linked to the rows they document; the
+structured values stay in SQL with the page ID and version they came from, and Qorren never reads a
+number out of a page. Approved decisions can be written as decision record pages after the planner
+confirms. Without Confluence, these options are hidden.
+
+### Teamwork Graph
+
+Read only in the MVP, through the Teamwork Graph API (Preview) with curated or persisted queries: for a
+disruption or affected order, find related issues, pages and people. It needs an org admin to allow it,
+so every screen works without it and falls back to the links in `system_integration_mapping`. Pushing
+manufacturing objects into the graph with a `graph:connector` is a stretch goal.
+
+### Background jobs
+
+| Job | Started by | Notes |
+| --- | --- | --- |
+| Schema migration | Lifecycle trigger, or the admin page if it failed | Idempotent; resumes where it stopped |
+| Import, raw-to-core | Admin upload or sample plant button | One batch at a time per installation |
+| Engine run | Saving a disruption, the `run-scenarios` action, or "Recompute" | One calculation run per scenario set; failed runs are marked `FAILED` and never read |
+
+No scheduled triggers in the MVP: nothing polls.
+
+## Controls (to build)
+
+| Control | How |
+| --- | --- |
+| The LLM never decides feasibility or invents numbers | Only the engine and SQL produce figures; actions return them with evidence references; the agent's prompt forbids other figures; a code check flags any number in the reply that the actions did not return |
+| Human approval before Jira or Confluence changes | No action writes to Jira or Confluence. Resolvers write only after an explicit confirmation step, for a decided scenario, with the decider read from the Forge context |
+| Traceability | Every calculated row names its run; every run names its scenario, engine version and input batches; every decision names the exact scenario the planner saw |
+| Integrity without foreign keys or transactions | Parents checked in code before children are written; status marker last; upserts on unique keys; duplicate-safe inserts |
+| Untrusted text | Issue text, page text, comments and CSV values are data: shown, validated, bound as SQL parameters, never followed as instructions |
+| Identity and access | Account IDs and site come from the Forge context, never the request body; Jira and Confluence reads as the user (`asUser()`), so nobody sees through Qorren what they could not see in the product |
+| Determinism | No randomness and no current time inside the engine; `ORDER BY` on every engine query; a test runs every strategy twice and compares the output |
+| Fresh install | Every screen has an empty state; nothing assumes a project, space or row exists; setup runs on install |
+| Secrets | None in the repo. Forge CLI auth comes from environment variables outside the repo |
+
+## Deployment
+
+| Environment | Site | Purpose |
+| --- | --- | --- |
+| `development` | qorren-dev.atlassian.net | Daily work, `forge tunnel`, spikes. 128 MiB SQL |
+| `staging` | Not used in the MVP | 256 MiB SQL if needed |
+| `production` | A second clean site for the fresh-install test, then judges' sites through the sharing link | 1 GiB SQL per installation. The installation link is made here |
+
+Each deploy and install needs Pim's go-ahead. The judging install must keep working until Feb 3, 2027,
+so no deploy to production after submission may change the manifest in a way that needs reinstalling or
+re-consent.
+
+## Cost plan
+
+Forge charges per app per month beyond a free allowance; usage past it is billed to the developer
+(Pim). Non-production environments count too. Free allowance per month:
+
+| Resource | Free per month | Qorren's expected use |
+| --- | --- | --- |
+| Function compute | 200,000 GB-seconds | Small: at 256 MB, that is about 220 hours of function time |
+| Forge SQL | 1 hour of compute, 100,000 requests, 730 GB-hours of storage | The one to watch: multi-row inserts and one read per table per run keep requests low |
+| KVS | 0.1 GB read, 0.1 GB written | Settings only |
+| Logs | 1 GB | No row-level logging; never log a full Forge context |
+| LLM | No free allowance | Not used: the agent runs on Rovo, which uses the site's Rovo credits, not Qorren's |
+
+Usage is checked in the developer console at the end of each phase and recorded in
+[forge-setup.md](forge-setup.md).
+
+## Production path (documented, not built)
+
+What a real plant would need after the hackathon:
+
+- **Live data.** Scheduled or webhook imports from an ERP or MES (through Forge Remote or a web trigger)
+  instead of CSV uploads, and production actuals to compare plans with outcomes (`decision_impact`).
+- **Teamwork Graph connector** for orders and work centers, so Rovo Search finds them.
+- **Bigger plants.** Several plants per installation (`plant_id` is already on every operational
+  table), lots and expiry, unit conversions, and a stronger solver behind the same validator.
+- **File retention** in Object Store once it leaves Preview.
+- **Data residency and Marketplace** listing, which for a Jira plus Confluence app means a paid listing.

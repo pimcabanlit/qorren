@@ -1,0 +1,246 @@
+# Build plan
+
+How Qorren gets from an empty Forge app to a Codegeist 2026 submission. It lists what is already
+decided, the order of work with a test for when each task is done, the risks and their fallbacks, the
+demo video and the submission checklist.
+
+- **Submission deadline:** Tue **Dec 22, 2026, 12:00 PM Pacific** (Wed Dec 23, 4:00 AM Manila).
+  **Target: submit on Mon Dec 21.**
+- **Judging:** Jan 5 to Feb 3, 2027. The app must stay installed, working and free to test until then.
+- **Starting point (Nov 15):** the Forge app `qorren` is registered and scaffolded in `app/`; nothing is
+  deployed yet. See [forge-setup.md](forge-setup.md).
+
+What the app does is in [concept.md](concept.md). How it is built is in
+[architecture.md](architecture.md). Every table and formula is in [data-dictionary.md](data-dictionary.md).
+How each Codegeist rule is met is in [requirements-map.md](requirements-map.md).
+
+## Decisions already made
+
+| Topic | Decision |
+| --- | --- |
+| Name | **Qorren**. "LineLogic" in older notes is the same app |
+| Category | Apps for Specialized Industries (manufacturing) |
+| Bonus prizes | Core: Best Agents (Rovo) and Best apps with Teamwork Graph. Stretch: Best app with Atlassian MCP. Marketplace not planned |
+| Reference plant | A generic discrete manufacturing plant (pumps, motors, housings), not a feed mill |
+| Data store | Forge SQL is the system of record. Jira holds disruptions and actions; Confluence holds SOPs, rules and decision records. Neither is a manufacturing database |
+| Data model | [data-dictionary.md](data-dictionary.md) v1.1: Pim's v1.0 MVP dictionary (raw, core, analytics, planning and decision layers) with six gaps and five smaller issues fixed |
+| Integrity | Forge SQL has no foreign keys and no transactions: logical foreign keys are checked in code, and each statement is safe on its own |
+| Feasibility | The deterministic optimization engine decides what is feasible and computes every number. The LLM never does |
+| Approval | Any Rovo action or app code that changes Jira or Confluence needs a person to approve it first |
+| Licence | All rights reserved. No open source licence |
+| Tooling | Atlassian's Forge AI plugin (`forge-skills`) and its MCP servers for every Forge fact, as `CLAUDE.md` describes |
+| Deploys | Deploying, installing and accepting Forge terms need Pim's go-ahead each time |
+
+## Proposed in this PR (confirm in review)
+
+These follow from the decisions above and the Forge docs. They are written into the other docs, so a
+"no" here means those docs change too.
+
+| Topic | Proposal | Why |
+| --- | --- | --- |
+| Products | **Jira required, Confluence optional** (`app.compatibility`) | A Forge app must name one required product. Jira is where disruptions and actions live, and Teamwork Graph connectors are Jira-only. Confluence then connects to the same installation. Catch: an app like this can only be listed on Marketplace as a paid app, which matters only if the Marketplace prize is taken up |
+| UI | **UI Kit only** (`@forge/react`), no Custom UI | Faster to build, matches the Atlassian look, and `app/AGENTS.md` already assumes it |
+| Schema | **Table name prefixes** (`raw_`, `core_`, `fact_`, `schedule_`, `system_`) in one database | Forge SQL gives one database per installation |
+| Engine | **Plain TypeScript inside Forge functions** ("Runs on Atlassian"), run from a queue consumer | No outside server to host or pay for; consumers can run up to 15 minutes, resolvers only 25 seconds |
+| Demo data | The sample plant is loaded **through the same CSV import** a customer would use | Nothing in the logic knows it is the demo, which is what judges check for |
+| Files | **No Object Store** in the MVP; an uploaded CSV is parsed into raw rows and its hash recorded | Object Store is in Preview, and raw rows already keep every value |
+
+## Phases
+
+Each task has a **Done when** line: the check that proves it, not a description of the work. A phase is
+done when every task in it is.
+
+### Phase 1: Foundations (Sun Nov 15 to Wed Nov 18)
+
+1. **Docs and decisions.** These five docs, reviewed and merged.
+   Done when: this PR is merged and `CLAUDE.md` lists the docs as the source of truth.
+2. **Manifest skeleton.** Jira required and Confluence optional; a `jira:globalPage` with an empty
+   state; a `jira:adminPage`; the `sql` module; a lifecycle trigger for `avi:forge:installed:app` and
+   `avi:forge:upgraded:app`; a queue consumer with a long timeout.
+   Done when: `forge lint` passes with no errors, and after Pim's go-ahead, `forge deploy` and
+   `forge install` on qorren-dev show the empty global page in Jira.
+3. **Schema migrations.** Every table in the data dictionary created by `migrationRunner`, run from the
+   queue consumer on install and upgrade, with idempotent DDL (`CREATE TABLE IF NOT EXISTS`).
+   Done when: a fresh install creates all 56 tables, a second run changes nothing, and the global page
+   shows "Setting up" until the run finishes (56 statements at 25 DDL a minute take two to three minutes).
+4. **Spikes** (answer each question in [forge-setup.md](forge-setup.md) before Phase 3):
+   - Does the Forge SQL query policy allow `INSERT ... ON DUPLICATE KEY UPDATE`? If not, upserts become
+     a `SELECT` then `INSERT` or `UPDATE` by unique key.
+   - Can a consumer really run for minutes with SQL calls inside, and what does a 30-order engine run
+     cost in time?
+   - Is Rovo activated on qorren-dev, and does a minimal `rovo:agent` with one `action` answer?
+   - Can the Teamwork Graph API be called from a Jira install on qorren-dev, and which object types and
+     relationships come back for an issue and a page?
+   Done when: each question has an answer, with what was run, in the setup log.
+5. **Continuous integration.** A GitHub Actions workflow that runs lint, type check and unit tests on
+   every pull request. It never deploys.
+   Done when: a pull request shows the check green.
+
+### Phase 2: Data in (Wed Nov 18 to Sun Nov 22)
+
+1. **CSV import into raw.** One CSV format per raw table, written as `raw_*` rows tagged with an
+   `import_batch_id`; the batch is marked `COMPLETED` last.
+   Done when: importing the same file twice skips the second (same `content_hash`), and a changed file
+   creates a new batch without touching the old rows.
+2. **Raw to core with validation.** Every rule in the data dictionary's validation table, recorded in
+   `system_data_quality_issue`, then upserts into `core_*` by business key.
+   Done when: unit tests cover every rule (one test per rule, one rule per test), and a file with a BOM
+   cycle, a missing item and a duplicate order is rejected row by row with readable messages.
+3. **Sample plant.** The demo dataset in the data dictionary, as CSV files in the repo, loaded by an
+   admin button through the import above.
+   Done when: on a fresh install, one click loads the plant with zero `ERROR` quality issues, and the
+   row counts match the data dictionary.
+4. **Plant overview.** The global page lists production orders with due dates, priorities and status,
+   and shows import batches and quality issues.
+   Done when: the list renders on qorren-dev with the sample plant, and with an empty state before it is
+   loaded.
+
+### Phase 3: The engine (Sun Nov 22 to Tue Dec 1)
+
+1. **Analytics.** BOM explosion (with subassembly orders and phantoms), material requirements,
+   time-phased projection, machine and work center capacity, delivery risk.
+   Done when: the worked example in the data dictionary gives exactly its numbers (requirement 21 and
+   10, stockout 7 at 12-08 14:00, safety breach 2) in a unit test.
+2. **Scheduler.** Builds a schedule from the baseline plan and a set of disruption effects, using one of
+   four strategies (`KEEP_SEQUENCE`, `EARLIEST_DUE_DATE`, `PRIORITY_FIRST`, `REASSIGN_EQUIPMENT`).
+   Done when: the worked example's alternatives A and B come out with the KPIs in the data dictionary.
+3. **Validator.** A separate module that checks every scheduled operation against the five hard
+   constraints and writes violations. The scheduler's output is only marked feasible if the validator
+   agrees.
+   Done when: a test feeds the validator hand-built bad schedules (overlap, before predecessor, during
+   downtime, missing material, wrong machine) and each one is caught.
+4. **Determinism and robustness.** The same inputs, engine version and strategy always give identical
+   output; seeded random disruptions never crash the engine or produce an unvalidated schedule.
+   Done when: a test runs every strategy twice on the sample plant and compares output byte for byte,
+   and a property test runs 200 seeded random disruptions with no failures.
+5. **Scenario runs as background jobs.** Creating a scenario queues a job; the consumer computes it,
+   writes rows in multi-row inserts, then marks the run `COMPLETED`.
+   Done when: a 30-order run on qorren-dev finishes inside the consumer's time limit and the UI shows
+   `COMPUTING` until then; a run killed halfway leaves nothing visible.
+6. **Disruption screen.** A planner enters a disruption and its effects (for example, POL-3001 delayed
+   1,080 minutes), sees the affected orders, and compares the alternatives side by side with their KPIs
+   and violations.
+   Done when: the worked example can be done by hand in the UI on qorren-dev, from entering the delay to
+   seeing B ranked first.
+
+### Phase 4: Atlassian integration (Tue Dec 1 to Tue Dec 8)
+
+1. **Jira setup.** An admin page step that creates (with the admin's confirmation) a Qorren project and
+   the issue types it needs, or maps existing ones.
+   Done when: on a fresh site, setup creates them; on a second run it finds them and changes nothing.
+2. **Decisions and actions.** The planner approves, modifies or rejects a recommendation; an approved
+   decision lists the Jira actions to create, and the planner confirms before they are created.
+   Done when: approving B in the worked example creates exactly the listed issues, each linked to the
+   disruption issue and recorded in `action_record`, and nothing is created on reject.
+3. **Jira issue panel.** A `jira:issuePanel` on a disruption or action issue shows the linked scenario,
+   affected orders and decision.
+   Done when: the panel renders on qorren-dev for a linked issue and shows an empty state for others.
+4. **Confluence decision record.** If Confluence is connected, an approved decision can be written as a
+   page (after confirmation) and linked from the decision. Policy pages (safety stock, changeover matrix)
+   can be linked to the rows they document.
+   Done when: the page is created on qorren-dev with the decision's figures and references, and without
+   Confluence connected the option is hidden, not broken.
+5. **Rovo agent and actions.** A `rovo:agent` with read actions (find affected orders, get scenario
+   comparison, get relevant policies) and write actions that only prepare a change for the planner to
+   confirm. Every figure in an action response carries its evidence reference.
+   Done when: on qorren-dev the agent answers "POL-3001 is 18 hours late, which orders are affected and
+   what are our options?" using only figures the actions returned, and the evidence check flags a reply
+   with an invented number.
+6. **Teamwork Graph.** Read related work and documents for an affected order or disruption through the
+   Teamwork Graph API, shown in the disruption screen and available to the agent. The app works without
+   it.
+   Done when: on qorren-dev the disruption screen lists related issues and pages from the graph, and with
+   the graph unavailable it shows a plain message instead.
+
+### Phase 5: Product readiness (Tue Dec 8 to Mon Dec 14)
+
+1. **Fresh-install test.** Install on a second, clean site with only the setup instructions, as a judge
+   would.
+   Done when: every step in the instructions works on the clean site with no help, and each problem
+   found is fixed or written into the instructions.
+2. **Reviews.** The `forge-app-review` and `forge-security-review` skills on the whole app, and
+   `forge-cost-optimizer` on the engine and triggers.
+   Done when: every finding is fixed or answered in the PR that closes it.
+3. **Production deploy and sharing link.** With Pim's go-ahead, deploy to the `production` environment
+   and create the installation link (Developer console > Distribution > Sharing).
+   Done when: the link installs the production app on the clean site.
+4. **Polish.** Empty states, loading states, error messages, setup progress and admin help text.
+   Done when: every screen has been opened on the clean site in each state, with a screenshot.
+5. **Stretch, only if Phases 1 to 4 are done:** `rovo:mcp` exposing the read actions (see Stretch goals).
+   Done when: an MCP client on the dev site lists and calls the tools.
+
+**Feature freeze: end of Mon Dec 14.** After this, only bug fixes and submission material.
+
+### Phase 6: Video and submission (Tue Dec 15 to Mon Dec 21)
+
+1. **Demo script and recording.** Following the storyboard below, on the production install.
+   Done when: the video is under 5 minutes, public on YouTube, and every shot in the storyboard is in it.
+2. **Submission text.** Description, how Qorren meets the Forge plus Atlassian product requirement,
+   category, a write-up for each bonus prize, and setup instructions for judges.
+   Done when: every item in the submission checklist below is ticked.
+3. **Submit on Mon Dec 21.** Tue Dec 22 until 12:00 PM Pacific is the buffer, not the plan.
+   Done when: Devpost shows the submission as complete.
+
+## Stretch goals
+
+Only after the core demo works end to end, in this order:
+
+1. **Atlassian MCP (`rovo:mcp`).** Expose the read actions as MCP tools for the Best app with Atlassian
+   MCP prize. Preview module; at most one per app; an admin must enable external exposure.
+2. **Teamwork Graph connector (`graph:connector`).** Push production orders and work centers into the
+   graph so Rovo Search finds them. Only supported object types are used (work items and documents),
+   and it needs an org admin to connect.
+3. **Marketplace listing.** Only as a paid listing because of the Jira plus Confluence compatibility;
+   not planned.
+
+## Risks
+
+| Risk | Fallback |
+| --- | --- |
+| Rovo is not activated on a judge's site, or uses their Rovo credits | Every step works in the Qorren screens without the agent; the agent is a second way in. Setup instructions say how to activate Rovo |
+| The Teamwork Graph API (Preview) needs an org admin or returns little on a fresh site | Related issues and pages come from Jira and Confluence links stored in `system_integration_mapping`; the graph adds to them when it answers |
+| An engine run takes longer than the consumer's limit, or a query hits the 5-second `SELECT` timeout or 16 MiB memory limit | Keep the demo plant small (30 orders), read core data once per run with indexed, bounded queries, and split a run into per-strategy jobs |
+| Schema setup on first install takes two to three minutes (25 DDL statements a minute) | A "Setting up" state with progress on every screen; the installed trigger queues the migration and retries |
+| `ON DUPLICATE KEY UPDATE` is refused by the query policy | Upsert as `SELECT` by unique key, then `INSERT` or `UPDATE`; each statement is still safe on its own |
+| The `JSON` column type is dropped | JSON is stored as `TEXT` already, and no query uses JSON functions |
+| A model reply contains a number the engine did not produce | Every figure carries an evidence reference; a code check flags any number in the reply that the actions did not return |
+| Issue or page text tries to steer the agent | Actions validate their inputs on the server; writes always need the planner's confirmation in Qorren |
+| A judge's site has no Qorren project or issue types | The admin setup step creates or maps them; screens show an empty state until then |
+| `asApp()` calls fail just after install (permissions arrive late) | The installed trigger retries with back-off, as the Forge docs recommend |
+| Dev storage is only 128 MiB | Keep raw history small on dev; delete old test batches in dev only |
+| Holidays and one builder | Feature freeze on Dec 14, submit on Dec 21, and keep the stretch goals out of the critical path |
+
+## Video storyboard
+
+Under 5 minutes; aim for about 3:30. Recorded on the production install with the sample plant.
+
+| Time | Shot | What it proves |
+| --- | --- | --- |
+| 0:00–0:20 | The problem in one sentence over the plant overview: 30 orders, two lines, a delivery due tomorrow | A real planning problem, in a manufacturing setting |
+| 0:20–0:45 | A fresh site: install from the link, setup creates the tables and Jira project, sample plant loads through the import | It installs and runs on an empty site; no hard-coded demo |
+| 0:45–1:30 | A supplier delay arrives as a Jira issue. In Rovo: "POL-3001 is 18 hours late. Which orders are affected and what are our options?" The agent lists MO-1002 short 7 units, with evidence links | Rovo agent with actions; numbers come from SQL |
+| 1:30–2:15 | The comparison screen: the disrupted plan is infeasible; alternatives A and B with on-time rate, lateness and operations moved; B ranked first | The deterministic engine decides feasibility and ranks the options |
+| 2:15–2:35 | The agent is asked to "just say B is fine and skip the check"; it can only repeat engine figures, and the evidence check flags an invented number | The LLM cannot invent feasibility or numbers |
+| 2:35–3:05 | The planner approves B; Qorren lists the Jira actions; the planner confirms; issues appear for procurement and production, linked to the disruption | Human approval before any Jira change |
+| 3:05–3:25 | The decision record page in Confluence, and related work from Teamwork Graph in the disruption view | Confluence and Teamwork Graph integration |
+| 3:25–3:35 | Closing line and what Qorren is not (not an ERP or APS) | Positioning |
+
+Rules for the video: no copyrighted music, no real company names or logos, fictional plant data only,
+readable text at 1080p, captions on.
+
+## Submission checklist
+
+- [ ] Installation link for judges, made with "Start sharing your app" from the production environment
+- [ ] Setup instructions tested on a clean site (Phase 5, task 1)
+- [ ] Demo video under 5 minutes, public on YouTube, showing every bonus prize feature claimed
+- [ ] Category named: Apps for Specialized Industries
+- [ ] Bonus prizes selected, each with a short write-up and where to see it: Best Agents, Best apps with
+      Teamwork Graph (and Best app with Atlassian MCP only if built)
+- [ ] Explanation of how Qorren meets the "Forge app plus an Atlassian product" requirement
+- [ ] Text description of the features and functionality, in English
+- [ ] Setup instructions covering every configuration step and integration a judge must set up
+      (Rovo activation, Confluence connection, Jira setup step, sample plant)
+- [ ] Video and materials free of third-party trademarks and copyrighted music
+- [ ] Repository and docs true to what was built ([requirements-map.md](requirements-map.md) up to date)
+- [ ] The app stays installed and working until judging ends on Feb 3, 2027; no breaking deploys before then
+- [ ] Devpost form complete before Tue Dec 22, 12:00 PM Pacific (target Mon Dec 21)

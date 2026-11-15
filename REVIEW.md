@@ -4,7 +4,7 @@ Qorren is a Forge app (an add-on that runs inside Atlassian's Jira and Confluenc
 Codegeist 2026. When a disruption hits a plant, it finds the affected production orders, has a
 deterministic engine work out which alternative schedules are feasible, and coordinates the
 approved response through Jira and Confluence. Read `CLAUDE.md` (decisions already made),
-`docs/concept.md` and, once it exists, `docs/data-dictionary.md` first. Review the diff against
+`docs/concept.md`, `docs/architecture.md` and `docs/data-dictionary.md` first. Review the diff against
 them. Be short and specific.
 
 Judges install Qorren from a sharing link onto an **empty** Atlassian site and score it down for
