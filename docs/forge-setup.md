@@ -23,7 +23,7 @@ New to Atlassian? Three terms used throughout:
 | App | `qorren`, registered with `forge create` on Nov 15 (blank template, files in `app/`). App ID is in `app/manifest.yml` |
 | Manifest (Phase 1) | Jira required, Confluence optional; `jira:globalPage`, `jira:adminPage`, `sql`, a lifecycle `trigger`, a `consumer` on the `qorren-jobs` queue (900-second timeout), a spike `rovo:agent` with one `action`; scopes `storage:app` and, for the Teamwork Graph spike, `read:graph:user:atlassian`, `read:graph:issue:jira` and `read:graph:page:confluence`. Code in TypeScript, UI Kit only |
 | Forge terms | Accepted by `forge create --accept-terms` on Nov 15, with Pim's approval. They include agreeing to be billed for usage beyond the free allowance |
-| Deployed | Development environment, version 3.0.0 (PR #11's branch), deployed Nov 15 with Pim's go-ahead; a major version because of the new read:graph scopes. Installed in Jira on qorren-dev and on the demo site, both upgraded with `forge install --upgrade`. Staging and production: nothing yet |
+| Deployed | Development environment, version 3.2.0 (PR #13's branch, Phase 2), deployed Nov 15 with Pim's go-ahead; a minor version, so both installs updated without a reinstall. Version 3.0.0 was the major version for the read:graph scopes. Installed in Jira on qorren-dev and on the demo site, both upgraded with `forge install --upgrade`. Staging and production: nothing yet |
 | Runtime in the manifest | `nodejs24.x`, 256 MB, arm64 (from the template) |
 | Forge CLI | 15.1.0 (the current release on Nov 15) |
 | Node.js | 24 in the repo (`.nvmrc`, and `engines` in `app/package.json`), matching the `nodejs24.x` runtime; chosen by Pim on Nov 15. Pim's PC has 24.22.0. The cloud sessions still have 22.23.4, so `npm ci` there prints an `EBADENGINE` warning, which is harmless |
@@ -153,6 +153,8 @@ Confluence optional; see [architecture.md](architecture.md)).
 | 2026-11-15 | `forge deploy -e development --approve MAJOR_VERSION_RULE` of PR #11, then `forge install --upgrade -e development --site <site> --product jira` on the demo site and qorren-dev | Version 3.0.0. The deploy refuses a major version until `--approve MAJOR_VERSION_RULE` is passed. Both upgrades completed from the CLI; each printed that the app's scopes span several products and suggested `forge install -p Confluence` on the same site |
 | 2026-11-15 | A second migration run on Forge: the `avi:forge:upgraded:app` events from those upgrades | Both sites: the trigger queued the migration, and the consumer logged "finished on attempt 1: **0 applied** by this run" in under a second (08:49:05 to 08:49:06Z, and 08:49:16 to 08:49:17Z). A second run changes nothing |
 | 2026-11-15 | Spike: Teamwork Graph on the demo site, run by Pim (Qorren admin > Run Teamwork Graph check, version 3.1.0) | `echo` answered (324 ms). The curated `atlassianUserWorkQuery`, read as Pim through `requestTeamworkGraph`, returned 4 pages of 25 in 9.8 s: 4 Jira work items, 10 Confluence pages, 48 Atlassian projects and 34 goals. It included a test issue (DESIGN-8) and a test page created through the REST API a few minutes earlier, so new items reach the graph within minutes. Confluence pages came back although Qorren is installed only in Jira. The same issue can appear more than once (one row per relationship, such as created and viewed), so callers must de-duplicate. Before Pim had created anything, the first page was 25 projects and nothing else |
+| 2026-11-15 | `forge lint`, then `NODE_USE_ENV_PROXY=1 forge deploy -e development --non-interactive` of PR #13 (Phase 2) | No lint issues. Version 3.2.0, a minor version; `forge install list` showed both installs up to date with no reinstall |
+| 2026-11-15 | Phase 2 on qorren-dev, tried by Pim: the Qorren page, then Qorren admin > **Load sample plant**, then the Qorren page again | Before loading, the page showed "No plant data yet". The job was queued at 11:17:51Z, started at 11:17:52 and finished at 11:17:58 (**about 6 seconds**): all 18 files `IMPORTED`, every row accepted (1/1 plant to 5/5 downtime; 30 orders, 91 order operations). The page then listed the Sample Pump Plant with 30 production orders, 30 items, 10 machines in 5 work centers and 15 purchase order lines, open orders first by due date and priority, and the parent order each feeds |
 
 ## Spikes to run in Phase 1
 
@@ -200,6 +202,7 @@ The results show on the page and in the browser console as `[qorren-twg]`.
 | 15 | `forge deploy` failed in a cloud session: `getaddrinfo ENOTFOUND forge-node-runtime.prod-east...` | The packager fetches the runtime wrapper with Node's plain `https` module, which ignores the session proxy, and the host was not on the allowlist | Allowed the host (Network access, above) and ran the deploy with `NODE_USE_ENV_PROXY=1` (Node 22.21 or later) so Node uses the proxy |
 | 16 | `rovo.isEnabled()` false on qorren-dev, and no "Ask Rovo" button in Jira, although admin > AI and Rovo shows the organisation with no app blocked | The free developer site doesn't have Rovo switched on for its Jira | `forge site provision` gives a free demo development site (enterprise Jira, Confluence and Rovo, sample data, 90 days, one per developer); install with `forge install --demo-site`. Pim chose the demo site: `one-atlas-cfcv.atlassian.net`, where Rovo is on |
 | 17 | Registering a persisted Teamwork Graph query with `POST /gateway/api/twg/cypher-queries` and the API token failed: 401, `x-failure-category: FAILURE_CLIENT_AUTH_MISMATCH` | The endpoint takes a browser session of an app contributor, not an API token; graph reads over basic auth are also refused ("UNAUTHENTICATED is not allowed in service graph_store") | Use curated queries where they fit (no registration). A persisted query is registered by Pim, signed in, in TWG Labs (`https://teamwork-graph.atlassian.com/query-builder`), and its `queryKey` goes in the code |
+| 18 | `forge lint` failed in a new cloud session: "Prompts can not be meaningfully rendered in non-TTY environments" | The CLI asks once whether to share usage analytics | Run `forge settings set usage-analytics false` once per machine before other commands |
 
 ## Observed cost
 
@@ -214,8 +217,8 @@ Checked in the developer console at the end of each phase from Phase 2 on.
 - [x] Node.js 22 in `.nvmrc` against `nodejs24.x` in the manifest: Pim chose 24 everywhere (Nov 15), so only
       `.nvmrc`, `engines` and `@types/node` changed; the manifest stays as it is
 - [ ] Add the Forge CLI install to the cloud setup script (lesson 10)
-- [ ] Phase 2 on qorren-dev (needs Pim's go-ahead): deploy as a minor version (no manifest change), load the
-      sample plant from the admin page, check the Qorren page shows its 30 orders, 18 imports and no issues
+- [x] Phase 2 on qorren-dev (Pim's go-ahead, Nov 15): deployed as 3.2.0, sample plant loaded from the admin
+      page in about 6 seconds, the Qorren page shows its 30 orders (Verified)
 - [ ] Indexes for lookups that scan as data grows (none matter at sample size): `system_data_quality_issue`
       by `import_batch_id`, raw BOM and routing headers by `source_record_id`. Needs a migration and a
       data dictionary change
