@@ -14,7 +14,7 @@ import ForgeReconciler, {
 import { makeInvoke } from '@forge/bridge';
 import type { AdminPageResolvers } from '../shared/setup';
 import { PlantData } from './components/PlantData';
-import { PlatformCheck } from './components/PlatformCheck';
+import { RovoStatus } from './components/RovoStatus';
 import { SetupProgress } from './components/SetupProgress';
 import { TeamworkGraphCheck } from './components/TeamworkGraphCheck';
 import { useSetupStatus } from './useSetupStatus';
@@ -72,7 +72,7 @@ const App = () => {
       ) : null}
       {notice ? <Text>{notice}</Text> : null}
       {status.state === 'READY' ? <PlantData /> : null}
-      {status.state === 'READY' ? <PlatformCheck /> : null}
+      <RovoStatus />
       <TeamworkGraphCheck />
     </Stack>
   );

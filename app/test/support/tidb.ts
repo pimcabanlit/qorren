@@ -2,7 +2,7 @@
 // run only when QORREN_TIDB_URL is set, for example:
 //   docker run -d --name tidb -p 4000:4000 pingcap/tidb:v8.5.0
 //   QORREN_TIDB_URL=mysql://root@127.0.0.1:4000 npm test
-// CI does not set it, so CI runs the unit tests only.
+// CI sets it in the "App integration (TiDB)" job, with TiDB as a service container.
 
 import { randomUUID } from 'node:crypto';
 import { createConnection, type Connection } from 'mysql2/promise';

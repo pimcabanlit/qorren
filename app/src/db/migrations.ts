@@ -1231,6 +1231,24 @@ export const MIGRATIONS: readonly Migration[] = [
     table: 'fact_order_delivery_risk',
     statement: 'CREATE INDEX IF NOT EXISTS ix_calculation_run_id_production_order_id ON fact_order_delivery_risk (calculation_run_id, production_order_id)',
   },
+  // Housekeeping after Phase 3: the plant overview's quality issues of the latest batches.
+  {
+    name: 'v066_index_system_data_quality_issue',
+    table: 'system_data_quality_issue',
+    statement: 'CREATE INDEX IF NOT EXISTS ix_import_batch_id ON system_data_quality_issue (import_batch_id)',
+  },
+  // Housekeeping after Phase 3: a BOM line's header, found again by its source ID on every import.
+  {
+    name: 'v067_index_raw_bom_header',
+    table: 'raw_bom_header',
+    statement: 'CREATE INDEX IF NOT EXISTS ix_source_record_id ON raw_bom_header (source_record_id)',
+  },
+  // Housekeeping after Phase 3: a routing line's header, the same way.
+  {
+    name: 'v068_index_raw_routing_header',
+    table: 'raw_routing_header',
+    statement: 'CREATE INDEX IF NOT EXISTS ix_source_record_id ON raw_routing_header (source_record_id)',
+  },
 ];
 
 /** True for a migration that creates a table (v001 to v058), false for one that adds an index. */

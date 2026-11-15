@@ -159,22 +159,17 @@ Confluence optional; see [architecture.md](architecture.md)).
 | 2026-11-15 | `NODE_USE_ENV_PROXY=1 forge deploy -e development --non-interactive` of PR #14 (Phase 3), with Pim's go-ahead | `forge lint` no issues. Version 3.3.0, a minor version; `forge install list` showed both installs up to date. Opening the Qorren page queued the migration (12:31:08Z), which finished on attempt 1 with **7 applied** (the indexes v059 to v065) in under 5 seconds |
 | 2026-11-15 | Phase 3 on qorren-dev, tried by Pim: Disruptions > Record a disruption, POL-3001 1,080 minutes late | The engine run for the 5 scenarios took **5.5 seconds** (`Engine run finished: 5 scenario(s) computed in 5481 ms`), far inside the consumer's 900 s. The page showed Computing, then the disrupted plan infeasible (1 error, 1 warning), **B ranked first** and recommended, C, A and D below, and MO-1002 at high risk. A what-if from "Try a change" computed in 1.8 seconds |
 
-## Spikes to run in Phase 1
+## Phase 1 spikes (answered)
 
-Each answer goes in the table above with the command or code used.
-
-**How to run them.** The SQL and timing questions: Jira settings > Apps > Qorren admin > **Run platform
-checks** (development only, `app/src/spikes/`). It queues a job that runs an upsert, a 30-order run's
-reads and writes (150 scheduled operations in multi-row inserts), then keeps the consumer busy for three
-minutes with a SQL call every 15 seconds, and deletes every test row. The results show on the admin page
-and in `forge logs`. The same panel shows whether Rovo is on for the site (`rovo.isEnabled()`). The Rovo
-question: Jira > **Chat** > browse agents > **Qorren (spike)**, ask "Is Qorren set up on this site?",
-and look for `[qorren-rovo]` in `forge logs`. The Teamwork Graph question: admin page > **Run Teamwork
-Graph check**. It runs in the browser as the signed-in admin (Teamwork Graph calls only run as a user):
-an `echo` to test the connection, then the curated `atlassianUserWorkQuery` for that admin's recent work,
-counting the Jira work items and Confluence pages that come back. Curated queries need no registration;
-new apps can't send raw Cypher, and a persisted query can only be registered from a browser (lesson 17).
-The results show on the page and in the browser console as `[qorren-twg]`.
+Each answer is in the Verified table above with the command or code used. The platform check (an upsert,
+a 30-order run's reads and writes, and a consumer kept busy for three minutes) was removed after Phase 3,
+once the real engine run was measured on qorren-dev (5.5 seconds for a set of five scenarios). Two pieces
+stay on the admin page: **Rovo on this site** (`rovo.isEnabled()`), and **Run Teamwork Graph check**, which
+runs in the browser as the signed-in admin (Teamwork Graph calls only run as a user): an `echo`, then the
+curated `atlassianUserWorkQuery` for that admin's recent work, logged as `[qorren-twg]`. Curated queries
+need no registration; new apps can't send raw Cypher, and a persisted query can only be registered from a
+browser (lesson 17). The spike Rovo agent answers in Jira > **Chat** > **Qorren (spike)** until Phase 4
+replaces it.
 
 | Question | Why it matters |
 | --- | --- |
@@ -222,14 +217,13 @@ Checked in the developer console at the end of each phase from Phase 2 on.
 - [ ] Add the Forge CLI install to the cloud setup script (lesson 10)
 - [x] Phase 2 on qorren-dev (Pim's go-ahead, Nov 15): deployed as 3.2.0, sample plant loaded from the admin
       page in about 6 seconds, the Qorren page shows its 30 orders (Verified)
-- [ ] Indexes for lookups that scan as data grows (none matter at sample size): `system_data_quality_issue`
-      by `import_batch_id`, raw BOM and routing headers by `source_record_id`. Needs a migration and a
-      data dictionary change
-- [ ] The integration tests (`app/test/integration/`) need a local TiDB; CI does not run them yet
+- [x] Indexes for lookups that scan as data grows: `system_data_quality_issue` by `import_batch_id`, raw BOM
+      and routing headers by `source_record_id` (migrations v066 to v068, after Phase 3)
+- [x] The integration tests (`app/test/integration/`) run in CI too, in the "App integration (TiDB)" job with TiDB as a
+      service container
 - [x] Phase 3 on qorren-dev (Pim's go-ahead, Nov 15): the 5-scenario run took 5.5 seconds, and Pim did the worked
       example by hand, ending with B ranked first (Verified)
-- [ ] Remove `app/src/spikes/` platform check once the Phase 3 run time is measured on qorren-dev (the
-      Teamwork Graph check stays until Phase 4 replaces it)
+- [x] Remove the `app/src/spikes/` platform check (after Phase 3). The Teamwork Graph check stays until Phase 4
 - [x] Rovo: not on qorren-dev; the demo site has it (lesson 16)
 - [x] Run the Phase 1 spikes above
 - [x] First deploy and install on qorren-dev (needs Pim's go-ahead)

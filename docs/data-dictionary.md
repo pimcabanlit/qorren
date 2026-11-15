@@ -1098,12 +1098,14 @@ erDiagram
 Unique keys are listed under each table. These indexes support the most frequent queries. The v1.2
 tables declare theirs inside each `CREATE TABLE` statement, so the schema took one DDL statement per table
 (Forge SQL allows 25 DDL statements a minute per installation). An index added later (marked
-**Phase 3**) is its own `CREATE INDEX IF NOT EXISTS` migration at the end of the list, since a deployed
-migration is never edited.
+**Phase 3** or **After Phase 3**) is its own `CREATE INDEX IF NOT EXISTS` migration at the end of the
+list, since a deployed migration is never edited.
 
 | Table | Index | Reason |
 | --- | --- | --- |
 | every raw table | UNIQUE `(import_batch_id, source_record_id)` | Re-imports never collide; one row per record per batch |
+| `raw_bom_header` | INDEX `(source_record_id)` | **After Phase 3.** A BOM line's latest accepted header, found by its source ID |
+| `raw_routing_header` | INDEX `(source_record_id)` | **After Phase 3.** A routing line's latest accepted header, found by its source ID |
 | `core_item` | UNIQUE `(item_code)` | Moved from `raw_item` in v1.0 |
 | `core_production_order` | UNIQUE `(plant_id, order_number)`; INDEX `(status, due_date, priority)` | Moved from `raw_production_order`; the scheduling queue |
 | `core_bom_component` | INDEX `(parent_item_id)` | BOM explosion |
@@ -1128,6 +1130,7 @@ migration is never edited.
 | `operational_disruption` | INDEX `(plant_id, disruption_type, start_time)` | Similar past disruptions |
 | `system_agent_step` | INDEX `(disruption_id, created_at)`; INDEX `(created_at)` | The step list; the 90-day clean-up |
 | `system_import_batch` | INDEX `(entity_type, batch_status, completed_at)` | Latest completed batch |
+| `system_data_quality_issue` | INDEX `(import_batch_id)` | **After Phase 3.** The issues of the latest batches, for the plant overview |
 | `system_calculation_run` | INDEX `(scenario_id, run_status)` | **Phase 3.** A scenario's runs; finding a run left `RUNNING` |
 
 Forge SQL's tutorial handles `ER_DUP_ENTRY` errors on a unique key, which is the behaviour the
