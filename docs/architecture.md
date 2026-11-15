@@ -142,7 +142,8 @@ calculation run that produced it. Details: [data-dictionary.md](data-dictionary.
 ### Schema migrations
 
 All DDL lives in one ordered list (`app/src/db/migrations.ts`, one `CREATE TABLE IF NOT EXISTS` per
-table, indexes declared inside it) run by `migrationRunner`, from the consumer. A unit test checks every
+table, indexes declared inside it, and from Phase 3 one `CREATE INDEX IF NOT EXISTS` per later index)
+run by `migrationRunner`, from the consumer. A unit test checks every
 table, column, type, key and index in that list against the data dictionary. Forge allows 25 DDL
 statements a minute and `migrationRunner` adds two of its own; even so, the first install on qorren-dev
 created all 58 tables in 34 seconds. A migration is never edited once deployed: a change is a new migration at the end
@@ -191,7 +192,14 @@ How a run starts and how the screens know it finished:
 
 The engine reads `core_*` only, through queries that all have `ORDER BY`, so the same data always comes
 in the same order. It takes no current time inside a calculation (the horizon start is an input) and has
-no randomness. Quantities use a decimal library, durations are whole minutes rounded up, times are UTC.
+no randomness. Quantities are `BigInt` counts of ten-thousandths (the scale of `DECIMAL(18,4)`, so no
+float arithmetic), durations are whole minutes rounded up, times are UTC minutes. The engine
+(`app/src/engine/`) is pure: it makes no IDs and imports nothing from Forge, Node or the database, and an
+ESLint rule refuses the clock and randomness in it. The planning layer (`app/src/planning/`) reads the
+core tables into a plant model, calls the engine, and writes the results.
+
+The planning horizon starts at the plant's latest inventory snapshot, the moment stock is known (or the
+first shift when there is none), and ends at the end of the last shift.
 
 | Stage | What it does |
 | --- | --- |
@@ -199,11 +207,16 @@ no randomness. Quantities use a decimal library, durations are whole minutes rou
 | Analytics | BOM explosion, material requirements, time-phased projection, machine and work center capacity, delivery risk |
 | Scheduler | Places operations on capable machines in shifts, by strategy, with changeovers and predecessor links |
 | Validator | Separate code that checks every placed operation against the five hard constraints and records violations |
-| KPIs and ranking | The eight KPIs and the default ranking, with ties broken by scenario ID |
+| KPIs and ranking | The eight KPIs and the default ranking, with ties broken by strategy order and then scenario ID. The rank is worked out when the scenarios are read |
 | Recommendation | Template text built from the ranked results (no model), with evidence references to the rows |
 
-A run for the 30-order sample plant is expected to take seconds; Phase 1 measures it. If a run grows past
-the consumer's limit, each strategy becomes its own job.
+A run for the 30-order sample plant is expected to take seconds: the five scenarios compute in about
+0.1 s in the unit tests, and the whole job, with its writes, in under half a second against a local TiDB. Phase 3
+measures it on qorren-dev. If a run grows past the consumer's limit, each strategy becomes its own job.
+
+A disruption gets a **set** of five scenarios, written in one statement as `COMPUTING`: the disrupted
+plan and alternatives A to D, each alternative naming the disrupted plan as its parent. A what-if joins
+the set as a `MANUAL` alternative. "Compute again" writes a new set and marks the old one `SUPERSEDED`.
 
 ### Scenarios and the disruption overlay
 
@@ -342,7 +355,7 @@ manufacturing objects into the graph with a `graph:connector` is a stretch goal.
 | --- | --- | --- |
 | Schema migration | Lifecycle trigger; a screen's status check if nothing is queued; the admin page if it failed | Idempotent; resumes where it stopped; one at a time |
 | Import, raw-to-core | Admin upload or sample plant button | One batch at a time per installation |
-| Engine run | Saving a disruption, the `run-scenarios` action, or "Recompute" | One calculation run per scenario set; failed runs are marked `FAILED` and never read |
+| Engine run (`COMPUTE_SCENARIOS`) | Saving a disruption, "Compute again", "Try a change", or the agent's what-if | The event names the disruption and the scenarios to compute. It shares the `qorren-data` concurrency key with imports, so the engine never reads half-imported data. One calculation run per scenario, written status-marker-last; the scenarios are marked `COMPUTED` in one statement at the end, so a run killed halfway shows nothing. A re-delivered event computes only scenarios still `COMPUTING`. A throw is retried twice, 30 seconds apart, then the scenarios are marked `FAILED`; a scenario `COMPUTING` for over 20 minutes is shown as stalled, and both offer "Compute again" |
 
 No scheduled triggers in the MVP: nothing polls. The 90-day clean-up of `system_agent_step` runs
 when a new step is written (one bounded `DELETE ... LIMIT` of old rows).

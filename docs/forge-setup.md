@@ -155,6 +155,7 @@ Confluence optional; see [architecture.md](architecture.md)).
 | 2026-11-15 | Spike: Teamwork Graph on the demo site, run by Pim (Qorren admin > Run Teamwork Graph check, version 3.1.0) | `echo` answered (324 ms). The curated `atlassianUserWorkQuery`, read as Pim through `requestTeamworkGraph`, returned 4 pages of 25 in 9.8 s: 4 Jira work items, 10 Confluence pages, 48 Atlassian projects and 34 goals. It included a test issue (DESIGN-8) and a test page created through the REST API a few minutes earlier, so new items reach the graph within minutes. Confluence pages came back although Qorren is installed only in Jira. The same issue can appear more than once (one row per relationship, such as created and viewed), so callers must de-duplicate. Before Pim had created anything, the first page was 25 projects and nothing else |
 | 2026-11-15 | `forge lint`, then `NODE_USE_ENV_PROXY=1 forge deploy -e development --non-interactive` of PR #13 (Phase 2) | No lint issues. Version 3.2.0, a minor version; `forge install list` showed both installs up to date with no reinstall |
 | 2026-11-15 | Phase 2 on qorren-dev, tried by Pim: the Qorren page, then Qorren admin > **Load sample plant**, then the Qorren page again | Before loading, the page showed "No plant data yet". The job was queued at 11:17:51Z, started at 11:17:52 and finished at 11:17:58 (**about 6 seconds**): all 18 files `IMPORTED`, every row accepted (1/1 plant to 5/5 downtime; 30 orders, 91 order operations). The page then listed the Sample Pump Plant with 30 production orders, 30 items, 10 machines in 5 work centers and 15 purchase order lines, open orders first by due date and priority, and the parent order each feeds |
+| 2026-11-15 | Phase 3 scenario runs against a local TiDB v8.5 (`QORREN_TIDB_URL=... npm test`, `app/test/integration/planning.test.ts`): the sample plant loaded through the real import, the worked example's delay recorded and computed by the job code | 10 tests pass. The SQL-read plant gives the same KPIs as the CSV files for every strategy. A run killed after 60 statements shows nothing; the retry gives 5 completed runs with 91 operations and 8 KPIs each; a re-delivered event computes nothing. B ranks first. The index migrations v059 to v065 run twice without error. On Forge it still needs a deploy |
 
 ## Spikes to run in Phase 1
 
@@ -223,6 +224,10 @@ Checked in the developer console at the end of each phase from Phase 2 on.
       by `import_batch_id`, raw BOM and routing headers by `source_record_id`. Needs a migration and a
       data dictionary change
 - [ ] The integration tests (`app/test/integration/`) need a local TiDB; CI does not run them yet
+- [ ] Phase 3 on qorren-dev (needs Pim's go-ahead): deploy, then time the 30-order run in `forge logs` and do the
+      worked example by hand on the Disruptions tab, ending with B ranked first
+- [ ] Remove `app/src/spikes/` platform check once the Phase 3 run time is measured on qorren-dev (the
+      Teamwork Graph check stays until Phase 4 replaces it)
 - [x] Rovo: not on qorren-dev; the demo site has it (lesson 16)
 - [x] Run the Phase 1 spikes above
 - [x] First deploy and install on qorren-dev (needs Pim's go-ahead)
