@@ -7,8 +7,8 @@ demo video and the submission checklist.
 - **Submission deadline:** Tue **Dec 22, 2026, 12:00 PM Pacific** (Wed Dec 23, 4:00 AM Manila).
   **Target: submit on Mon Dec 21.**
 - **Judging:** Jan 5 to Feb 3, 2027. The app must stay installed, working and free to test until then.
-- **Starting point (Nov 15):** the Forge app `qorren` is registered and scaffolded in `app/`; nothing is
-  deployed yet. See [forge-setup.md](forge-setup.md).
+- **Where it stands (Nov 15):** Phases 1 to 3 are done and run on qorren-dev (version 3.4.0); Phase 4 is
+  next. See [forge-setup.md](forge-setup.md).
 
 What the app does is in [concept.md](concept.md). How it is built is in
 [architecture.md](architecture.md). Every table and formula is in [data-dictionary.md](data-dictionary.md).
@@ -30,24 +30,15 @@ How each Codegeist rule is met is in [requirements-map.md](requirements-map.md).
 | Licence | All rights reserved. No open source licence |
 | Tooling | Atlassian's Forge AI plugin (`forge-skills`) and its MCP servers for every Forge fact, as `CLAUDE.md` describes |
 | Deploys | Deploying, installing and accepting Forge terms need Pim's go-ahead each time |
-| Products and UI | Jira required, Confluence optional; UI Kit only; the engine in Forge as a background job (proposed in PR #6, accepted Nov 15) |
+| Products (PR #6, Nov 15) | **Jira required, Confluence optional** (`app.compatibility`). A Forge app must name one required product; Jira is where disruptions and actions live, and Teamwork Graph connectors are Jira-only. Catch: such an app can only be listed on Marketplace as a paid app, which matters only if the Marketplace prize is taken up |
+| UI (PR #6, Nov 15) | **UI Kit only** (`@forge/react`), no Custom UI: faster to build and matches the Atlassian look |
+| Schema (PR #6, Nov 15) | **Table name prefixes** (`raw_`, `core_`, `fact_`, `schedule_`, `system_`) in one database, because Forge SQL gives one database per installation |
+| Engine (PR #6, Nov 15) | **Plain TypeScript inside Forge functions** ("Runs on Atlassian"), run from a queue consumer: no outside server, and consumers can run up to 15 minutes against 25 seconds for resolvers |
+| Demo data (PR #6, Nov 15) | The sample plant is loaded **through the same CSV import** a customer would use, so nothing in the logic knows it is the demo |
+| Files (PR #6, Nov 15) | **No Object Store** in the MVP: an uploaded CSV is parsed into raw rows and its hash recorded. Object Store is in Preview, and raw rows already keep every value |
 | Agent design (Nov 15) | The agent is an LLM with retrieval, tools and **memory** (similar past decisions); the engine's validator is the checker in a **what-if loop** (at most 3 tries); every agent step is **shown**. The agent investigates and proposes; the planner approves |
 | Planning horizon (Phase 3, Nov 15) | Pim chose: the horizon starts at the plant's **latest inventory snapshot** (when stock is known), or the first shift without one, and ends at the end of the last shift |
 | Context engineering (Nov 15) | The agent starts from a code-built **disruption brief** within a size budget; actions return short answers with pointers to detail; policy **excerpts**, not whole pages; the agent's saved **notes carry over** between conversations; a short sectioned prompt with a glossary and one worked example |
-
-## Proposed in this PR (confirm in review)
-
-These follow from the decisions above and the Forge docs. They are written into the other docs, so a
-"no" here means those docs change too.
-
-| Topic | Proposal | Why |
-| --- | --- | --- |
-| Products | **Jira required, Confluence optional** (`app.compatibility`) | A Forge app must name one required product. Jira is where disruptions and actions live, and Teamwork Graph connectors are Jira-only. Confluence then connects to the same installation. Catch: an app like this can only be listed on Marketplace as a paid app, which matters only if the Marketplace prize is taken up |
-| UI | **UI Kit only** (`@forge/react`), no Custom UI | Faster to build, matches the Atlassian look, and `app/AGENTS.md` already assumes it |
-| Schema | **Table name prefixes** (`raw_`, `core_`, `fact_`, `schedule_`, `system_`) in one database | Forge SQL gives one database per installation |
-| Engine | **Plain TypeScript inside Forge functions** ("Runs on Atlassian"), run from a queue consumer | No outside server to host or pay for; consumers can run up to 15 minutes, resolvers only 25 seconds |
-| Demo data | The sample plant is loaded **through the same CSV import** a customer would use | Nothing in the logic knows it is the demo, which is what judges check for |
-| Files | **No Object Store** in the MVP; an uploaded CSV is parsed into raw rows and its hash recorded | Object Store is in Preview, and raw rows already keep every value |
 
 ## Phases
 
@@ -56,8 +47,12 @@ done when every task in it is.
 
 ### Phase 1: Foundations (Sun Nov 15 to Wed Nov 18)
 
+**Status (Nov 15):** done. The docs were merged in PR #6; the app was deployed and installed on qorren-dev,
+where the install created all 58 tables; every spike is answered in [forge-setup.md](forge-setup.md); CI
+runs on every pull request.
+
 1. **Docs and decisions.** These five docs, reviewed and merged.
-   Done when: this PR is merged and `CLAUDE.md` lists the docs as the source of truth.
+   Done when: the docs PR is merged and `CLAUDE.md` lists the docs as the source of truth.
 2. **Manifest skeleton.** Jira required and Confluence optional; a `jira:globalPage` with an empty
    state; a `jira:adminPage`; the `sql` module; a lifecycle trigger for `avi:forge:installed:app` and
    `avi:forge:upgraded:app`; a queue consumer with a long timeout.
@@ -82,6 +77,9 @@ done when every task in it is.
 
 ### Phase 2: Data in (Wed Nov 18 to Sun Nov 22)
 
+**Status (Nov 15):** done (PR #13). Every task is met by unit tests and on qorren-dev, where the sample plant
+loaded in about 6 seconds with every row accepted and the Qorren page listed its 30 orders.
+
 1. **CSV import into raw.** One CSV format per raw table, written as `raw_*` rows tagged with an
    `import_batch_id`; the batch is marked `COMPLETED` last.
    Done when: importing the same file twice skips the second (same `content_hash`), and a changed file
@@ -101,11 +99,10 @@ done when every task in it is.
 
 ### Phase 3: The engine (Sun Nov 22 to Tue Dec 1)
 
-**Status (Nov 15):** every task is met; the PR is in review. Tasks 1 to 4 and 7 are met by unit tests
+**Status (Nov 15):** done (PR #14). Tasks 1 to 4 and 7 are met by unit tests
 (`app/test/engine/`), and task 5's "killed halfway" by an integration test on a local TiDB
 (`app/test/integration/planning.test.ts`). On qorren-dev the 5-scenario run took 5.5 seconds (task 5), and
-Pim did the worked example by hand, ending with B ranked first (task 6). Two choices made while building, for
-review: ties in the ranking break by strategy order before scenario ID, so the sample plant's
+Pim did the worked example by hand, ending with B ranked first (task 6). Two choices made while building: ties in the ranking break by strategy order before scenario ID, so the sample plant's
 EDD-and-priority tie always ranks B first; and an order not finished in the horizon counts as late.
 
 1. **Analytics.** BOM explosion (with subassembly orders and phantoms), material requirements,
