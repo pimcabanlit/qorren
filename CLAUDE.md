@@ -93,6 +93,7 @@ forge lint          # after every manifest change; needs the signed-in CLI, so C
 - `app/src/jobs/`: the `qorren-jobs` queue and its consumer (migrations now; imports and engine runs later).
 - `app/src/lifecycle.ts`: install and upgrade trigger. `app/src/resolvers.ts`: resolvers for the pages.
 - `app/src/shared/`: types shared by resolvers and the UI Kit frontend. `app/src/frontend/`: the pages.
+- `app/src/rovo/`: Rovo action handlers. `app/src/spikes/`: Phase 1 spike code (the platform check), removed once Phase 3 has the engine.
 - `app/test/`: Vitest. `test/support/data-dictionary.ts` reads `docs/data-dictionary.md` for the schema test.
 
 ## Conventions

@@ -2,6 +2,8 @@
 // Imported by both the backend (src/resolvers.ts) and the UI Kit frontend (src/frontend), so a
 // mismatch between them fails the type check.
 
+import type { PlatformCheckRecord, RunPlatformCheckResult } from './platform-check';
+
 /** Where the one-time schema setup of this installation stands. */
 export type SetupState = 'SETTING_UP' | 'READY' | 'FAILED';
 
@@ -28,4 +30,7 @@ export type GlobalPageResolvers = {
 /** Resolver functions behind the admin page. */
 export type AdminPageResolvers = GlobalPageResolvers & {
   runSetupAgain: () => RunSetupAgainResult;
+  /** Phase 1 spike (development only). */
+  getPlatformCheck: () => PlatformCheckRecord;
+  runPlatformCheck: () => RunPlatformCheckResult;
 };

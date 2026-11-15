@@ -13,6 +13,7 @@ import ForgeReconciler, {
 } from '@forge/react';
 import { makeInvoke } from '@forge/bridge';
 import type { AdminPageResolvers } from '../shared/setup';
+import { PlatformCheck } from './components/PlatformCheck';
 import { SetupProgress } from './components/SetupProgress';
 import { useSetupStatus } from './useSetupStatus';
 
@@ -68,6 +69,7 @@ const App = () => {
         </LoadingButton>
       ) : null}
       {notice ? <Text>{notice}</Text> : null}
+      {status.state === 'READY' ? <PlatformCheck /> : null}
     </Stack>
   );
 };
