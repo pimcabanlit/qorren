@@ -1,8 +1,6 @@
 // The queue consumer: runs background jobs pushed to the qorren-jobs queue.
 
-import { randomUUID } from 'node:crypto';
 import { InvocationError, InvocationErrorCode, type AsyncEvent } from '@forge/events';
-import { sql } from '@forge/sql';
 import { forgeExecute } from '../data/db';
 import { runDataJob, type JobFile } from '../data/job';
 import { writeDataRun } from '../data/job-record';
@@ -11,8 +9,6 @@ import { SAMPLE_PLANT_FILES } from '../sample/files.generated';
 import type { FileImportResult } from '../shared/data';
 import { updateRunRecord } from '../setup/record';
 import { describeError } from '../setup/status';
-import { runPlatformCheck } from '../spikes/platform-check';
-import { readPlatformCheck, writePlatformCheck } from '../spikes/record';
 import { computeScenarios, failScenarios } from '../planning/scenarios';
 import type { DataJobBody, JobBody } from './queue';
 
@@ -40,8 +36,6 @@ export async function handler(event: AsyncEvent<JobBody>): Promise<InvocationErr
   switch (body.type) {
     case 'MIGRATE_SCHEMA':
       return migrateSchema(event, body.reason);
-    case 'PLATFORM_CHECK':
-      return platformCheck(body.holdSeconds);
     case 'LOAD_SAMPLE_PLANT':
     case 'IMPORT_CSV':
       return dataJob(event, body);
@@ -139,27 +133,4 @@ async function scenarioJob(event: AsyncEvent<JobBody>, body: Extract<JobBody, { 
     log(`Engine run failed for good: ${message}`);
     await failScenarios(forgeExecute, body, message, new Date());
   }
-}
-
-/** Phase 1 spike. Not retried: a failed step is the answer, and it is recorded for the admin page. */
-async function platformCheck(holdSeconds: number): Promise<void> {
-  const started = new Date().toISOString();
-  log(`Platform check started (hold ${holdSeconds} s)`);
-  const previous = await readPlatformCheck();
-  await writePlatformCheck({ queuedAt: previous.queuedAt, startedAt: started });
-  const steps = await runPlatformCheck({
-    execute: (query, params) => sql.prepare(query).bindParams(...params).execute(),
-    holdSeconds,
-    now: Date.now,
-    sleep,
-    log: (line) => log(`Platform check: ${line}`),
-    newId: randomUUID,
-  });
-  await writePlatformCheck({
-    queuedAt: previous.queuedAt,
-    startedAt: started,
-    finishedAt: new Date().toISOString(),
-    steps,
-  });
-  log(`Platform check finished: ${steps.filter((s) => s.ok).length} of ${steps.length} steps ok`);
 }

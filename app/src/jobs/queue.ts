@@ -14,8 +14,6 @@ export type MigrationReason = 'LIFECYCLE' | 'SETUP_PAGE' | 'ADMIN_RETRY';
 
 export type JobBody =
   | { type: 'MIGRATE_SCHEMA'; reason: MigrationReason }
-  /** Phase 1 spike: see src/spikes/platform-check.ts. */
-  | { type: 'PLATFORM_CHECK'; holdSeconds: number }
   /** Imports the bundled sample plant (src/sample) through the CSV import. */
   | { type: 'LOAD_SAMPLE_PLANT'; startedBy: string | null }
   /** Imports one uploaded CSV file; the file travels in the event (at most MAX_UPLOAD_BYTES). */
@@ -49,15 +47,6 @@ export async function queueSchemaMigration(reason: MigrationReason, now: Date = 
     concurrency: SCHEMA_CONCURRENCY,
   });
   await recordQueued(now);
-  return jobId;
-}
-
-/** Pushes the platform-check spike. One at a time, so two runs never share the spike tables. */
-export async function queuePlatformCheck(holdSeconds: number): Promise<string> {
-  const { jobId } = await queue.push({
-    body: { type: 'PLATFORM_CHECK', holdSeconds },
-    concurrency: { key: 'platform-check', limit: 1 },
-  });
   return jobId;
 }
 

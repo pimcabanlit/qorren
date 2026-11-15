@@ -3,7 +3,6 @@
 // mismatch between them fails the type check.
 
 import type { DataJobStatus, PlantOverview, StartJobResult, UploadCsvRequest } from './data';
-import type { PlatformCheckRecord, RunPlatformCheckResult } from './platform-check';
 import type { PlanningResolvers } from './planning';
 
 /** Where the one-time schema setup of this installation stands. */
@@ -42,7 +41,4 @@ export type AdminPageResolvers = SetupResolvers & {
   loadSamplePlant: () => StartJobResult;
   /** Checks the file and queues its import. */
   uploadCsv: (request: UploadCsvRequest) => StartJobResult;
-  /** Phase 1 spike (development only). */
-  getPlatformCheck: () => PlatformCheckRecord;
-  runPlatformCheck: () => RunPlatformCheckResult;
 };

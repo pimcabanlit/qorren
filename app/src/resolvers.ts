@@ -10,15 +10,13 @@ import { readPlantOverview } from './data/overview';
 import { decodeUpload } from './data/upload';
 import { TABLES } from './db/migrations';
 import { LATEST_MIGRATION, listExistingTables } from './db/migrate';
-import { MAX_EVENT_BODY_BYTES, eventBodyBytes, queueDataJob, queuePlatformCheck, queueScenarioRun, queueSchemaMigration, type DataJobBody } from './jobs/queue';
+import { MAX_EVENT_BODY_BYTES, eventBodyBytes, queueDataJob, queueScenarioRun, queueSchemaMigration, type DataJobBody } from './jobs/queue';
 import { recordDisruption } from './planning/disruptions';
 import { getDisruption, getDisruptionFormOptions, getWhatIfOptions, listDisruptions } from './planning/read';
 import { createWhatIf, recomputeDisruption, type ScenarioRunBody } from './planning/scenarios';
-import { readPlatformCheck, writePlatformCheck } from './spikes/record';
 import { readSetupRecord } from './setup/record';
 import { canRetryNow, computeSetupStatus, shouldRequeue } from './setup/status';
 import type { DataJobStatus, PlantOverview, StartJobResult } from './shared/data';
-import type { PlatformCheckRecord, RunPlatformCheckResult } from './shared/platform-check';
 import type { DisruptionDetail, DisruptionFormOptions, DisruptionList, SaveResult, WhatIfOptions } from './shared/planning';
 import type {
   AdminPageResolvers,
@@ -123,27 +121,6 @@ function accountIdOf(request: Request): string | null {
   return typeof id === 'string' && id !== '' ? id.slice(0, 128) : null;
 }
 
-/** The platform-check spike keeps the consumer busy this long, to show minutes-long jobs work. */
-const PLATFORM_CHECK_HOLD_SECONDS = 180;
-/** A queued check that has not finished within this time is treated as lost, so it can be run again. */
-const PLATFORM_CHECK_GAP_MS = 5 * 60 * 1000;
-
-async function getPlatformCheck(): Promise<PlatformCheckRecord> {
-  return readPlatformCheck();
-}
-
-/** Phase 1 spike: queues the platform check unless one is already waiting or running. */
-async function runPlatformCheck(): Promise<RunPlatformCheckResult> {
-  const record = await readPlatformCheck();
-  const queuedAt = record.queuedAt ? Date.parse(record.queuedAt) : undefined;
-  const finished = record.finishedAt !== undefined && queuedAt !== undefined && Date.parse(record.finishedAt) >= queuedAt;
-  if (queuedAt !== undefined && !finished && Date.now() - queuedAt < PLATFORM_CHECK_GAP_MS) return { queued: false };
-  await writePlatformCheck({ ...record, queuedAt: new Date().toISOString() });
-  await queuePlatformCheck(PLATFORM_CHECK_HOLD_SECONDS);
-  log('Admin asked for the platform check: queued');
-  return { queued: true };
-}
-
 /* Disruptions tab. Every write takes the account from the Forge context, never from the payload. */
 
 const NOT_READY = 'Qorren is still setting up its tables. Try again when setup is complete.';
@@ -214,6 +191,4 @@ export const adminPageHandler = makeResolver<AdminPageResolvers>({
   getDataJobStatus,
   loadSamplePlant,
   uploadCsv,
-  getPlatformCheck,
-  runPlatformCheck,
 });

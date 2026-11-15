@@ -1,6 +1,6 @@
 // Phase 1 spike (development only): reads the signed-in admin's recent Jira work items and Confluence
 // pages through Teamwork Graph, to show Qorren can reach both products' data. It runs in the browser
-// as the admin, so it only returns what that admin can see. It goes with the other spike panels.
+// as the admin, so it only returns what that admin can see. Phase 4 replaces it.
 
 import React, { useState } from 'react';
 import { Heading, Inline, LoadingButton, Lozenge, Stack, Text } from '@forge/react';

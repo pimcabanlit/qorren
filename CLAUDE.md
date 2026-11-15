@@ -84,7 +84,7 @@ npm run lint        # ESLint, including the UI Kit rules (no HTML elements, no @
 npm run typecheck   # tsc, strict
 npm test            # Vitest: schema and import specs against the data dictionary, every validation rule, sample plant, jobs,
                     #   the engine (worked example, validator, 200 seeded disruptions, what-ifs), forms and screens
-npm run check       # all three; what CI runs (.github/workflows/ci.yml)
+npm run check       # all three; what CI runs (.github/workflows/ci.yml), which also runs test/integration on a TiDB service
 npm run sample:embed  # after changing app/sample-plant/*.csv: regenerates src/sample/files.generated.ts
 QORREN_TIDB_URL=mysql://root@127.0.0.1:4000 npm test  # also the import and scenario-run integration tests, on a local TiDB:
                     #   docker run -d --name tidb -p 4000:4000 pingcap/tidb:v8.5.0
@@ -112,11 +112,11 @@ forge lint          # after every manifest change; needs the signed-in CLI, so C
 - `app/src/lifecycle.ts`: install and upgrade trigger. `app/src/resolvers.ts`: resolvers for the pages.
 - `app/src/shared/`: types shared by resolvers and the UI Kit frontend. `app/src/frontend/`: the pages;
   `components/disruptions/` is the Disruptions tab and `forms.ts` its form rules.
-- `app/src/rovo/`: Rovo action handlers. `app/src/spikes/`: Phase 1 spike code (the platform check), removed once Phase 3 has the engine.
+- `app/src/rovo/`: Rovo action handlers. `app/src/spikes/`: the Phase 1 Teamwork Graph check, until Phase 4 replaces it.
 - `app/test/`: Vitest. `test/support/data-dictionary.ts` reads `docs/data-dictionary.md` for the schema test.
   `test/engine/` tests the engine; `test/support/worked-example.ts` and `sample-model.ts` build its plants.
   `test/disruption-screens.test.tsx` renders the Disruptions tab with UI Kit stand-ins.
-  `test/integration/` runs only with `QORREN_TIDB_URL` set.
+  `test/integration/` runs only with `QORREN_TIDB_URL` set (locally, or in CI's TiDB job).
 
 ## Conventions
 

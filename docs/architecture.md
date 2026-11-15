@@ -265,8 +265,8 @@ where it touches Jira or Confluence, and returns figures as decimal strings with
 Every call is logged as a step. Qorren cannot read or change the agent's chat replies, so the number
 check runs on the summary it saves (see the data dictionary's Evidence references). Actions run for at
 most 55 seconds and handle at most 5 MB, so `run-scenarios` only queues. `test-what-if` computes one
-scenario inline when the Phase 1 timing spike shows it fits well inside that limit; otherwise it queues
-too and the agent reads the result with `get-scenario-comparison`. Rovo must be activated on the site;
+scenario inline if it fits well inside that limit (on qorren-dev in Phase 3, one what-if's engine run took
+1.8 seconds and a set of five 5.5 seconds); otherwise it queues too and the agent reads the result with `get-scenario-comparison`. Rovo must be activated on the site;
 screens check `rovo.isEnabled()` before offering "Ask Rovo".
 
 ### Context engineering
