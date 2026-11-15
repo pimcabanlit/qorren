@@ -15,6 +15,7 @@ import { makeInvoke } from '@forge/bridge';
 import type { AdminPageResolvers } from '../shared/setup';
 import { PlatformCheck } from './components/PlatformCheck';
 import { SetupProgress } from './components/SetupProgress';
+import { TeamworkGraphCheck } from './components/TeamworkGraphCheck';
 import { useSetupStatus } from './useSetupStatus';
 
 const invoke = makeInvoke<AdminPageResolvers>();
@@ -70,6 +71,7 @@ const App = () => {
       ) : null}
       {notice ? <Text>{notice}</Text> : null}
       {status.state === 'READY' ? <PlatformCheck /> : null}
+      <TeamworkGraphCheck />
     </Stack>
   );
 };

@@ -44,6 +44,7 @@ The cloud environment's network policy must allow:
 | `*.atlassian.com` | Forge CLI, developer console, Forge and Design System MCP servers, the dev site |
 | `forge-templates-bifrost.prod-east.frontend.public.atl-paas.net` | `forge create` downloads templates from here; `*.atlassian.com` does not cover it |
 | `forge-node-runtime.prod-east.frontend.public.atl-paas.net` | `forge deploy` downloads the Forge runtime wrapper from here while packaging |
+| `one-atlas-cfcv.atlassian.net` | The demo site: checking Teamwork Graph queries against its schema (`*.atlassian.com` does not cover `*.atlassian.net`). Added Nov 15 with Pim's approval |
 | `registry.npmjs.org` | Installing the Forge CLI and app dependencies |
 
 ## Set it up again
@@ -147,6 +148,7 @@ Confluence optional; see [architecture.md](architecture.md)).
 | 2026-11-15 | Spike: platform check on qorren-dev (admin page > Run platform checks, `forge logs -e development`) | All 8 steps ok. **`INSERT ... ON DUPLICATE KEY UPDATE` is allowed** by the query policy (119 ms). An engine-sized run's SQL took **519 ms**: 30 orders written (39 ms), read and planned (81 ms), 150 operations written in multi-row inserts of 50 with a scenario and a KPI (359 ms), read back by index (40 ms). The consumer then stayed busy for 180 s with 12 SQL calls, the last 181 s into the job. 183 test rows deleted |
 | 2026-11-15 | `rovo.isEnabled()` on the Qorren admin page | **false**, although admin shows Rovo for the organisation with no app blocked. To be resolved with Pim before the agent can be tried |
 | 2026-11-15 | `forge site provision`, then `forge install -e development --site one-atlas-cfcv.atlassian.net --product jira` | Demo site active (expires 2027-02-13). Second fresh install: the installed trigger queued the migration at 08:29:19Z and it finished at 08:29:43 on attempt 1, 58 applied (**23 seconds**) |
+| 2026-11-15 | Teamwork Graph from a cloud session against the demo site, with the Forge CLI's API token | The schema (`/gateway/api/graphql/twg/schema`) is readable, and the spike's `atlassianUserWorkQuery` query passes validation (a misspelt field is rejected). The data itself can't be read this way: the gateway treats the API token as unauthenticated for graph data, and the persisted-query registration endpoint answers 401 (lesson 17) |
 | 2026-11-15 | Spike: Rovo agent on the demo site, tried by Pim (Ask Rovo > Qorren (spike) > "Is Qorren set up on this site?") | The admin page shows "Rovo on this site: on". The agent called the action (`[qorren-rovo] Action get-qorren-setup-status called` at 08:33:44Z) and answered that all 58 tables are ready and no plant data is loaded. Rovo also suggested follow-up questions |
 
 ## Spikes to run in Phase 1
@@ -159,9 +161,12 @@ reads and writes (150 scheduled operations in multi-row inserts), then keeps the
 minutes with a SQL call every 15 seconds, and deletes every test row. The results show on the admin page
 and in `forge logs`. The same panel shows whether Rovo is on for the site (`rovo.isEnabled()`). The Rovo
 question: Jira > **Chat** > browse agents > **Qorren (spike)**, ask "Is Qorren set up on this site?",
-and look for `[qorren-rovo]` in `forge logs`. The Teamwork Graph question needs a registered
-(persisted) query, so it has its own PR: calls run only as the user (`asUser`), and new apps can't send
-raw Cypher.
+and look for `[qorren-rovo]` in `forge logs`. The Teamwork Graph question: admin page > **Run Teamwork
+Graph check**. It runs in the browser as the signed-in admin (Teamwork Graph calls only run as a user):
+an `echo` to test the connection, then the curated `atlassianUserWorkQuery` for that admin's recent work,
+counting the Jira work items and Confluence pages that come back. Curated queries need no registration;
+new apps can't send raw Cypher, and a persisted query can only be registered from a browser (lesson 17).
+The results show on the page and in the browser console as `[qorren-twg]`.
 
 | Question | Why it matters |
 | --- | --- |
@@ -191,6 +196,7 @@ raw Cypher.
 | 14 | `forge deploy` failed: "TypeScript emitted no output for src/index.ts" | Forge bundles with `ts-loader`, which obeys `noEmit` in `tsconfig.json` | Keep `noEmit` out of `tsconfig.json`; the `typecheck` script passes `--noEmit` itself |
 | 15 | `forge deploy` failed in a cloud session: `getaddrinfo ENOTFOUND forge-node-runtime.prod-east...` | The packager fetches the runtime wrapper with Node's plain `https` module, which ignores the session proxy, and the host was not on the allowlist | Allowed the host (Network access, above) and ran the deploy with `NODE_USE_ENV_PROXY=1` (Node 22.21 or later) so Node uses the proxy |
 | 16 | `rovo.isEnabled()` false on qorren-dev, and no "Ask Rovo" button in Jira, although admin > AI and Rovo shows the organisation with no app blocked | The free developer site doesn't have Rovo switched on for its Jira | `forge site provision` gives a free demo development site (enterprise Jira, Confluence and Rovo, sample data, 90 days, one per developer); install with `forge install --demo-site`. Pim chose the demo site: `one-atlas-cfcv.atlassian.net`, where Rovo is on |
+| 17 | Registering a persisted Teamwork Graph query with `POST /gateway/api/twg/cypher-queries` and the API token failed: 401, `x-failure-category: FAILURE_CLIENT_AUTH_MISMATCH` | The endpoint takes a browser session of an app contributor, not an API token; graph reads over basic auth are also refused ("UNAUTHENTICATED is not allowed in service graph_store") | Use curated queries where they fit (no registration). A persisted query is registered by Pim, signed in, in TWG Labs (`https://teamwork-graph.atlassian.com/query-builder`), and its `queryKey` goes in the code |
 
 ## Observed cost
 
