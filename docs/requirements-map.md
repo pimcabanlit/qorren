@@ -27,12 +27,12 @@ the authority; this is a working summary.
 
 | Requirement | Status | How Qorren meets it | Phase |
 | --- | --- | --- | --- |
-| Built on Atlassian Forge | In progress | Forge app `qorren`, registered and scaffolded in `app/` on Nov 15; Phase 1 manifest (global page, admin page, Forge SQL, lifecycle trigger, queue consumer) passes `forge lint`, not yet deployed | 1 |
+| Built on Atlassian Forge | Implemented | Forge app `qorren`, registered and scaffolded in `app/` on Nov 15; the Phase 1 manifest (global page, admin page, Forge SQL, lifecycle trigger, queue consumer) passes `forge lint`, was deployed to development and installed on qorren-dev on Nov 15, and the install created all 58 tables ([forge-setup.md](forge-setup.md), Verified) | 1 |
 | Integrates with at least one Atlassian product or capability | In progress | Jira (required product, with a global page and an admin page), Confluence (optional, declared in `app.compatibility`), Rovo agent and actions, Teamwork Graph API | 1–4 |
 | Fits a category | In progress | Apps for Specialized Industries: manufacturing planners get the context to respond to disruptions ([concept.md](concept.md)) | — |
 | Installs in a judge's test environment through an installation link | Not started | Production deploy plus the sharing link; fresh-install test on a clean site | 5 |
 | Runs consistently and works as shown in the video and description | Not started | Fresh-install test; every screen has empty, loading and error states; no hard-coded demo paths | 5 |
-| New project (or rebuilt in Forge after Oct 27) with a manifest and at least one Forge module | In progress | Created Nov 15, after the submission period opened. The manifest has `jira:globalPage`, `jira:adminPage`, `sql`, `trigger` and `consumer` modules; Implemented once deployed to the dev site | 1 |
+| New project (or rebuilt in Forge after Oct 27) with a manifest and at least one Forge module | Implemented | Created Nov 15, after the submission period opened. The manifest has `jira:globalPage`, `jira:adminPage`, `sql`, `trigger` and `consumer` modules, deployed and installed on qorren-dev on Nov 15 | 1 |
 | Authorized use of any third-party SDKs, APIs or data | Implemented | No third-party APIs or data. The sample plant is fictional and written for Qorren | — |
 | Not developed with financial or preferential support from Atlassian or Devpost | Implemented | Solo project, no funding | — |
 
