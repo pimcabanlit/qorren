@@ -32,6 +32,7 @@ How each Codegeist rule is met is in [requirements-map.md](requirements-map.md).
 | Deploys | Deploying, installing and accepting Forge terms need Pim's go-ahead each time |
 | Products and UI | Jira required, Confluence optional; UI Kit only; the engine in Forge as a background job (proposed in PR #6, accepted Nov 15) |
 | Agent design (Nov 15) | The agent is an LLM with retrieval, tools and **memory** (similar past decisions); the engine's validator is the checker in a **what-if loop** (at most 3 tries); every agent step is **shown**. The agent investigates and proposes; the planner approves |
+| Context engineering (Nov 15) | The agent starts from a code-built **disruption brief** within a size budget; actions return short answers with pointers to detail; policy **excerpts**, not whole pages; the agent's saved **notes carry over** between conversations; a short sectioned prompt with a glossary and one worked example |
 
 ## Proposed in this PR (confirm in review)
 
@@ -148,8 +149,8 @@ done when every task in it is.
    can be linked to the rows they document.
    Done when: the page is created on qorren-dev with the decision's figures and references, and without
    Confluence connected the option is hidden, not broken.
-5. **Rovo agent and actions.** A `rovo:agent` with the nine actions in
-   [architecture.md](architecture.md): reads, `run-scenarios`, `test-what-if`, and
+5. **Rovo agent and actions.** A `rovo:agent` with the ten actions in
+   [architecture.md](architecture.md): the disruption brief, reads, `run-scenarios`, `test-what-if`, and
    `save-investigation-summary`. None writes to Jira or Confluence. Every figure in an action response
    carries its evidence reference, and every call is logged as a step.
    Done when: on qorren-dev the agent answers "POL-3001 is 18 hours late, which orders are affected and
@@ -174,6 +175,14 @@ done when every task in it is.
 9. **Agent test set.** 15 to 20 fixed questions about the sample plant with the expected actions and
    figures.
    Done when: the set runs on qorren-dev and at least 90% pass, with the failures written up in the PR.
+10. **Context engineering.** The disruption brief, the shared response shape (summary, top items,
+    total, figures, pointers), policy excerpts instead of whole pages, the agent's notes carried over,
+    and the sectioned prompt with a glossary and the worked example, as in
+    [architecture.md](architecture.md).
+    Done when: the brief for the worked example stays within its budget and lists MO-1002, options A and
+    B and the safety stock excerpt; a second conversation on the same disruption starts from the saved
+    notes; and the agent test set passes at least as often as before with fewer action calls per
+    question.
 
 ### Phase 5: Product readiness (Tue Dec 8 to Mon Dec 14)
 
@@ -227,6 +236,7 @@ Only after the core demo works end to end, in this order:
 | `ON DUPLICATE KEY UPDATE` is refused by the query policy | Upsert as `SELECT` by unique key, then `INSERT` or `UPDATE`; each statement is still safe on its own |
 | The `JSON` column type is dropped | JSON is stored as `TEXT` already, and no query uses JSON functions |
 | A model reply contains a number the engine did not produce | Every figure carries an evidence reference and the prompt forbids other figures. Qorren cannot read the Rovo chat, so the code check runs on the summary the agent saves, which is what Qorren shows |
+| The brief leaves out something the agent needs | Every cut section says how many items were left out and which action returns them; the test set checks the common questions |
 | The what-if loop wanders or runs up cost | At most 3 tries in the prompt; at most 3 changes per what-if and 20 per disruption in code; each try is a logged step |
 | Similar past decisions are empty on a judge's new site | The sample plant has two delays from the same supplier, and the setup instructions say to decide the first before trying the second; the panel shows a clear empty state until then |
 | Issue or page text tries to steer the agent | Actions validate their inputs on the server; writes always need the planner's confirmation in Qorren |

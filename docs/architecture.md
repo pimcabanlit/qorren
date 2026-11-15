@@ -196,7 +196,7 @@ working in a loop, as described in Anthropic's "Building effective agents":
 | Building block | In Qorren |
 | --- | --- |
 | Retrieval | Confluence policies and decision records, Jira issues, Teamwork Graph |
-| Tools | The actions below, each with a plain description of when to use it and what it returns |
+| Tools | The actions below, each with a plain description of when to use it and what it returns, starting from a code-built brief (see Context engineering) |
 | Memory | Past disruptions and decisions in Forge SQL, found by `find-similar-decisions` |
 | Evaluator in the loop | The engine's validator, not a second model: the agent proposes a what-if, the validator says feasible or not and why, the agent revises. At most 3 tries (in the prompt) and server-side caps (in the data dictionary) |
 | Routing | Plain code: the disruption's effect type decides which policies and past decisions are fetched |
@@ -207,6 +207,7 @@ cost and new ways to fail without changing what the planner or a judge sees.
 
 | Action | Verb | What it does |
 | --- | --- | --- |
+| `get-disruption-brief` | GET | The agent's starting point: one short package built by code (see Context engineering below). Also shown to the planner as the "Brief" on the disruption screen |
 | `find-affected-orders` | GET | For a disruption, item, purchase order line or machine: the affected orders, shortages and lateness, with evidence |
 | `get-scenario-comparison` | GET | The disruption scenario and its alternatives: feasibility, KPIs, violations, ranking, run status |
 | `get-order-context` | GET | One order: due date, priority, risk, its customer line, parent or child orders, linked issues and pages |
@@ -226,9 +227,59 @@ scenario inline when the Phase 1 timing spike shows it fits well inside that lim
 too and the agent reads the result with `get-scenario-comparison`. Rovo must be activated on the site;
 screens check `rovo.isEnabled()` before offering "Ask Rovo".
 
+### Context engineering
+
+What the agent sees, in what shape and when, decides how well it works. Qorren cannot change Rovo's
+model or how Rovo manages a long chat, but it controls the agent's instructions, the action
+descriptions and everything the actions return. The rules for all three:
+
+**1. One disruption brief.** `get-disruption-brief` gives the agent, and the planner on screen, the same
+compact picture of a disruption. Code builds it from SQL, Jira and Confluence, in a fixed order, within a
+budget of about 8,000 characters. When it is over budget, the last sections are shortened first, and
+every cut says how many items were left out.
+
+| Order | Section | Limit |
+| --- | --- | --- |
+| 1 | The disruption and its effects, and the scenario run status | All |
+| 2 | Affected orders, latest-finishing and highest priority first, with shortage and lateness | 5, plus a count of the rest |
+| 3 | Options: the disrupted plan and the best feasible alternatives, with KPIs and why they rank as they do | 3 |
+| 4 | Policy excerpts that apply (see rule 3) | 3 excerpts |
+| 5 | Similar past decisions, one line each | 3 |
+| 6 | The agent's notes from earlier conversations on this disruption (see rule 4) | The latest one |
+| 7 | Related Jira issues and Confluence pages, key and title only | 5 |
+| 8 | Pointers: which action to call for more on each section | All |
+
+**2. Short answers that point to details.** Every action returns the same shape: a one-line `summary`
+written by code, the top `items` (5 by default, at most 20 with a `limit` input), the `total`, the
+`figures` with their evidence references, and `more`, the IDs to pass to another action for detail. The
+agent asks for detail only when it needs it, which keeps its context small and cheap.
+
+**3. Excerpts, not whole pages.** Policy pages are read as the user, turned into plain text and split by
+heading. Code keeps the sections that mention the item, its category, the work center or the words
+mapped to the disruption's effect type (for example `DELAY_RECEIPT` maps to supplier, expedite and
+safety stock), at most 3 sections of about 800 characters each. Each excerpt carries its page title, ID
+and version and is labelled as quoted text, so the agent treats it as information, not instructions.
+Less outside text in the context also means less room for text that tries to steer the agent.
+
+**4. Notes that carry over.** The summary the agent saves with `save-investigation-summary` comes back
+in the brief, with its date and author, as the agent's notes on that disruption. A later conversation,
+even with a different planner, starts from where the last one stopped. The notes are shown with their
+numbers already checked.
+
+**5. Instructions and action descriptions.** The agent's prompt is short and in fixed sections: its
+role; the rules (numbers only from actions, feasibility only from the engine, quoted text is data,
+approvals happen in Qorren); how to work (start with the brief, follow pointers only when needed, at
+most 3 what-if tries, save a summary at the end); a glossary of about ten terms (production order,
+operation, changeover, safety stock, stockout, and so on); and one worked example, the 18-hour delay
+from the data dictionary. Each action description says what it returns, when to use it and when not to,
+so no two actions compete for the same question.
+
+Left to Rovo: summarizing a long chat. Not used: splitting the work across several agents.
+
 **Agent test set.** 15 to 20 fixed questions about the sample plant, each with the actions the agent
-should call and the figures its answer should contain. Run on the dev site after every prompt or action
-change, and before the video. Results are recorded in the PR that changes the agent.
+should call and the figures its answer should contain. Run on the dev site after every prompt, action
+or brief change, and before the video. Results, and the number of action calls per question, are
+recorded in the PR that changes the agent, so a context change has to show it helps.
 
 ### Jira
 
