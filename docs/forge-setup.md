@@ -131,7 +131,7 @@ Each answer goes in the table above with the command or code used.
 | Question | Why it matters |
 | --- | --- |
 | Does the Forge SQL query policy allow `INSERT ... ON DUPLICATE KEY UPDATE`? | Raw-to-core upserts; otherwise `SELECT` then `INSERT` or `UPDATE` |
-| How long does `migrationRunner` take for all 56 tables on a fresh install? | The "Setting up" state, and the judge's first impression |
+| How long does `migrationRunner` take for all 58 tables on a fresh install? | The "Setting up" state, and the judge's first impression |
 | How long does a 30-order engine run take in a consumer, with its SQL reads and writes? | Whether one job is enough or each strategy needs its own |
 | Is Rovo activated on qorren-dev, and does a minimal agent with one action answer? | The Best Agents prize and the demo |
 | From a Jira install, what does the Teamwork Graph API return for an issue and a page, and does it need an org admin step? | The Teamwork Graph prize, and the setup instructions |

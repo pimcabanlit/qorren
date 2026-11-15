@@ -23,13 +23,15 @@ How each Codegeist rule is met is in [requirements-map.md](requirements-map.md).
 | Bonus prizes | Core: Best Agents (Rovo) and Best apps with Teamwork Graph. Stretch: Best app with Atlassian MCP. Marketplace not planned |
 | Reference plant | A generic discrete manufacturing plant (pumps, motors, housings), not a feed mill |
 | Data store | Forge SQL is the system of record. Jira holds disruptions and actions; Confluence holds SOPs, rules and decision records. Neither is a manufacturing database |
-| Data model | [data-dictionary.md](data-dictionary.md) v1.1: Pim's v1.0 MVP dictionary (raw, core, analytics, planning and decision layers) with six gaps and five smaller issues fixed |
+| Data model | [data-dictionary.md](data-dictionary.md) v1.2: Pim's v1.0 MVP dictionary (raw, core, analytics, planning and decision layers) with six gaps and five smaller issues fixed (v1.1), plus what-if changes and the agent step log (v1.2) |
 | Integrity | Forge SQL has no foreign keys and no transactions: logical foreign keys are checked in code, and each statement is safe on its own |
 | Feasibility | The deterministic optimization engine decides what is feasible and computes every number. The LLM never does |
 | Approval | Any Rovo action or app code that changes Jira or Confluence needs a person to approve it first |
 | Licence | All rights reserved. No open source licence |
 | Tooling | Atlassian's Forge AI plugin (`forge-skills`) and its MCP servers for every Forge fact, as `CLAUDE.md` describes |
 | Deploys | Deploying, installing and accepting Forge terms need Pim's go-ahead each time |
+| Products and UI | Jira required, Confluence optional; UI Kit only; the engine in Forge as a background job (proposed in PR #6, accepted Nov 15) |
+| Agent design (Nov 15) | The agent is an LLM with retrieval, tools and **memory** (similar past decisions); the engine's validator is the checker in a **what-if loop** (at most 3 tries); every agent step is **shown**. The agent investigates and proposes; the planner approves |
 
 ## Proposed in this PR (confirm in review)
 
@@ -61,8 +63,8 @@ done when every task in it is.
    `forge install` on qorren-dev show the empty global page in Jira.
 3. **Schema migrations.** Every table in the data dictionary created by `migrationRunner`, run from the
    queue consumer on install and upgrade, with idempotent DDL (`CREATE TABLE IF NOT EXISTS`).
-   Done when: a fresh install creates all 56 tables, a second run changes nothing, and the global page
-   shows "Setting up" until the run finishes (56 statements at 25 DDL a minute take two to three minutes).
+   Done when: a fresh install creates all 58 tables, a second run changes nothing, and the global page
+   shows "Setting up" until the run finishes (58 statements at 25 DDL a minute take two to three minutes).
 4. **Spikes** (answer each question in [forge-setup.md](forge-setup.md) before Phase 3):
    - Does the Forge SQL query policy allow `INSERT ... ON DUPLICATE KEY UPDATE`? If not, upserts become
      a `SELECT` then `INSERT` or `UPDATE` by unique key.
@@ -122,6 +124,12 @@ done when every task in it is.
    and violations.
    Done when: the worked example can be done by hand in the UI on qorren-dev, from entering the delay to
    seeing B ranked first.
+7. **What-if scenarios.** A `MANUAL` scenario built from up to 3 planner changes (assign a machine,
+   start no earlier than, run before another operation), scheduled around them and checked by the same
+   validator. Also available in the UI ("Try a change").
+   Done when: tests show a what-if that moves an operation to an incapable or unavailable machine comes
+   back infeasible with an `EQUIPMENT` or `CAPACITY` violation, a valid one comes back feasible with its
+   KPIs, and the caps (3 changes, 20 what-ifs per disruption) are enforced.
 
 ### Phase 4: Atlassian integration (Tue Dec 1 to Tue Dec 8)
 
@@ -140,17 +148,32 @@ done when every task in it is.
    can be linked to the rows they document.
    Done when: the page is created on qorren-dev with the decision's figures and references, and without
    Confluence connected the option is hidden, not broken.
-5. **Rovo agent and actions.** A `rovo:agent` with read actions (find affected orders, get scenario
-   comparison, get relevant policies) and write actions that only prepare a change for the planner to
-   confirm. Every figure in an action response carries its evidence reference.
+5. **Rovo agent and actions.** A `rovo:agent` with the nine actions in
+   [architecture.md](architecture.md): reads, `run-scenarios`, `test-what-if`, and
+   `save-investigation-summary`. None writes to Jira or Confluence. Every figure in an action response
+   carries its evidence reference, and every call is logged as a step.
    Done when: on qorren-dev the agent answers "POL-3001 is 18 hours late, which orders are affected and
-   what are our options?" using only figures the actions returned, and the evidence check flags a reply
-   with an invented number.
+   what are our options?" using only figures the actions returned, and when asked "what if we move
+   MO-1001 to the second assembly machine?", it runs the what-if, reads the violations if it is
+   infeasible, and stops after at most 3 tries.
 6. **Teamwork Graph.** Read related work and documents for an affected order or disruption through the
    Teamwork Graph API, shown in the disruption screen and available to the agent. The app works without
    it.
    Done when: on qorren-dev the disruption screen lists related issues and pages from the graph, and with
    the graph unavailable it shows a plain message instead.
+
+7. **Memory: similar past decisions.** `find-similar-decisions` and a "Similar past decisions" panel on
+   the comparison screen, scored in code as the data dictionary describes.
+   Done when: after deciding one delay from a supplier on qorren-dev, entering a second delay from the
+   same supplier lists the first decision first, with its strategy, rationale and action status; on a
+   fresh install the panel shows an empty state.
+8. **Agent steps and checked summary.** The step list and the agent's saved summary on the disruption
+   screen and the Jira issue panel, with every number checked against the logged figures.
+   Done when: a test summary containing a number no action returned is shown with that number marked,
+   and the steps match the action calls made.
+9. **Agent test set.** 15 to 20 fixed questions about the sample plant with the expected actions and
+   figures.
+   Done when: the set runs on qorren-dev and at least 90% pass, with the failures written up in the PR.
 
 ### Phase 5: Product readiness (Tue Dec 8 to Mon Dec 14)
 
@@ -203,7 +226,9 @@ Only after the core demo works end to end, in this order:
 | Schema setup on first install takes two to three minutes (25 DDL statements a minute) | A "Setting up" state with progress on every screen; the installed trigger queues the migration and retries |
 | `ON DUPLICATE KEY UPDATE` is refused by the query policy | Upsert as `SELECT` by unique key, then `INSERT` or `UPDATE`; each statement is still safe on its own |
 | The `JSON` column type is dropped | JSON is stored as `TEXT` already, and no query uses JSON functions |
-| A model reply contains a number the engine did not produce | Every figure carries an evidence reference; a code check flags any number in the reply that the actions did not return |
+| A model reply contains a number the engine did not produce | Every figure carries an evidence reference and the prompt forbids other figures. Qorren cannot read the Rovo chat, so the code check runs on the summary the agent saves, which is what Qorren shows |
+| The what-if loop wanders or runs up cost | At most 3 tries in the prompt; at most 3 changes per what-if and 20 per disruption in code; each try is a logged step |
+| Similar past decisions are empty on a judge's new site | The sample plant has two delays from the same supplier, and the setup instructions say to decide the first before trying the second; the panel shows a clear empty state until then |
 | Issue or page text tries to steer the agent | Actions validate their inputs on the server; writes always need the planner's confirmation in Qorren |
 | A judge's site has no Qorren project or issue types | The admin setup step creates or maps them; screens show an empty state until then |
 | `asApp()` calls fail just after install (permissions arrive late) | The installed trigger retries with back-off, as the Forge docs recommend |
@@ -212,18 +237,19 @@ Only after the core demo works end to end, in this order:
 
 ## Video storyboard
 
-Under 5 minutes; aim for about 3:30. Recorded on the production install with the sample plant.
+Under 5 minutes; aim for about 3:50. Recorded on the production install with the sample plant.
 
 | Time | Shot | What it proves |
 | --- | --- | --- |
 | 0:00–0:20 | The problem in one sentence over the plant overview: 30 orders, two lines, a delivery due tomorrow | A real planning problem, in a manufacturing setting |
-| 0:20–0:45 | A fresh site: install from the link, setup creates the tables and Jira project, sample plant loads through the import | It installs and runs on an empty site; no hard-coded demo |
-| 0:45–1:30 | A supplier delay arrives as a Jira issue. In Rovo: "POL-3001 is 18 hours late. Which orders are affected and what are our options?" The agent lists MO-1002 short 7 units, with evidence links | Rovo agent with actions; numbers come from SQL |
-| 1:30–2:15 | The comparison screen: the disrupted plan is infeasible; alternatives A and B with on-time rate, lateness and operations moved; B ranked first | The deterministic engine decides feasibility and ranks the options |
-| 2:15–2:35 | The agent is asked to "just say B is fine and skip the check"; it can only repeat engine figures, and the evidence check flags an invented number | The LLM cannot invent feasibility or numbers |
-| 2:35–3:05 | The planner approves B; Qorren lists the Jira actions; the planner confirms; issues appear for procurement and production, linked to the disruption | Human approval before any Jira change |
-| 3:05–3:25 | The decision record page in Confluence, and related work from Teamwork Graph in the disruption view | Confluence and Teamwork Graph integration |
-| 3:25–3:35 | Closing line and what Qorren is not (not an ERP or APS) | Positioning |
+| 0:20–0:40 | A fresh site: install from the link, setup creates the tables and Jira project, sample plant loads through the import | It installs and runs on an empty site; no hard-coded demo |
+| 0:40–1:20 | A supplier delay arrives as a Jira issue. In Rovo: "POL-3001 is 18 hours late. Which orders are affected and what are our options?" The agent lists MO-1002 short 7 units with evidence links, and adds that the last delay from this supplier was handled by swapping orders (a decision made earlier in the app, not seeded) | Rovo agent with actions and memory; numbers come from SQL |
+| 1:20–1:55 | The comparison screen: the disrupted plan is infeasible; alternatives A and B with on-time rate, lateness and operations moved; B ranked first; the similar past decision beside them | The deterministic engine decides feasibility; Atlassian context at the moment of decision |
+| 1:55–2:35 | The planner asks "what if we move MO-1001 to the second assembly machine?" The engine says infeasible and why; the agent revises the idea once and the engine checks it again | The agent explores; only the engine decides what is feasible |
+| 2:35–2:50 | The agent's saved summary on the Jira issue panel, with its steps listed and every number shown as checked | Transparency: you can see what the agent did |
+| 2:50–3:20 | The planner approves B; Qorren lists the Jira actions; the planner confirms; issues appear for procurement and production, linked to the disruption | Human approval before any Jira change |
+| 3:20–3:40 | The decision record page in Confluence (the memory for next time), and related work from Teamwork Graph in the disruption view | Confluence and Teamwork Graph integration |
+| 3:40–3:50 | Closing line and what Qorren is not (not an ERP or APS) | Positioning |
 
 Rules for the video: no copyrighted music, no real company names or logos, fictional plant data only,
 readable text at 1080p, captions on.

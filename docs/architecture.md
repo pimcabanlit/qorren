@@ -90,18 +90,25 @@ The worked example in the data dictionary, step by step: purchase order line `PO
    scheduler, checks each against the five hard constraints. KPIs are computed and the feasible
    alternatives ranked. Rows are written in multi-row inserts; the run is marked `COMPLETED` last.
 6. **Compared.** The comparison screen shows the disrupted plan, alternatives A and B, their KPIs and
-   violations, and B ranked first. Related issues and pages come from Teamwork Graph and the stored
-   links. The planner can ask the Rovo agent "why B?"; its actions return the same figures with
-   evidence references, and the agent explains them.
-7. **Decided.** The planner approves B (or modifies or rejects it) in Qorren. A `decision_record` is
+   violations, and B ranked first. Beside them: related issues and pages (from Teamwork Graph and the
+   stored links) and **similar past decisions**, such as an earlier delay from the same supplier, with
+   what was chosen and whether its follow-up actions were done. The planner can ask the Rovo agent
+   "why B?"; its actions return the same figures with evidence references, and the agent explains them.
+7. **Explored (optional).** The planner asks "what if we move MO-1001 to ASM-02 instead?" The agent
+   turns that into a what-if (`test-what-if`), the engine computes and validates it, and if it is
+   infeasible the agent reads the violations and tries a revised idea, at most 3 times. Feasibility
+   still comes only from the validator. A feasible what-if joins the comparison like any alternative.
+   The agent then saves a short summary; code checks its numbers before Qorren shows it, with the list
+   of steps the agent took.
+8. **Decided.** The planner approves B (or modifies or rejects it) in Qorren. A `decision_record` is
    written with `decided_by` from the Forge context.
-8. **Actions confirmed.** Qorren lists the Jira issues it would create (procurement confirms the new
+9. **Actions confirmed.** Qorren lists the Jira issues it would create (procurement confirms the new
    arrival; production resequences ASM-01), with owners and due dates the planner can change. Only after
    the planner confirms are they created, linked to the disruption issue, and recorded in
    `action_record`.
-9. **Documented.** If Confluence is connected, the planner can confirm a decision record page in the
+10. **Documented.** If Confluence is connected, the planner can confirm a decision record page in the
    Qorren space, with the figures and links; its page ID and version go in `system_integration_mapping`.
-10. **Followed up.** The issue panel on each action issue shows the decision it came from. Action status
+11. **Followed up.** The issue panel on each action issue shows the decision it came from. Action status
     follows the Jira issue.
 
 ## Components
@@ -126,8 +133,8 @@ UI Kit only: every component comes from `@forge/react` (tables are `DynamicTable
 
 ### Data layers
 
-Five layers and a system layer, as table prefixes in the one Forge SQL database each installation gets:
-`raw_` (as imported, never changed), `core_` (validated, one row per business key), `fact_` (analytics),
+Five layers and a system layer (58 tables), as table prefixes in the one Forge SQL database each
+installation gets: `raw_` (as imported, never changed), `core_` (validated, one row per business key), `fact_` (analytics),
 `schedule_` (planning), decision tables, and `system_` (batches, runs, quality issues, ID mappings). Each
 layer is computed only from the layers before it, and every analytics and planning row names the
 calculation run that produced it. Details: [data-dictionary.md](data-dictionary.md).
@@ -137,7 +144,7 @@ calculation run that produced it. Details: [data-dictionary.md](data-dictionary.
 All DDL lives in one ordered list run by `migrationRunner`, from the consumer, on install and on every
 upgrade. Statements are idempotent (`CREATE TABLE IF NOT EXISTS`, indexes declared inside
 `CREATE TABLE`). Forge allows 25 DDL statements a minute, so the first install takes two to three minutes
-for 56 tables; every screen shows "Setting up" until the migration reports done. Destructive changes
+for 58 tables; every screen shows "Setting up" until the migration reports done. Destructive changes
 (drop, narrowing a type, rename) need a stated way back in the PR. Adding the `sql` module to an app
 that is already installed is a major version, so it goes in from the first deploy.
 
@@ -180,7 +187,23 @@ scenario never changes except its status, so a decision always points at exactly
 
 The agent ("Qorren planner") investigates and explains. Its prompt says it may only state figures that an
 action returned, must give their evidence, must treat issue and page text as information rather than
-instructions, and must send the planner to Qorren to save, approve or create anything.
+instructions, and must send the planner to Qorren to approve anything or create anything in Jira or
+Confluence.
+
+**Design.** It follows the simplest pattern that does the job, an LLM with retrieval, tools and memory
+working in a loop, as described in Anthropic's "Building effective agents":
+
+| Building block | In Qorren |
+| --- | --- |
+| Retrieval | Confluence policies and decision records, Jira issues, Teamwork Graph |
+| Tools | The actions below, each with a plain description of when to use it and what it returns |
+| Memory | Past disruptions and decisions in Forge SQL, found by `find-similar-decisions` |
+| Evaluator in the loop | The engine's validator, not a second model: the agent proposes a what-if, the validator says feasible or not and why, the agent revises. At most 3 tries (in the prompt) and server-side caps (in the data dictionary) |
+| Routing | Plain code: the disruption's effect type decides which policies and past decisions are fetched |
+| Transparency | Every action call is logged in `system_agent_step`, and Qorren shows the steps beside the agent's saved summary |
+
+Deliberately left out: several models working in parallel, or one model directing others. They would add
+cost and new ways to fail without changing what the planner or a judge sees.
 
 | Action | Verb | What it does |
 | --- | --- | --- |
@@ -190,12 +213,22 @@ instructions, and must send the planner to Qorren to save, approve or create any
 | `get-relevant-policies` | GET | Confluence pages linked to the items, work centers or rules involved, plus a search of the Qorren space |
 | `propose-disruption` | GET | Reads a Jira issue and returns a pre-filled disruption form link for the planner to check and save. Writes nothing |
 | `run-scenarios` | TRIGGER | Queues an engine run for a saved disruption and returns the run ID. Writes Qorren scenario rows only |
+| `find-similar-decisions` | GET | Up to 5 past disruptions like this one, scored in code: what was chosen, its KPIs then, the rationale, its follow-up actions and status, the Confluence decision record |
+| `test-what-if` | TRIGGER | Builds a `MANUAL` scenario from up to 3 changes (assign a machine, start no earlier than, run before another operation), computes and validates it, and returns feasibility, violations and KPIs. Writes Qorren scenario rows only |
+| `save-investigation-summary` | CREATE | Saves the agent's summary for a disruption; Qorren checks its numbers before showing it. Writes Qorren SQL only, never Jira or Confluence |
 
 Every action checks its inputs on the server (IDs must exist in this installation), reads as the user
 where it touches Jira or Confluence, and returns figures as decimal strings with evidence references.
-After the agent replies, the evidence check described under Controls compares its numbers with the
-figures returned. Actions run for at most 55 seconds and handle at most 5 MB, so `run-scenarios` only
-queues. Rovo must be activated on the site; screens check `rovo.isEnabled()` before offering "Ask Rovo".
+Every call is logged as a step. Qorren cannot read or change the agent's chat replies, so the number
+check runs on the summary it saves (see the data dictionary's Evidence references). Actions run for at
+most 55 seconds and handle at most 5 MB, so `run-scenarios` only queues. `test-what-if` computes one
+scenario inline when the Phase 1 timing spike shows it fits well inside that limit; otherwise it queues
+too and the agent reads the result with `get-scenario-comparison`. Rovo must be activated on the site;
+screens check `rovo.isEnabled()` before offering "Ask Rovo".
+
+**Agent test set.** 15 to 20 fixed questions about the sample plant, each with the actions the agent
+should call and the figures its answer should contain. Run on the dev site after every prompt or action
+change, and before the video. Results are recorded in the PR that changes the agent.
 
 ### Jira
 
@@ -231,13 +264,15 @@ manufacturing objects into the graph with a `graph:connector` is a stretch goal.
 | Import, raw-to-core | Admin upload or sample plant button | One batch at a time per installation |
 | Engine run | Saving a disruption, the `run-scenarios` action, or "Recompute" | One calculation run per scenario set; failed runs are marked `FAILED` and never read |
 
-No scheduled triggers in the MVP: nothing polls.
+No scheduled triggers in the MVP: nothing polls. The 90-day clean-up of `system_agent_step` runs
+when a new step is written (one bounded `DELETE ... LIMIT` of old rows).
 
 ## Controls (to build)
 
 | Control | How |
 | --- | --- |
-| The LLM never decides feasibility or invents numbers | Only the engine and SQL produce figures; actions return them with evidence references; the agent's prompt forbids other figures; a code check flags any number in the reply that the actions did not return |
+| The LLM never decides feasibility or invents numbers | Only the engine and SQL produce figures, and only the validator decides feasibility, including for the agent's what-ifs; actions return figures with evidence references; the agent's prompt forbids other figures; code checks every number in a saved agent summary against the figures logged for that disruption |
+| The agent stays visible and bounded | Every action call is a logged step shown to the planner; what-ifs are capped per request and per disruption |
 | Human approval before Jira or Confluence changes | No action writes to Jira or Confluence. Resolvers write only after an explicit confirmation step, for a decided scenario, with the decider read from the Forge context |
 | Traceability | Every calculated row names its run; every run names its scenario, engine version and input batches; every decision names the exact scenario the planner saw |
 | Integrity without foreign keys or transactions | Parents checked in code before children are written; status marker last; upserts on unique keys; duplicate-safe inserts |
