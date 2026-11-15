@@ -98,5 +98,5 @@ forge lint          # after every manifest change; needs the signed-in CLI, so C
 
 ## Conventions
 
-- TypeScript, strict. Node.js 22 (see .nvmrc). Two-space indentation, LF line endings.
+- TypeScript, strict. Node.js 24, the same as the Forge runtime (`nodejs24.x`; see .nvmrc). Two-space indentation, LF line endings.
 - Never commit secrets, API tokens, or `.env` files.

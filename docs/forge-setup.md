@@ -26,7 +26,7 @@ New to Atlassian? Three terms used throughout:
 | Deployed | Development environment, version 3.0.0 (PR #11's branch), deployed Nov 15 with Pim's go-ahead; a major version because of the new read:graph scopes. Installed in Jira on qorren-dev and on the demo site, both upgraded with `forge install --upgrade`. Staging and production: nothing yet |
 | Runtime in the manifest | `nodejs24.x`, 256 MB, arm64 (from the template) |
 | Forge CLI | 15.1.0 (the current release on Nov 15) |
-| Node.js | 22 in the repo (`.nvmrc`); 22.23.4 in the cloud sessions |
+| Node.js | 24 in the repo (`.nvmrc`, and `engines` in `app/package.json`), matching the `nodejs24.x` runtime; chosen by Pim on Nov 15. Pim's PC has 24.22.0. The cloud sessions still have 22.23.4, so `npm ci` there prints an `EBADENGINE` warning, which is harmless |
 | CLI sign-in | `FORGE_EMAIL` and `FORGE_API_TOKEN` environment variables (a plain API token, not a scoped one) |
 | CLI analytics | Turned off |
 | Forge AI plugin | `forge-skills@atlassian-forge-skills`, enabled in `.claude/settings.json` |
@@ -73,7 +73,7 @@ The cloud environment's network policy must allow:
 ### 3. Node.js and the Forge CLI
 
 ```
-nvm use                              # Node 22, from .nvmrc
+nvm use                              # Node 24, from .nvmrc
 npm install -g @forge/cli@15.1.0
 forge settings set usage-analytics false   # before any non-interactive run, or the CLI stops to ask
 forge whoami                         # shows the signed-in account
@@ -211,8 +211,8 @@ Checked in the developer console at the end of each phase from Phase 2 on.
 
 ## Follow-ups
 
-- [ ] Node.js 22 in `.nvmrc` against `nodejs24.x` in the manifest: choose one (the runtime is a High-risk
-      manifest change, so it gets its own PR)
+- [x] Node.js 22 in `.nvmrc` against `nodejs24.x` in the manifest: Pim chose 24 everywhere (Nov 15), so only
+      `.nvmrc`, `engines` and `@types/node` changed; the manifest stays as it is
 - [ ] Add the Forge CLI install to the cloud setup script (lesson 10)
 - [x] Rovo: not on qorren-dev; the demo site has it (lesson 16)
 - [x] Run the Phase 1 spikes above
