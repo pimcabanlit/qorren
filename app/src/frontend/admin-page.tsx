@@ -52,9 +52,6 @@ const App = () => {
 
   return (
     <Stack space="space.300">
-      <Heading as="h1" size="large">
-        Qorren admin
-      </Heading>
       <Heading as="h2" size="medium">
         Setup
       </Heading>

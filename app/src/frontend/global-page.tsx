@@ -1,8 +1,9 @@
 // The Qorren global page in Jira (Apps > Qorren): the planner's main screen. In Phase 1 it shows
-// setup progress, then an empty state until plant data is loaded.
+// setup progress, then an empty state until plant data is loaded. Jira already shows the module's
+// title above the page, so the page adds no heading of its own.
 
 import React from 'react';
-import ForgeReconciler, { EmptyState, Heading, SectionMessage, Spinner, Stack, Text } from '@forge/react';
+import ForgeReconciler, { EmptyState, SectionMessage, Spinner, Stack, Text } from '@forge/react';
 import { SetupProgress } from './components/SetupProgress';
 import { useSetupStatus } from './useSetupStatus';
 
@@ -20,9 +21,6 @@ const App = () => {
 
   return (
     <Stack space="space.300">
-      <Heading as="h1" size="large">
-        Qorren
-      </Heading>
       {status.state === 'READY' ? (
         <EmptyState
           header="No plant data yet"
