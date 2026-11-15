@@ -23,7 +23,7 @@ import { rank, recommend, type Rankable } from '../engine/ranking';
 import { sqlTime } from '../engine/time';
 import { AUTO_STRATEGIES, KPI_NAMES, KPI_UNITS, type AutoStrategy, type Change, type Effect, type Kpis, type ScenarioResult, type ScenarioSpec, type Strategy } from '../engine/types';
 import { formatPlantTime } from '../shared/format';
-import { CHANGE_TYPES, WHAT_IF_LIMITS, type SaveResult, type WhatIfChangeInput } from '../shared/planning';
+import { CHANGE_TYPES, STALLED_AFTER_MINUTES, WHAT_IF_LIMITS, type SaveResult, type WhatIfChangeInput } from '../shared/planning';
 import { readEffects } from './disruptions';
 import { buildPlantModel, readCoreRows } from './model';
 import { nowText, optText, parseId, parseTime, text, timeText, type Row } from './values';
@@ -128,6 +128,16 @@ export async function recomputeDisruption(execute: Execute, disruptionId: unknow
   if (!accountId) return { ok: false, message: 'Qorren could not tell who you are. Reload the page and try again.' };
   const [d] = id ? await select<Row>(execute, 'SELECT disruption_id, plant_id FROM operational_disruption WHERE disruption_id = ?', [id]) : [];
   if (!id || !d) return { ok: false, message: 'That disruption no longer exists.' };
+  // A set still computing (and not yet stalled) finishes by itself; a second set would only queue the same work.
+  const root = await currentSetRoot(execute, id);
+  if (root) {
+    const [busy] = await select<Row>(
+      execute,
+      "SELECT COUNT(*) AS n FROM schedule_scenario WHERE (scenario_id = ? OR (parent_scenario_id = ? AND strategy <> 'MANUAL')) AND status = 'COMPUTING' AND created_at > ?",
+      [text(root.scenario_id), text(root.scenario_id), nowText(new Date(now.getTime() - STALLED_AFTER_MINUTES * 60_000))],
+    );
+    if (Number(busy?.n ?? 0) > 0) return { ok: false, message: 'Its options are still being worked out. Wait for them to finish, or until they show as stalled.' };
+  }
   const effects = (await readEffects(execute, [id])).get(id) ?? [];
   await createScenarioSet(execute, { disruptionId: id, plantId: text(d.plant_id), effectIds: effects.map((e) => e.effectId), accountId, now }, push);
   return { ok: true, id };

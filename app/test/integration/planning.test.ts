@@ -194,10 +194,15 @@ describe.skipIf(!TIDB_URL)('scenario runs against TiDB', () => {
     expect(await count('schedule_scenario', "status = 'SUPERSEDED'")).toBe(25);
   });
 
-  it('shows a run that never finished as stalled after 20 minutes', async () => {
+  it('shows a run that never finished as stalled after 20 minutes, and only then computes it again', async () => {
     const pol = await id('core_purchase_order_line', 'purchase_order_line_id', 'source_record_id', 'POL-3002');
     const r = await recordDisruption(db.execute, { plantId, type: 'MATERIAL_DELAY', purchaseOrderLineId: pol, deltaMinutes: 600 }, 'acc-1', now, push);
     const later = new Date(now.getTime() + 21 * 60_000);
-    expect((await getDisruption(db.execute, (r as { id: string }).id, later))!.state).toBe('STALLED');
+    const stalledId = (r as { id: string }).id;
+    expect((await getDisruption(db.execute, stalledId, later))!.state).toBe('STALLED');
+    // While it is still computing, "Compute again" is refused; once stalled, it starts a new set.
+    expect(await recomputeDisruption(db.execute, stalledId, 'acc-1', now, push)).toMatchObject({ ok: false, message: expect.stringContaining('still being worked out') });
+    expect((await recomputeDisruption(db.execute, stalledId, 'acc-1', later, push)).ok).toBe(true);
+    expect((await getDisruption(db.execute, stalledId, later))!.state).toBe('COMPUTING');
   });
 });

@@ -27,7 +27,7 @@ modules:
       events:
         - avi:forge:installed:app
         - avi:forge:upgraded:app
-  # Background jobs (schema migrations now; imports and engine runs later), up to 15 minutes each.
+  # Background jobs (schema migrations, plant data imports, engine runs), up to 15 minutes each.
   consumer:
     - key: qorren-jobs-consumer
       queue: qorren-jobs
