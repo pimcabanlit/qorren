@@ -139,6 +139,7 @@ Confluence optional; see [architecture.md](architecture.md)).
 | 2026-11-15 | `forge deploy -e development` (CLI 15.1.0) | Deployed as version 2.0.0 (a major version: the scopes changed since the scaffold) |
 | 2026-11-15 | `forge install -e development --site qorren-dev.atlassian.net --product jira` | Installed with the `storage:app` scope; the CLI listed the global page and admin page links |
 | 2026-11-15 | Spike: migration time on Forge (`forge logs -e development`) | The installed trigger queued the job at 07:51:59Z; the consumer started at 07:52:01 and logged "finished on attempt 1: 58 applied by this run" at 07:52:34. **34 seconds** for all 58 tables, with no DDL rate-limit retries |
+| 2026-11-15 | Jira > Apps > Qorren on qorren-dev, opened by Pim | The global page shows the "No plant data yet" empty state, so setup reported done. Jira prints the module title above the page, so the pages no longer add their own heading (redeployed as 2.1.0, a minor version: no reinstall) |
 
 ## Spikes to run in Phase 1
 
