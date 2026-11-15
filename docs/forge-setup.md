@@ -19,6 +19,7 @@ New to Atlassian? Three terms used throughout:
 | --- | --- |
 | Developer Space | **Qorren** (in the developer console). Pim is admin and billing admin |
 | Development site | `qorren-dev.atlassian.net` (free cloud developer site with Jira and Confluence) |
+| Demo site (Rovo) | `one-atlas-cfcv.atlassian.net`, from `forge site provision` on Nov 15 with Pim's go-ahead: enterprise Jira, Confluence and Rovo with sample data, free, expires Feb 13, 2027. Qorren's development environment is installed in its Jira. Used to try the Rovo agent, because qorren-dev has no Rovo (lesson 16) |
 | App | `qorren`, registered with `forge create` on Nov 15 (blank template, files in `app/`). App ID is in `app/manifest.yml` |
 | Manifest (Phase 1) | Jira required, Confluence optional; `jira:globalPage`, `jira:adminPage`, `sql`, a lifecycle `trigger`, a `consumer` on the `qorren-jobs` queue (900-second timeout); one scope, `storage:app`. Code in TypeScript, UI Kit only |
 | Forge terms | Accepted by `forge create --accept-terms` on Nov 15, with Pim's approval. They include agreeing to be billed for usage beyond the free allowance |
@@ -145,6 +146,7 @@ Confluence optional; see [architecture.md](architecture.md)).
 | 2026-11-15 | `forge deploy -e development` of PR #10 (spikes) | Version 2.2.0, a minor version (no new scopes), so no reinstall |
 | 2026-11-15 | Spike: platform check on qorren-dev (admin page > Run platform checks, `forge logs -e development`) | All 8 steps ok. **`INSERT ... ON DUPLICATE KEY UPDATE` is allowed** by the query policy (119 ms). An engine-sized run's SQL took **519 ms**: 30 orders written (39 ms), read and planned (81 ms), 150 operations written in multi-row inserts of 50 with a scenario and a KPI (359 ms), read back by index (40 ms). The consumer then stayed busy for 180 s with 12 SQL calls, the last 181 s into the job. 183 test rows deleted |
 | 2026-11-15 | `rovo.isEnabled()` on the Qorren admin page | **false**, although admin shows Rovo for the organisation with no app blocked. To be resolved with Pim before the agent can be tried |
+| 2026-11-15 | `forge site provision`, then `forge install -e development --site one-atlas-cfcv.atlassian.net --product jira` | Demo site active (expires 2027-02-13). Second fresh install: the installed trigger queued the migration at 08:29:19Z and it finished at 08:29:43 on attempt 1, 58 applied (**23 seconds**) |
 
 ## Spikes to run in Phase 1
 
