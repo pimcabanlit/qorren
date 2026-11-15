@@ -82,19 +82,29 @@ Run from `app/`. Keep this list current.
 npm ci              # install exact versions from package-lock.json
 npm run lint        # ESLint, including the UI Kit rules (no HTML elements, no @forge/ui)
 npm run typecheck   # tsc, strict
-npm test            # Vitest: migrations against the data dictionary, setup status, jobs
+npm test            # Vitest: migrations and import specs against the data dictionary, every validation rule, sample plant, jobs
 npm run check       # all three; what CI runs (.github/workflows/ci.yml)
+npm run sample:embed  # after changing app/sample-plant/*.csv: regenerates src/sample/files.generated.ts
+QORREN_TIDB_URL=mysql://root@127.0.0.1:4000 npm test  # also the import integration tests, on a local TiDB:
+                    #   docker run -d --name tidb -p 4000:4000 pingcap/tidb:v8.5.0
 forge lint          # after every manifest change; needs the signed-in CLI, so CI can't run it
 ```
 
 ## Code layout
 
 - `app/src/db/migrations.ts`: every table, as append-only migrations. Never edit a deployed one.
-- `app/src/jobs/`: the `qorren-jobs` queue and its consumer (migrations now; imports and engine runs later).
+- `app/src/jobs/`: the `qorren-jobs` queue and its consumer (migrations and plant data imports now; engine runs later).
+- `app/src/data/`: the CSV import. `tables.ts` (raw column specs), `parse-file.ts` (file checks), `rules.ts`
+  (row rules), `transform.ts` (raw-to-core: references, duplicates, BOM cycles, routing structure),
+  `import-file.ts` (one batch), `job.ts` (a job's files in order), `defaults.ts` (`DEFAULTED` machines),
+  `overview.ts` (the global page's reads).
+- `app/sample-plant/`: the sample plant as CSV files; `app/src/sample/files.generated.ts` embeds them (Forge
+  bundles code, not data files).
 - `app/src/lifecycle.ts`: install and upgrade trigger. `app/src/resolvers.ts`: resolvers for the pages.
 - `app/src/shared/`: types shared by resolvers and the UI Kit frontend. `app/src/frontend/`: the pages.
 - `app/src/rovo/`: Rovo action handlers. `app/src/spikes/`: Phase 1 spike code (the platform check), removed once Phase 3 has the engine.
 - `app/test/`: Vitest. `test/support/data-dictionary.ts` reads `docs/data-dictionary.md` for the schema test.
+  `test/integration/` runs only with `QORREN_TIDB_URL` set.
 
 ## Conventions
 

@@ -1,0 +1,6 @@
+source_record_id,line_id,work_center_code,work_center_name,capacity_uom,status
+WC-WIND,LINE-B,WC-WIND,Winding,MINUTES,ACTIVE
+WC-MASM,LINE-B,WC-MASM,Motor assembly and test,MINUTES,ACTIVE
+WC-MACH,LINE-A,WC-MACH,Machining,MINUTES,ACTIVE
+WC-ASM,LINE-A,WC-ASM,Pump assembly,MINUTES,ACTIVE
+WC-TEST,LINE-A,WC-TEST,Pump test and pack,MINUTES,ACTIVE

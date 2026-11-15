@@ -22,6 +22,11 @@ export default tseslint.config(
     },
   },
   {
+    // Node scripts run by hand (npm run sample:embed).
+    files: ['scripts/**/*.mjs'],
+    languageOptions: { globals: { console: 'readonly' } },
+  },
+  {
     files: ['src/frontend/**/*.tsx'],
     rules: {
       // Lower-case JSX tags are HTML elements, which UI Kit cannot render.

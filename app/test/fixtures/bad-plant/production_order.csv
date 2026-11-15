@@ -1,0 +1,3 @@
+plant_id,order_number,item_id,order_qty,completed_qty,planned_start,planned_end,due_date,priority,status,parent_order_number,customer_order_line_id
+PLT-01,MO-9001,P-100,5,0,,,2026-12-18 14:00,2,RELEASED,,
+PLT-01,MO-9001,P-200,7,0,,,2026-12-18 14:00,2,RELEASED,,

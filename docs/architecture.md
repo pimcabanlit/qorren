@@ -171,13 +171,21 @@ How a run starts and how the screens know it finished:
 
 ### Import and raw-to-core
 
-1. The admin uploads a CSV (or loads the sample plant, which is the same CSV through the same path). The
-   resolver records an `system_import_batch` with the file's hash, and queues the import. A file whose
-   hash was already imported is skipped, and the admin is told.
-2. The consumer parses the file into `raw_*` rows tagged with the batch, written in multi-row inserts
-   under the 1 MiB request limit, then marks the batch `COMPLETED`.
-3. Raw-to-core runs the validation rules, records quality issues, then upserts each valid row into
-   `core_*` by business key.
+1. The admin picks what a CSV contains and uploads it (or loads the sample plant, the same CSV import with
+   files bundled in the app). The resolver checks the file (UTF-8, at most 90 KB) and queues one job with
+   the file's text inside the event, since Forge allows 100 KB per event; the sample plant job carries
+   no files. Only one data job runs at a time (concurrency key `qorren-data`), and its progress is kept
+   in two KVS entries split by writer, like setup.
+2. For each file, in raw table order, the consumer skips it if the same table already has a `COMPLETED`
+   batch with the same SHA-256 and no rejected rows, and says so. A file whose earlier imports all
+   rejected rows is imported again, since a file it refers to may have arrived since. Otherwise it parses it, records the batch as `PROCESSING`,
+   and writes the rows that can be stored to `raw_*` in multi-row inserts under the 1 MiB request limit.
+3. Raw-to-core runs the validation rules on those rows, upserts each valid row into `core_*` by business
+   key (with an ID derived from that key), records the source-ID mappings and the quality issues, then
+   marks the batch `COMPLETED` with its counts. After the last file, operations with no machine get their
+   work center's machines (`DEFAULTED`). The data dictionary's "The CSV import" section has the details.
+4. A job that throws (the database, not the data) is retried twice, 30 seconds apart; a retry skips files
+   already imported. Then the failure is shown on the admin page.
 
 ### Engine
 

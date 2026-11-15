@@ -1,0 +1,3 @@
+source_record_id,plant_id,line_code,line_name,description,status
+LINE-A,PLT-01,LINE-A,Pump line,"Pump assembly, machining and test",ACTIVE
+LINE-B,PLT-01,LINE-B,Motor line,Stator winding and motor assembly,ACTIVE
