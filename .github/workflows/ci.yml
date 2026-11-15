@@ -1,0 +1,37 @@
+# Lint, type check and unit tests for the Forge app on every pull request and on pushes to main.
+# This workflow never deploys or installs anything and uses no secrets: deploys to Atlassian happen
+# by hand, with Pim's go-ahead (see docs/forge-setup.md). `forge lint` is not run here because it
+# needs a signed-in Forge CLI; run it locally after every manifest change.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: App (lint, type check, tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test

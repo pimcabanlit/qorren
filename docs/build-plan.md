@@ -65,7 +65,7 @@ done when every task in it is.
 3. **Schema migrations.** Every table in the data dictionary created by `migrationRunner`, run from the
    queue consumer on install and upgrade, with idempotent DDL (`CREATE TABLE IF NOT EXISTS`).
    Done when: a fresh install creates all 58 tables, a second run changes nothing, and the global page
-   shows "Setting up" until the run finishes (58 statements at 25 DDL a minute take two to three minutes).
+   shows "Setting up" until the run finishes (on qorren-dev the 58 statements took 34 seconds; see forge-setup.md).
 4. **Spikes** (answer each question in [forge-setup.md](forge-setup.md) before Phase 3):
    - Does the Forge SQL query policy allow `INSERT ... ON DUPLICATE KEY UPDATE`? If not, upserts become
      a `SELECT` then `INSERT` or `UPDATE` by unique key.
@@ -232,7 +232,7 @@ Only after the core demo works end to end, in this order:
 | Rovo is not activated on a judge's site, or uses their Rovo credits | Every step works in the Qorren screens without the agent; the agent is a second way in. Setup instructions say how to activate Rovo |
 | The Teamwork Graph API (Preview) needs an org admin or returns little on a fresh site | Related issues and pages come from Jira and Confluence links stored in `system_integration_mapping`; the graph adds to them when it answers |
 | An engine run takes longer than the consumer's limit, or a query hits the 5-second `SELECT` timeout or 16 MiB memory limit | Keep the demo plant small (30 orders), read core data once per run with indexed, bounded queries, and split a run into per-strategy jobs |
-| Schema setup on first install takes two to three minutes (25 DDL statements a minute) | A "Setting up" state with progress on every screen; the installed trigger queues the migration and retries |
+| Schema setup on first install takes a while (measured: 34 seconds on qorren-dev; the 25 DDL a minute limit did not slow it) | A "Setting up" state with progress on every screen; the installed trigger queues the migration and retries |
 | `ON DUPLICATE KEY UPDATE` is refused by the query policy | Upsert as `SELECT` by unique key, then `INSERT` or `UPDATE`; each statement is still safe on its own |
 | The `JSON` column type is dropped | JSON is stored as `TEXT` already, and no query uses JSON functions |
 | A model reply contains a number the engine did not produce | Every figure carries an evidence reference and the prompt forbids other figures. Qorren cannot read the Rovo chat, so the code check runs on the summary the agent saves, which is what Qorren shows |

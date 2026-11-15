@@ -74,7 +74,28 @@ Rules:
   here. Add it locally with
   `claude mcp add --transport http atlassian https://mcp.atlassian.com/v2/mcp`.
 
+## Commands
+
+Run from `app/`. Keep this list current.
+
+```
+npm ci              # install exact versions from package-lock.json
+npm run lint        # ESLint, including the UI Kit rules (no HTML elements, no @forge/ui)
+npm run typecheck   # tsc, strict
+npm test            # Vitest: migrations against the data dictionary, setup status, jobs
+npm run check       # all three; what CI runs (.github/workflows/ci.yml)
+forge lint          # after every manifest change; needs the signed-in CLI, so CI can't run it
+```
+
+## Code layout
+
+- `app/src/db/migrations.ts`: every table, as append-only migrations. Never edit a deployed one.
+- `app/src/jobs/`: the `qorren-jobs` queue and its consumer (migrations now; imports and engine runs later).
+- `app/src/lifecycle.ts`: install and upgrade trigger. `app/src/resolvers.ts`: resolvers for the pages.
+- `app/src/shared/`: types shared by resolvers and the UI Kit frontend. `app/src/frontend/`: the pages.
+- `app/test/`: Vitest. `test/support/data-dictionary.ts` reads `docs/data-dictionary.md` for the schema test.
+
 ## Conventions
 
-- Node.js 22 (see .nvmrc). Two-space indentation, LF line endings.
+- TypeScript, strict. Node.js 22 (see .nvmrc). Two-space indentation, LF line endings.
 - Never commit secrets, API tokens, or `.env` files.
