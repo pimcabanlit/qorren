@@ -233,5 +233,7 @@ Checked in the developer console at the end of each phase from Phase 2 on.
 - [ ] A second, clean site for the fresh-install test
 - [ ] Production deploy and the sharing link (needs Pim's go-ahead)
 - [x] CI workflow for lint, type check and tests (never deploys): `.github/workflows/ci.yml`
-- [ ] Billing details in the Developer Space checked before the first deploy
+- [x] Billing checked (Nov 15): Forge usage for November is $0, forecast $0. No payment method is on file, which
+      the Forge billing docs allow while usage stays inside the free allowance. Above it, a missing method means 14
+      days' notice, then every app in the space is blocked. Recheck the usage page before judging starts
 - [ ] The API token expires after Feb 3, 2027; revoke it once judging ends
