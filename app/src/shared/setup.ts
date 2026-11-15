@@ -4,6 +4,7 @@
 
 import type { DataJobStatus, PlantOverview, StartJobResult, UploadCsvRequest } from './data';
 import type { PlatformCheckRecord, RunPlatformCheckResult } from './platform-check';
+import type { PlanningResolvers } from './planning';
 
 /** Where the one-time schema setup of this installation stands. */
 export type SetupState = 'SETTING_UP' | 'READY' | 'FAILED';
@@ -23,15 +24,18 @@ export interface RunSetupAgainResult {
   queued: boolean;
 }
 
-/** Resolver functions behind the global page. */
-export type GlobalPageResolvers = {
+/** Resolver functions both pages have. */
+export type SetupResolvers = {
   getSetupStatus: () => SetupStatus;
   /** Production orders, import batches and quality issues; empty lists before any data is loaded. */
   getPlantOverview: () => PlantOverview;
 };
 
+/** Resolver functions behind the global page: the plant overview and the Disruptions tab. */
+export type GlobalPageResolvers = SetupResolvers & PlanningResolvers;
+
 /** Resolver functions behind the admin page. */
-export type AdminPageResolvers = GlobalPageResolvers & {
+export type AdminPageResolvers = SetupResolvers & {
   runSetupAgain: () => RunSetupAgainResult;
   getDataJobStatus: () => DataJobStatus;
   /** Queues the sample plant load through the same CSV import as any other data. */

@@ -6,8 +6,9 @@
 //   as applied and will not run it again, so a changed statement would only reach new installs.
 //   A schema change is a new migration appended at the end (v059_..., v060_...), plus the matching
 //   change to the data dictionary in the same pull request.
-// - Every statement is idempotent (CREATE TABLE IF NOT EXISTS) and declares its indexes inline, so
-//   each table costs one DDL request (Forge SQL allows 25 a minute per installation).
+// - Every statement is idempotent (CREATE TABLE IF NOT EXISTS, CREATE INDEX IF NOT EXISTS). The
+//   v1.2 tables declare their indexes inline, so each table cost one DDL request (Forge SQL allows 25
+//   a minute per installation); an index added later is its own CREATE INDEX migration (v059 on).
 // - No foreign keys (Forge SQL has none) and no AUTO_INCREMENT (Forge advises against it).
 // - The statements are constants. Nothing is ever interpolated into them.
 //
@@ -17,7 +18,7 @@
 export interface Migration {
   /** The name migrationRunner records once the statement has run. */
   name: string;
-  /** The table the statement creates. */
+  /** The table the statement creates, or adds an index to. */
   table: string;
   /** One DDL statement. */
   statement: string;
@@ -1188,4 +1189,54 @@ export const MIGRATIONS: readonly Migration[] = [
   KEY ix_created_at (created_at)
 )`,
   },
+  // Phase 3: the scenarios of a disruption.
+  {
+    name: 'v059_index_schedule_scenario',
+    table: 'schedule_scenario',
+    statement: 'CREATE INDEX IF NOT EXISTS ix_trigger_reference_id_created_at ON schedule_scenario (trigger_reference_id, created_at)',
+  },
+  // Phase 3: a scenario's violations.
+  {
+    name: 'v060_index_schedule_constraint_violation',
+    table: 'schedule_constraint_violation',
+    statement: 'CREATE INDEX IF NOT EXISTS ix_scenario_id_severity ON schedule_constraint_violation (scenario_id, severity)',
+  },
+  // Phase 3: a scenario's recommendation.
+  {
+    name: 'v061_index_schedule_recommendation',
+    table: 'schedule_recommendation',
+    statement: 'CREATE INDEX IF NOT EXISTS ix_scenario_id_status ON schedule_recommendation (scenario_id, status)',
+  },
+  // Phase 3: a scenario's runs.
+  {
+    name: 'v062_index_system_calculation_run',
+    table: 'system_calculation_run',
+    statement: 'CREATE INDEX IF NOT EXISTS ix_scenario_id_run_status ON system_calculation_run (scenario_id, run_status)',
+  },
+  // Phase 3: a run's explosion.
+  {
+    name: 'v063_index_fact_bom_explosion',
+    table: 'fact_bom_explosion',
+    statement: 'CREATE INDEX IF NOT EXISTS ix_calculation_run_id_production_order_id ON fact_bom_explosion (calculation_run_id, production_order_id)',
+  },
+  // Phase 3: a run's work center load.
+  {
+    name: 'v064_index_fact_work_center_capacity',
+    table: 'fact_work_center_capacity',
+    statement: 'CREATE INDEX IF NOT EXISTS ix_calculation_run_id_work_center_id_shift_start ON fact_work_center_capacity (calculation_run_id, work_center_id, shift_start)',
+  },
+  // Phase 3: a run's delivery risk.
+  {
+    name: 'v065_index_fact_order_delivery_risk',
+    table: 'fact_order_delivery_risk',
+    statement: 'CREATE INDEX IF NOT EXISTS ix_calculation_run_id_production_order_id ON fact_order_delivery_risk (calculation_run_id, production_order_id)',
+  },
 ];
+
+/** True for a migration that creates a table (v001 to v058), false for one that adds an index. */
+export function createsTable(migration: Migration): boolean {
+  return migration.statement.startsWith('CREATE TABLE');
+}
+
+/** The tables the migrations create, for the setup progress. */
+export const TABLES: readonly string[] = MIGRATIONS.filter(createsTable).map((m) => m.table);

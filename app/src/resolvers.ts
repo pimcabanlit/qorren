@@ -8,14 +8,18 @@ import { readDataJobRecord } from './data/job-record';
 import { canStartDataJob, computeDataJobStatus } from './data/job-status';
 import { readPlantOverview } from './data/overview';
 import { decodeUpload } from './data/upload';
-import { MIGRATIONS } from './db/migrations';
+import { TABLES } from './db/migrations';
 import { LATEST_MIGRATION, listExistingTables } from './db/migrate';
-import { MAX_EVENT_BODY_BYTES, eventBodyBytes, queueDataJob, queuePlatformCheck, queueSchemaMigration, type DataJobBody } from './jobs/queue';
+import { MAX_EVENT_BODY_BYTES, eventBodyBytes, queueDataJob, queuePlatformCheck, queueScenarioRun, queueSchemaMigration, type DataJobBody } from './jobs/queue';
+import { recordDisruption } from './planning/disruptions';
+import { getDisruption, getDisruptionFormOptions, getWhatIfOptions, listDisruptions } from './planning/read';
+import { createWhatIf, recomputeDisruption, type ScenarioRunBody } from './planning/scenarios';
 import { readPlatformCheck, writePlatformCheck } from './spikes/record';
 import { readSetupRecord } from './setup/record';
 import { canRetryNow, computeSetupStatus, shouldRequeue } from './setup/status';
 import type { DataJobStatus, PlantOverview, StartJobResult } from './shared/data';
 import type { PlatformCheckRecord, RunPlatformCheckResult } from './shared/platform-check';
+import type { DisruptionDetail, DisruptionFormOptions, DisruptionList, SaveResult, WhatIfOptions } from './shared/planning';
 import type {
   AdminPageResolvers,
   GlobalPageResolvers,
@@ -23,7 +27,7 @@ import type {
   SetupStatus,
 } from './shared/setup';
 
-const EXPECTED_TABLES = MIGRATIONS.map((m) => m.table);
+const EXPECTED_TABLES = TABLES;
 const log = (line: string) => console.log(`[qorren-setup] ${line}`);
 
 /**
@@ -140,7 +144,69 @@ async function runPlatformCheck(): Promise<RunPlatformCheckResult> {
   return { queued: true };
 }
 
-export const globalPageHandler = makeResolver<GlobalPageResolvers>({ getSetupStatus, getPlantOverview });
+/* Disruptions tab. Every write takes the account from the Forge context, never from the payload. */
+
+const NOT_READY = 'Qorren is still setting up its tables. Try again when setup is complete.';
+const setupReady = async () => (await readSetupRecord()).schemaVersion === LATEST_MIGRATION;
+const pushScenarioRun = (body: ScenarioRunBody) => queueScenarioRun(body);
+const planLog = (line: string) => console.log(`[qorren-planning] ${line}`);
+
+async function listDisruptionsResolver(): Promise<DisruptionList> {
+  if (!(await setupReady())) return { plants: [], disruptions: [], truncated: false };
+  return listDisruptions(forgeExecute, new Date());
+}
+
+async function getDisruptionFormOptionsResolver(request: Request): Promise<DisruptionFormOptions> {
+  if (!(await setupReady())) return { plant: null, purchaseLines: [], machines: [], items: [], orders: [] };
+  return getDisruptionFormOptions(forgeExecute, payloadOf(request).plantId);
+}
+
+async function recordDisruptionResolver(request: Request): Promise<SaveResult> {
+  if (!(await setupReady())) return { ok: false, message: NOT_READY };
+  const result = await recordDisruption(forgeExecute, request.payload, accountIdOf(request), new Date(), pushScenarioRun);
+  if (result.ok) planLog(`Disruption recorded and its scenarios queued: ${result.id}`);
+  return result;
+}
+
+async function getDisruptionResolver(request: Request): Promise<DisruptionDetail | null> {
+  if (!(await setupReady())) return null;
+  return getDisruption(forgeExecute, payloadOf(request).disruptionId, new Date());
+}
+
+async function recomputeDisruptionResolver(request: Request): Promise<SaveResult> {
+  if (!(await setupReady())) return { ok: false, message: NOT_READY };
+  const result = await recomputeDisruption(forgeExecute, payloadOf(request).disruptionId, accountIdOf(request), new Date(), pushScenarioRun);
+  if (result.ok) planLog(`Scenarios queued again for ${result.id}`);
+  return result;
+}
+
+async function getWhatIfOptionsResolver(request: Request): Promise<WhatIfOptions> {
+  if (!(await setupReady())) return { operations: [], machines: [] };
+  return getWhatIfOptions(forgeExecute, payloadOf(request).disruptionId);
+}
+
+async function createWhatIfResolver(request: Request): Promise<SaveResult> {
+  if (!(await setupReady())) return { ok: false, message: NOT_READY };
+  const result = await createWhatIf(forgeExecute, request.payload, accountIdOf(request), 'QORREN_UI', new Date(), pushScenarioRun);
+  if (result.ok) planLog(`What-if queued: ${result.id}`);
+  return result;
+}
+
+function payloadOf(request: Request): Record<string, unknown> {
+  return typeof request.payload === 'object' && request.payload !== null ? (request.payload as Record<string, unknown>) : {};
+}
+
+export const globalPageHandler = makeResolver<GlobalPageResolvers>({
+  getSetupStatus,
+  getPlantOverview,
+  listDisruptions: listDisruptionsResolver,
+  getDisruptionFormOptions: getDisruptionFormOptionsResolver,
+  recordDisruption: recordDisruptionResolver,
+  getDisruption: getDisruptionResolver,
+  recomputeDisruption: recomputeDisruptionResolver,
+  getWhatIfOptions: getWhatIfOptionsResolver,
+  createWhatIf: createWhatIfResolver,
+});
 export const adminPageHandler = makeResolver<AdminPageResolvers>({
   getSetupStatus,
   getPlantOverview,

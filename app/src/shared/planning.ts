@@ -1,0 +1,174 @@
+// The contract between the disruption resolvers and the Disruptions tab of the global page. Imported by
+// both the backend (src/resolvers.ts, src/planning) and the UI Kit frontend, so a mismatch fails the
+// type check. Quantities travel as DECIMAL strings and times as UTC `YYYY-MM-DD HH:MM:SS` text.
+
+export const DISRUPTION_TYPES = ['MATERIAL_DELAY', 'EQUIPMENT_FAILURE', 'QUALITY_HOLD', 'PRIORITY_CHANGE'] as const;
+export type DisruptionType = (typeof DISRUPTION_TYPES)[number];
+
+export const DISRUPTION_TYPE_LABELS: Record<DisruptionType, string> = {
+  MATERIAL_DELAY: 'A delivery is late',
+  EQUIPMENT_FAILURE: 'A machine is down',
+  QUALITY_HOLD: 'Stock is on quality hold',
+  PRIORITY_CHANGE: 'An order changes priority',
+};
+
+export const CHANGE_TYPES = ['ASSIGN_EQUIPMENT', 'NOT_BEFORE', 'PLACE_BEFORE'] as const;
+export type ChangeType = (typeof CHANGE_TYPES)[number];
+
+export const CHANGE_TYPE_LABELS: Record<ChangeType, string> = {
+  ASSIGN_EQUIPMENT: 'Run it on another machine',
+  NOT_BEFORE: 'Start it no earlier than',
+  PLACE_BEFORE: 'Run it before another operation',
+};
+
+/** At most this many changes in one what-if, and what-ifs per disruption (data dictionary). */
+export const WHAT_IF_LIMITS = { changes: 3, perDisruption: 20 } as const;
+
+/** What the disruption form offers, for one plant. */
+export interface DisruptionFormOptions {
+  plant: { plantId: string; name: string; timezone: string; planningStart: string; planningEnd: string } | null;
+  purchaseLines: Array<{ id: string; code: string; itemCode: string; openQty: string; uom: string; expected: string; supplier: string | null }>;
+  machines: Array<{ id: string; code: string; name: string; workCenterCode: string; active: boolean }>;
+  /** Items with stock at the planning start. */
+  items: Array<{ id: string; code: string; name: string; uom: string; available: string }>;
+  orders: Array<{ id: string; number: string; itemCode: string; due: string; priority: number }>;
+}
+
+/** The form as sent. Which fields are needed depends on `type`; times are UTC. */
+export interface RecordDisruptionRequest {
+  plantId: string;
+  type: DisruptionType;
+  purchaseOrderLineId?: string;
+  deltaMinutes?: number;
+  equipmentId?: string;
+  windowStart?: string;
+  /** Empty: unavailable to the end of the planning horizon. */
+  windowEnd?: string;
+  itemId?: string;
+  qty?: string;
+  orderId?: string;
+  newPriority?: number;
+  jiraIssueKey?: string;
+  description?: string;
+}
+
+export type SaveResult = { ok: true; id: string } | { ok: false; message: string };
+
+/** COMPUTING for longer than this is shown as stalled, with "Compute again". */
+export const STALLED_AFTER_MINUTES = 20;
+
+export type ScenarioState = 'COMPUTING' | 'COMPUTED' | 'FAILED' | 'STALLED';
+
+export interface DisruptionListItem {
+  disruptionId: string;
+  type: DisruptionType;
+  /** Built by code, such as "POL-3001 (HSG-200) 1,080 minutes late". */
+  title: string;
+  status: string;
+  jiraIssueKey: string | null;
+  createdAt: string;
+  /** The current set of scenarios as a whole; null before any. */
+  state: ScenarioState | null;
+}
+
+export interface DisruptionList {
+  plants: Array<{ plantId: string; name: string }>;
+  disruptions: DisruptionListItem[];
+  truncated: boolean;
+}
+
+export interface ViolationLine {
+  severity: 'ERROR' | 'WARNING';
+  constraintType: string;
+  description: string;
+}
+
+export interface KpiValue {
+  name: string;
+  value: string;
+  unit: string;
+}
+
+export interface ScenarioCard {
+  scenarioId: string;
+  name: string;
+  /** DISRUPTION (the disrupted plan) or ALTERNATIVE (including what-ifs). */
+  type: string;
+  strategy: string | null;
+  state: ScenarioState;
+  feasible: boolean | null;
+  /** 1 for the best feasible option; null when not ranked (infeasible, or not computed). */
+  rank: number | null;
+  kpis: KpiValue[];
+  errorCount: number;
+  warningCount: number;
+  /** Errors first, at most VIOLATIONS_SHOWN. */
+  violations: ViolationLine[];
+  /** For a what-if: the planner's changes in words. */
+  changes: string[];
+  createdAt: string;
+}
+
+export const VIOLATIONS_SHOWN = 20;
+
+export interface AffectedOrder {
+  orderNumber: string;
+  itemCode: string;
+  due: string;
+  priority: number;
+  /** What breaks in the disrupted plan, or what it depends on (for an order fed by one that breaks). */
+  problem: string;
+  /** The worst of its material, capacity and delivery risk in the disrupted plan. */
+  risk: string | null;
+}
+
+export interface DisruptionDetail {
+  disruptionId: string;
+  plantId: string;
+  timezone: string;
+  type: DisruptionType;
+  title: string;
+  effects: string[];
+  description: string | null;
+  jiraIssueKey: string | null;
+  status: string;
+  createdAt: string;
+  state: ScenarioState | null;
+  /** The disrupted plan first, then the ranked options, then the rest. */
+  scenarios: ScenarioCard[];
+  affectedOrders: AffectedOrder[];
+  recommendation: { scenarioId: string; description: string } | null;
+  whatIfsUsed: number;
+}
+
+/** What "Try a change" offers: the plant's operations still to schedule, and its machines. */
+export interface WhatIfOptions {
+  operations: Array<{ id: string; label: string; workCenterCode: string }>;
+  machines: Array<{ id: string; code: string; workCenterCode: string; active: boolean }>;
+}
+
+export interface WhatIfChangeInput {
+  type: ChangeType;
+  operationId: string;
+  equipmentId?: string;
+  /** UTC. */
+  notBefore?: string;
+  beforeOperationId?: string;
+}
+
+export interface WhatIfRequest {
+  disruptionId: string;
+  changes: WhatIfChangeInput[];
+}
+
+/** Resolver functions behind the Disruptions tab (added to the global page's). */
+export type PlanningResolvers = {
+  listDisruptions: () => DisruptionList;
+  getDisruptionFormOptions: (request: { plantId: string }) => DisruptionFormOptions;
+  recordDisruption: (request: RecordDisruptionRequest) => SaveResult;
+  getDisruption: (request: { disruptionId: string }) => DisruptionDetail | null;
+  /** Computes the disruption's scenarios again: the current set is superseded. */
+  recomputeDisruption: (request: { disruptionId: string }) => SaveResult;
+  getWhatIfOptions: (request: { disruptionId: string }) => WhatIfOptions;
+  createWhatIf: (request: WhatIfRequest) => SaveResult;
+};

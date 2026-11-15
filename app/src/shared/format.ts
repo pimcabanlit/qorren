@@ -48,3 +48,77 @@ function isTimeZone(zone: string): boolean {
 export function tableLabel(table: string): string {
   return (RAW_TABLE_LABELS as Record<string, string>)[table as RawTableName] ?? table;
 }
+
+/**
+ * A wall-clock time in `timeZone` (`YYYY-MM-DD`, `HH:MM`) as the UTC text the resolvers take
+ * (`YYYY-MM-DD HH:MM`); undefined when the date or time is not valid. A time skipped by a daylight
+ * saving change moves forward by the gap; an ambiguous one takes the earlier instant.
+ */
+export function plantTimeToUtc(date: string, time: string, timeZone?: string): string | undefined {
+  const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  const t = /^(\d{2}):(\d{2})/.exec(time);
+  if (!d || !t) return undefined;
+  const wall = Date.UTC(Number(d[1]), Number(d[2]) - 1, Number(d[3]), Number(t[1]), Number(t[2]));
+  if (Number.isNaN(wall) || new Date(wall).toISOString().slice(0, 16) !== `${date}T${t[1]}:${t[2]}`) return undefined;
+  const zone = timeZone && isTimeZone(timeZone) ? timeZone : 'UTC';
+  // The offset at the guess, then at the corrected instant (two steps settle any zone's rules).
+  let utc = wall - offsetMs(wall, zone);
+  utc = wall - offsetMs(utc, zone);
+  return new Date(utc).toISOString().slice(0, 16).replace('T', ' ');
+}
+
+/**
+ * A stored UTC time as the plant's wall-clock date and time (`YYYY-MM-DD`, `HH:MM`), the values the
+ * date and time pickers take; undefined when the text is not a time.
+ */
+export function utcToPlantTime(utc: string | undefined, timeZone?: string): { date: string; time: string } | undefined {
+  if (!utc) return undefined;
+  const ms = Date.parse(`${utc.slice(0, 19).replace(' ', 'T')}Z`);
+  if (Number.isNaN(ms)) return undefined;
+  const zone = timeZone && isTimeZone(timeZone) ? timeZone : 'UTC';
+  const wall = new Date(Math.floor(ms / 60_000) * 60_000 + offsetMs(ms, zone)).toISOString();
+  return { date: wall.slice(0, 10), time: wall.slice(11, 16) };
+}
+
+/** The UTC instant's wall-clock time in `zone` minus the instant itself, in milliseconds. */
+function offsetMs(instant: number, zone: string): number {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: zone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(new Date(instant));
+  const get = (type: Intl.DateTimeFormatPartTypes) => Number(parts.find((p) => p.type === type)?.value);
+  const asUtc = Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'));
+  return asUtc - Math.floor(instant / 60_000) * 60_000;
+}
+
+const KPI_LABELS: Record<string, string> = {
+  ON_TIME_RATE: 'Orders on time',
+  TOTAL_LATENESS: 'Total lateness',
+  LATE_ORDERS: 'Late orders',
+  UTILIZATION: 'Machine use',
+  CHANGEOVER_TIME: 'Changeover time',
+  OPS_MOVED: 'Operations moved',
+  START_SHIFT_MINUTES: 'Start times shifted',
+  SAFETY_BREACH_QTY: 'Below safety stock',
+};
+
+/** `LATE_ORDERS` → `Late orders`. */
+export function kpiLabel(name: string): string {
+  return KPI_LABELS[name] ?? name;
+}
+
+/** A KPI value for the screen: `50%`, `96.7%`, `1,920 min`, `2`. Percentages round to one decimal place. */
+export function formatKpi(value: string, unit: string): string {
+  let qty = formatQty(value);
+  if (unit === 'PERCENT' && /^-?\d+(\.\d+)?$/.test(qty)) qty = formatQty((Math.round(Number(qty) * 10) / 10).toFixed(1));
+  const [whole, fraction] = qty.split('.');
+  const grouped = `${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}${fraction ? `.${fraction}` : ''}`;
+  if (unit === 'PERCENT') return `${grouped}%`;
+  if (unit === 'MINUTES') return `${grouped} min`;
+  return grouped;
+}

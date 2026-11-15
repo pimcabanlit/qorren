@@ -1,7 +1,7 @@
 // Formatting for the plant screens (src/shared/format.ts).
 
 import { describe, expect, it } from 'vitest';
-import { formatPlantTime, formatQty, tableLabel } from '../src/shared/format';
+import { formatKpi, formatPlantTime, formatQty, kpiLabel, plantTimeToUtc, tableLabel, utcToPlantTime } from '../src/shared/format';
 
 describe('formatting', () => {
   it('drops trailing zeros from DECIMAL text without rounding', () => {
@@ -25,5 +25,35 @@ describe('formatting', () => {
   it('names a raw table the way the screens do', () => {
     expect(tableLabel('raw_production_order')).toBe('Production orders');
     expect(tableLabel('something_else')).toBe('something_else');
+  });
+
+  it('turns a plant wall-clock time into the UTC text the resolvers take', () => {
+    expect(plantTimeToUtc('2026-12-09', '06:30', 'Asia/Manila')).toBe('2026-12-08 22:30');
+    expect(plantTimeToUtc('2026-12-09', '06:30', 'UTC')).toBe('2026-12-09 06:30');
+    expect(plantTimeToUtc('2026-12-09', '06:30')).toBe('2026-12-09 06:30');
+    expect(plantTimeToUtc('2026-07-01', '12:00', 'America/New_York')).toBe('2026-07-01 16:00');
+    expect(plantTimeToUtc('2026-12-01', '12:00', 'America/New_York')).toBe('2026-12-01 17:00');
+  });
+
+  it('refuses an impossible date or time', () => {
+    expect(plantTimeToUtc('2026-02-30', '06:00', 'UTC')).toBeUndefined();
+    expect(plantTimeToUtc('2026-12-09', '25:00', 'UTC')).toBeUndefined();
+    expect(plantTimeToUtc('', '06:00', 'UTC')).toBeUndefined();
+  });
+
+  it('names and formats a KPI', () => {
+    expect(kpiLabel('LATE_ORDERS')).toBe('Late orders');
+    expect(kpiLabel('SOMETHING')).toBe('SOMETHING');
+    expect(formatKpi('1920.0000', 'MINUTES')).toBe('1,920 min');
+    expect(formatKpi('50.0000', 'PERCENT')).toBe('50%');
+    expect(formatKpi('96.6667', 'PERCENT')).toBe('96.7%');
+    expect(formatKpi('2.0000', 'QTY')).toBe('2');
+    expect(formatKpi('1234.5000', 'COUNT')).toBe('1,234.5');
+  });
+
+  it("shows a stored UTC time as the plant's date and time for the pickers", () => {
+    expect(utcToPlantTime('2026-12-08 22:30:00', 'Asia/Manila')).toEqual({ date: '2026-12-09', time: '06:30' });
+    expect(utcToPlantTime('2026-12-08 22:30:00')).toEqual({ date: '2026-12-08', time: '22:30' });
+    expect(utcToPlantTime('later', 'UTC')).toBeUndefined();
   });
 });

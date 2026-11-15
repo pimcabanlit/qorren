@@ -63,8 +63,8 @@ the authority; this is a working summary.
 
 | Criterion | What the rules ask | Status | How Qorren answers it |
 | --- | --- | --- | --- |
-| Technological Implementation | A genuine, working, non-trivial implementation when tested, not a shallow wrapper or a single hard-coded demo path | In progress (Phase 2 works on qorren-dev: the CSV import and validation, and the sample plant loads through it in about 6 seconds) | A real data model (58 tables, five layers), a deterministic engine with a separate validator, any disruption with any numbers through the effect overlay, sample data loaded through the normal import, determinism and random-disruption tests |
-| Design | A complete, coherent product experience, not a technical proof of concept | Not started | One flow from report to decision to follow-up, inside Jira; setup on a fresh site; empty and loading states; UI Kit so it looks like Atlassian |
+| Technological Implementation | A genuine, working, non-trivial implementation when tested, not a shallow wrapper or a single hard-coded demo path | In progress (Phase 2 works on qorren-dev: the CSV import and validation, and the sample plant loads through it in about 6 seconds. Phase 3 works on qorren-dev too: a disruption's five scenarios compute in about 5.5 seconds and the worked example ranks B first) | A real data model (58 tables, five layers), a deterministic engine with a separate validator, any disruption with any numbers through the effect overlay, sample data loaded through the normal import, determinism and random-disruption tests |
+| Design | A complete, coherent product experience, not a technical proof of concept | In progress (Phase 3: the Disruptions tab, from recording a disruption to comparing options and trying a change, works on qorren-dev) | One flow from report to decision to follow-up, inside Jira; setup on a fresh site; empty and loading states; UI Kit so it looks like Atlassian |
 | Potential Impact | A credible, specific case for a real problem and audience, and a solution that addresses it as shown | In progress | Production planners rescheduling after a supplier delay, an outage, a quality hold or a priority change; the worked example shows the trade-off and the follow-up |
 | Innovation / Idea | Creative and novel; differs from existing concepts | In progress | Not another scheduler: a coordination layer where an engine proves feasibility, an agent explores what-ifs that the engine checks and remembers past decisions, and people approve every change ([concept.md](concept.md), Positioning) |
 | Presentation | The video shows it working end to end; the pitch says what, who and why; easy to follow | Not started | Storyboard in [build-plan.md](build-plan.md) |
@@ -84,15 +84,15 @@ Things judges did not ask for, built because they make Qorren trustworthy:
 
 | Item | Status | Where |
 | --- | --- | --- |
-| Evidence references on every figure, and a code check on the numbers in the agent's saved summary | Not started | [data-dictionary.md](data-dictionary.md), Evidence references |
+| Evidence references on every figure, and a code check on the numbers in the agent's saved summary | In progress (Phase 3: the recommendation references the `schedule_kpi` rows behind it; the summary check is Phase 4) | [data-dictionary.md](data-dictionary.md), Evidence references |
 | Memory of similar past decisions, scored in code | Not started | [data-dictionary.md](data-dictionary.md), Calculations |
-| What-if loop with the engine's validator as the checker | Not started | [architecture.md](architecture.md), Rovo agent and actions |
+| What-if loop with the engine's validator as the checker | In progress (Phase 3: what-ifs computed and validated by the engine, with the caps, and "Try a change" in the UI; the agent's loop is Phase 4) | [architecture.md](architecture.md), Rovo agent and actions |
 | The agent's steps shown beside its summary | Not started | [architecture.md](architecture.md), Rovo agent and actions |
 | Context engineering: a disruption brief within a size budget, short answers with pointers, policy excerpts, notes carried over between conversations | Not started | [architecture.md](architecture.md), Context engineering |
 | A fixed agent test set run before every agent change | Not started | [build-plan.md](build-plan.md), Phase 4 |
 | Full lineage from import batch to decision | In progress (Phase 2: each raw and core row names its batch, each core row its source record) | [data-dictionary.md](data-dictionary.md), System and lineage tables |
 | Data quality issues shown per import row | In progress (Phase 2 is on qorren-dev; the sample plant has no issues, so a file with bad rows is still to be tried there) | [data-dictionary.md](data-dictionary.md), Validation rules |
-| Validator separate from the scheduler | Not started | [architecture.md](architecture.md), Engine |
+| Validator separate from the scheduler | Implemented (Phase 3, on qorren-dev; its own tests, and a second, simpler checker in the random-disruption test) | [architecture.md](architecture.md), Engine |
 
 ## Gaps to close
 

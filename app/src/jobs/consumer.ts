@@ -13,6 +13,7 @@ import { updateRunRecord } from '../setup/record';
 import { describeError } from '../setup/status';
 import { runPlatformCheck } from '../spikes/platform-check';
 import { readPlatformCheck, writePlatformCheck } from '../spikes/record';
+import { computeScenarios, failScenarios } from '../planning/scenarios';
 import type { DataJobBody, JobBody } from './queue';
 
 /**
@@ -44,6 +45,8 @@ export async function handler(event: AsyncEvent<JobBody>): Promise<InvocationErr
     case 'LOAD_SAMPLE_PLANT':
     case 'IMPORT_CSV':
       return dataJob(event, body);
+    case 'COMPUTE_SCENARIOS':
+      return scenarioJob(event, body);
     default:
       // A job type this version does not know (for example, pushed by a newer version just before a
       // rollback). Retrying would not help, so it is logged and dropped.
@@ -112,6 +115,29 @@ async function dataJob(event: AsyncEvent<JobBody>, body: DataJobBody): Promise<I
     }
     log(`Data job ${body.type} failed for good: ${message}`);
     await writeDataRun({ startedAt, results, error: message, failedAt: new Date().toISOString() });
+  }
+}
+
+/**
+ * An engine run. Each attempt computes the scenarios still COMPUTING from the start, after clearing
+ * what a killed attempt left; nothing shows until the scenarios are marked COMPUTED. Retried twice,
+ * then the scenarios are marked FAILED so the screen offers "Compute again".
+ */
+async function scenarioJob(event: AsyncEvent<JobBody>, body: Extract<JobBody, { type: 'COMPUTE_SCENARIOS' }>): Promise<InvocationError | void> {
+  const retryCount = event.retryContext?.retryCount ?? 0;
+  const started = Date.now();
+  log(`Engine run started for ${body.scenarioIds.length} scenario(s) (retry ${retryCount})`);
+  try {
+    const computed = await computeScenarios(forgeExecute, body, { now: () => new Date(), log });
+    log(`Engine run finished: ${computed} scenario(s) computed in ${Date.now() - started} ms`);
+  } catch (error) {
+    const message = describeError(error);
+    if (retryCount < MAX_DATA_JOB_RETRIES) {
+      log(`Engine run will be retried by the platform: ${message}`);
+      return new InvocationError({ retryAfter: DATA_RETRY_AFTER_SECONDS, retryReason: InvocationErrorCode.FUNCTION_RETRY_REQUEST });
+    }
+    log(`Engine run failed for good: ${message}`);
+    await failScenarios(forgeExecute, body, message, new Date());
   }
 }
 

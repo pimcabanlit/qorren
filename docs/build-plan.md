@@ -32,6 +32,7 @@ How each Codegeist rule is met is in [requirements-map.md](requirements-map.md).
 | Deploys | Deploying, installing and accepting Forge terms need Pim's go-ahead each time |
 | Products and UI | Jira required, Confluence optional; UI Kit only; the engine in Forge as a background job (proposed in PR #6, accepted Nov 15) |
 | Agent design (Nov 15) | The agent is an LLM with retrieval, tools and **memory** (similar past decisions); the engine's validator is the checker in a **what-if loop** (at most 3 tries); every agent step is **shown**. The agent investigates and proposes; the planner approves |
+| Planning horizon (Phase 3, Nov 15) | Pim chose: the horizon starts at the plant's **latest inventory snapshot** (when stock is known), or the first shift without one, and ends at the end of the last shift |
 | Context engineering (Nov 15) | The agent starts from a code-built **disruption brief** within a size budget; actions return short answers with pointers to detail; policy **excerpts**, not whole pages; the agent's saved **notes carry over** between conversations; a short sectioned prompt with a glossary and one worked example |
 
 ## Proposed in this PR (confirm in review)
@@ -99,6 +100,13 @@ done when every task in it is.
    loaded.
 
 ### Phase 3: The engine (Sun Nov 22 to Tue Dec 1)
+
+**Status (Nov 15):** every task is met; the PR is in review. Tasks 1 to 4 and 7 are met by unit tests
+(`app/test/engine/`), and task 5's "killed halfway" by an integration test on a local TiDB
+(`app/test/integration/planning.test.ts`). On qorren-dev the 5-scenario run took 5.5 seconds (task 5), and
+Pim did the worked example by hand, ending with B ranked first (task 6). Two choices made while building, for
+review: ties in the ranking break by strategy order before scenario ID, so the sample plant's
+EDD-and-priority tie always ranks B first; and an order not finished in the horizon counts as late.
 
 1. **Analytics.** BOM explosion (with subassembly orders and phantoms), material requirements,
    time-phased projection, machine and work center capacity, delivery risk.
