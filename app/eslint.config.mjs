@@ -27,6 +27,24 @@ export default tseslint.config(
     languageOptions: { globals: { console: 'readonly' } },
   },
   {
+    // The engine is pure: the same data always gives the same schedule (data dictionary, Validation
+    // rules, "Scenario"). No clock, no randomness, no Forge or I/O inside it.
+    files: ['src/engine/**/*.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        { selector: "CallExpression[callee.object.name='Date'][callee.property.name='now']", message: 'The engine never reads the clock.' },
+        { selector: "NewExpression[callee.name='Date'][arguments.length=0]", message: 'The engine never reads the clock.' },
+        { selector: "CallExpression[callee.object.name='Math'][callee.property.name='random']", message: 'The engine has no randomness.' },
+        { selector: "CallExpression[callee.name='randomUUID']", message: 'The engine makes no IDs; the planning layer does.' },
+      ],
+      'no-restricted-imports': [
+        'error',
+        { patterns: [{ group: ['@forge/*', 'node:*', '../planning/*', '../jobs/*', '../db/*'], message: 'The engine is pure: no Forge, Node or I/O imports.' }] },
+      ],
+    },
+  },
+  {
     files: ['src/frontend/**/*.tsx'],
     rules: {
       // Lower-case JSX tags are HTML elements, which UI Kit cannot render.
