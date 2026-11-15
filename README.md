@@ -35,10 +35,9 @@ capacity, inventory with reservations, and purchase orders.
 ## Repository layout
 
 ```
-docs/        Concept, hackathon notes, data dictionary, architecture decisions
+app/         The Forge app (manifest.yml, src/)
+docs/        Concept, build plan, architecture, data dictionary, Forge setup, requirements map
 ```
-
-The Forge app layout is added in the next setup step.
 
 ## Hackathon
 
@@ -46,8 +45,16 @@ The Forge app layout is added in the next setup step.
 - Bonus prizes targeted: Best Agents (Rovo), Best apps with Teamwork Graph integration
 - Submission deadline: **Tuesday, December 22, 2026, 12:00 PM Pacific**
 
-See [docs/codegeist-2026.md](docs/codegeist-2026.md) for requirements and the
-submission checklist.
+## Docs
+
+| Document | What it covers |
+| --- | --- |
+| [concept.md](docs/concept.md) | The problem, what Qorren does, positioning |
+| [build-plan.md](docs/build-plan.md) | Decisions, phases to Dec 22, risks, video storyboard, submission checklist |
+| [architecture.md](docs/architecture.md) | Components, how one disruption flows, controls, deployment, cost |
+| [data-dictionary.md](docs/data-dictionary.md) | Every Forge SQL table, calculation and validation rule |
+| [forge-setup.md](docs/forge-setup.md) | Atlassian and Forge setup log |
+| [requirements-map.md](docs/requirements-map.md) | Codegeist rules, judging criteria and bonus prizes against what is built |
 
 ## License
 

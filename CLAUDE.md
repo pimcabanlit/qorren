@@ -3,14 +3,31 @@
 Qorren is a Forge app for Atlassian Codegeist 2026 (deadline Dec 22, 2026,
 12:00 PM Pacific). See README.md and docs/ for the concept and requirements.
 
+## Key documents (read before changing behaviour)
+
+The docs in `docs/` are the source of truth, and code follows them. If code and a doc disagree, raise
+it, and update the doc in the same change once agreed.
+
+- `docs/concept.md`: the problem, what Qorren does, positioning.
+- `docs/build-plan.md`: decisions already made, phases with a "Done when" test for each task, stretch
+  goals, risks, video storyboard, submission checklist.
+- `docs/architecture.md`: components, how one disruption flows, the engine, Rovo agent and actions,
+  Jira, Confluence and Teamwork Graph, controls, deployment, cost plan.
+- `docs/data-dictionary.md`: the data contract. Every Forge SQL table and column, calculations, KPIs,
+  validation rules, a worked example and the demo dataset. A schema change updates it in the same PR.
+- `docs/forge-setup.md`: the Atlassian and Forge setup as it is, how to reproduce it, what was
+  verified, lessons learned, follow-ups. No secrets.
+- `docs/requirements-map.md`: every Codegeist rule, judging criterion and bonus prize against what is
+  built. Update a row when its status changes.
+
 ## Decisions already made
 
 - The product name is **Qorren**. "LineLogic" in older notes means the same app.
 - Forge SQL is the primary data store. Jira holds exceptions and actions;
   Confluence holds SOPs, rules, and decision records. Neither is a manufacturing database.
 - The reference model is a generic discrete manufacturing plant, not a feed mill.
-- The data model follows the MVP SQL data dictionary v1.0 (raw, core,
-  analytics, planning, and decision layers).
+- The data model follows the MVP SQL data dictionary v1.1 in
+  `docs/data-dictionary.md` (raw, core, analytics, planning, and decision layers).
 - Forge SQL has no foreign keys and no transactions: enforce logical foreign keys
   in application code, and write each statement to be safe on its own.
 - Scheduling feasibility comes from the deterministic optimization engine, never
