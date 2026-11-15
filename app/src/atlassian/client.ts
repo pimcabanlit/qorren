@@ -114,14 +114,39 @@ export function hasScopes(scopes: readonly string[]): boolean {
   }
 }
 
+/**
+ * Whether one of the installation's contexts is Confluence. The runtime passes the contexts through as
+ * it received them: on Forge they are plain objects (no `toString()` giving the ARI, despite the type),
+ * so this reads `resourceOwner` or any ARI inside the object, and accepts a bare ARI string too.
+ */
+export function isConfluenceContext(context: unknown): boolean {
+  if (typeof context === 'string') return context.startsWith('ari:cloud:confluence::');
+  if (typeof context !== 'object' || context === null) return false;
+  const owner = (context as { resourceOwner?: unknown }).resourceOwner;
+  if (typeof owner === 'string' && owner.toLowerCase() === 'confluence') return true;
+  const own = (context as { toString?: unknown }).toString;
+  const text = typeof own === 'function' && own !== Object.prototype.toString ? String(context) : JSON.stringify(context);
+  return text.includes('ari:cloud:confluence::');
+}
+
+let contextShapeLogged = false;
+
 /** True when the app is also installed in Confluence on this site: then Confluence is "connected". */
 export function confluenceInstalled(): boolean {
+  let contexts: unknown[];
   try {
-    const contexts = getAppContext().installation?.contexts ?? [];
-    return contexts.some((c) => String(c).startsWith('ari:cloud:confluence::'));
+    contexts = (getAppContext().installation?.contexts ?? []) as unknown[];
   } catch {
     return false;
   }
+  const found = contexts.some(isConfluenceContext);
+  if (!found && !contextShapeLogged) {
+    // Once per instance: the shape of what the runtime gave, without IDs, so a miss can be diagnosed.
+    contextShapeLogged = true;
+    const shape = contexts.map((c) => (typeof c === 'object' && c !== null ? `{${Object.keys(c).join(',')}}` : typeof c));
+    console.log(`[qorren-confluence] No Confluence context among ${contexts.length}: ${shape.join(' ')}`);
+  }
+  return found;
 }
 
 /**

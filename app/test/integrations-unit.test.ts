@@ -2,7 +2,7 @@
 // decision page title, the confirm request the actions screen sends, and auth error detection.
 
 import { describe, expect, it } from 'vitest';
-import { failureText, isAuthError, ProductError } from '../src/atlassian/client';
+import { failureText, isAuthError, isConfluenceContext, ProductError } from '../src/atlassian/client';
 import { decisionPageTitle } from '../src/confluence/pages';
 import { confirmActionsRequest } from '../src/frontend/forms';
 import { actionStatusOf, adf } from '../src/jira/issues';
@@ -10,6 +10,16 @@ import { dueToUtc } from '../src/planning/actions';
 import type { ActionProposals } from '../src/shared/integrations';
 
 describe('Phase 4 helpers', () => {
+  it('finds Confluence among installation contexts given as plain objects, ARI objects or strings', () => {
+    expect(isConfluenceContext({ cloudId: 'c1', resourceOwner: 'confluence' })).toBe(true);
+    expect(isConfluenceContext({ cloudId: 'c1', resourceOwner: 'jira' })).toBe(false);
+    expect(isConfluenceContext({ ari: 'ari:cloud:confluence::site/c1' })).toBe(true);
+    expect(isConfluenceContext({ toString: () => 'ari:cloud:confluence::site/c1' })).toBe(true);
+    expect(isConfluenceContext({ toString: () => 'ari:cloud:jira::site/c1' })).toBe(false);
+    expect(isConfluenceContext('ari:cloud:confluence::site/c1')).toBe(true);
+    expect(isConfluenceContext(null)).toBe(false);
+  });
+
   it("maps a Jira status category to the action's status, and won't-do resolutions to CANCELLED", () => {
     expect(actionStatusOf('new', undefined)).toBe('OPEN');
     expect(actionStatusOf('indeterminate', undefined)).toBe('IN_PROGRESS');
