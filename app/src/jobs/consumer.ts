@@ -1,9 +1,13 @@
 // The queue consumer: runs background jobs pushed to the qorren-jobs queue.
 
+import { randomUUID } from 'node:crypto';
 import { InvocationError, InvocationErrorCode, type AsyncEvent } from '@forge/events';
+import { sql } from '@forge/sql';
 import { LATEST_MIGRATION, applyMigrations, schemaRunner } from '../db/migrate';
 import { updateRunRecord } from '../setup/record';
 import { describeError } from '../setup/status';
+import { runPlatformCheck } from '../spikes/platform-check';
+import { readPlatformCheck, writePlatformCheck } from '../spikes/record';
 import type { JobBody } from './queue';
 
 /**
@@ -23,7 +27,9 @@ export async function handler(event: AsyncEvent<JobBody>): Promise<InvocationErr
   const body = event.body;
   switch (body.type) {
     case 'MIGRATE_SCHEMA':
-      return migrateSchema(event);
+      return migrateSchema(event, body.reason);
+    case 'PLATFORM_CHECK':
+      return platformCheck(body.holdSeconds);
     default:
       // A job type this version does not know (for example, pushed by a newer version just before a
       // rollback). Retrying would not help, so it is logged and dropped.
@@ -31,9 +37,9 @@ export async function handler(event: AsyncEvent<JobBody>): Promise<InvocationErr
   }
 }
 
-async function migrateSchema(event: AsyncEvent<JobBody>): Promise<InvocationError | void> {
+async function migrateSchema(event: AsyncEvent<JobBody>, reason: string): Promise<InvocationError | void> {
   const retryCount = event.retryContext?.retryCount ?? 0;
-  log(`Schema migration started (reason ${event.body.reason}, retry ${retryCount})`);
+  log(`Schema migration started (reason ${reason}, retry ${retryCount})`);
   await updateRunRecord({ startedAt: new Date().toISOString() });
   try {
     await applyMigrations(schemaRunner(), {
@@ -62,4 +68,27 @@ async function migrateSchema(event: AsyncEvent<JobBody>): Promise<InvocationErro
     log(`Schema migration failed for good: ${message}`);
     await updateRunRecord({ lastError: message, failedAt: new Date().toISOString() });
   }
+}
+
+/** Phase 1 spike. Not retried: a failed step is the answer, and it is recorded for the admin page. */
+async function platformCheck(holdSeconds: number): Promise<void> {
+  const started = new Date().toISOString();
+  log(`Platform check started (hold ${holdSeconds} s)`);
+  const previous = await readPlatformCheck();
+  await writePlatformCheck({ queuedAt: previous.queuedAt, startedAt: started });
+  const steps = await runPlatformCheck({
+    execute: (query, params) => sql.prepare(query).bindParams(...params).execute(),
+    holdSeconds,
+    now: Date.now,
+    sleep,
+    log: (line) => log(`Platform check: ${line}`),
+    newId: randomUUID,
+  });
+  await writePlatformCheck({
+    queuedAt: previous.queuedAt,
+    startedAt: started,
+    finishedAt: new Date().toISOString(),
+    steps,
+  });
+  log(`Platform check finished: ${steps.filter((s) => s.ok).length} of ${steps.length} steps ok`);
 }

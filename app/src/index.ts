@@ -3,3 +3,4 @@
 export { globalPageHandler, adminPageHandler } from './resolvers';
 export { handler as lifecycleHandler } from './lifecycle';
 export { handler as jobsConsumer } from './jobs/consumer';
+export { getSetupStatusAction } from './rovo/actions';

@@ -32,6 +32,30 @@ modules:
     - key: qorren-jobs-consumer
       queue: qorren-jobs
       function: jobs-consumer
+  # Phase 1 spike: a minimal Rovo agent with one read-only action, to show a Forge agent answers on
+  # qorren-dev. Phase 4 replaces it with the planner's agent (architecture.md).
+  rovo:agent:
+    - key: qorren-agent
+      name: Qorren (spike)
+      description: Answers whether Qorren is set up on this site.
+      prompt: |
+        You are Qorren's assistant in Jira. For now you can do one thing: tell the user whether
+        Qorren is set up on this site, by calling the get-qorren-setup-status action and repeating
+        its answer in plain words. You never change Jira or Confluence. If the user asks for anything
+        else, say that this is an early version that can only report Qorren's setup status.
+      conversationStarters:
+        - Is Qorren set up on this site?
+      actions:
+        - get-qorren-setup-status
+  action:
+    - key: get-qorren-setup-status
+      name: Get Qorren setup status
+      function: rovo-get-setup-status
+      actionVerb: GET
+      description: |
+        Returns whether Qorren's setup on this site is finished, still running or failed, with the
+        number of database tables that are ready.
+      inputs: {}
   function:
     - key: global-page-resolver
       handler: index.globalPageHandler
@@ -42,6 +66,8 @@ modules:
     - key: jobs-consumer
       handler: index.jobsConsumer
       timeoutSeconds: 900
+    - key: rovo-get-setup-status
+      handler: index.getSetupStatusAction
 resources:
   - key: global-page
     path: src/frontend/global-page.tsx
