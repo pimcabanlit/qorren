@@ -36,6 +36,6 @@ describe('jobs consumer, engine runs', () => {
     expect(await handler(event(1))).toMatchObject({ retryOptions: { retryAfter: 30 } });
     expect(failScenarios).not.toHaveBeenCalled();
     await expect(handler(event(2))).resolves.toBeUndefined();
-    expect(failScenarios.mock.calls[0].slice(1)).toEqual([body, 'connection reset', expect.any(Date)]);
+    expect(failScenarios.mock.calls[0].slice(1)).toEqual([body, 'Error: connection reset', expect.any(Date)]);
   });
 });
