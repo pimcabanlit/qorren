@@ -84,8 +84,9 @@ forge whoami                         # shows the signed-in account
 The repo enables the plugin in `.claude/settings.json`. Claude Code asks once per machine to install it
 and to approve the project's MCP servers; check with `/mcp`.
 
-- **Cloud sessions:** the "First TEst" cloud environment's setup script installs the plugin and
-  registers `ads-mcp` as an http server at the start of every new session. It runs for every repo on
+- **Cloud sessions:** the "First TEst" cloud environment's setup script installs the plugin,
+  registers `ads-mcp` as an http server, installs Forge CLI 15.1.0 and turns off its usage analytics at
+  the start of every new session. It runs for every repo on
   that environment and adds about 1,400 tokens to each session.
 - **Desktop or laptop:** `/plugin install forge-skills@atlassian-forge-skills` if it is not offered.
 - **Rovo MCP** (reads and writes the live dev site, needs a browser sign-in, so laptop only):
@@ -192,7 +193,7 @@ replaces it.
 | 7 | Template download blocked | The template host is not under `*.atlassian.com` | Allowed `forge-templates-bifrost.prod-east.frontend.public.atl-paas.net` |
 | 8 | On the desktop app, `/mcp` opened a connectors page instead of a list | The desktop app handles `/mcp` differently from the terminal | Check servers from the connectors page |
 | 9 | Forge MCP tools seemed missing at the start of a session | MCP servers connect a little after the session starts, and their tools are loaded on demand | Look them up with ToolSearch before concluding they are absent |
-| 10 | `forge` not found in a new cloud session (Nov 15) | The setup script installs the plugin, not the CLI | Add `npm install -g @forge/cli@15.1.0` to the setup script (follow-up) |
+| 10 | `forge` not found in a new cloud session (Nov 15) | The setup script installs the plugin, not the CLI | The setup script runs `npm install -g @forge/cli@15.1.0` (added Nov 15) |
 | 11 | `forge lint` failed with "Not logged in" without the token variables | Lint needs a signed-in CLI | CI does not run `forge lint` (it has no secrets, by design); run it locally after every manifest change |
 | 12 | Polling `migrationRunner.list()` from a screen would slow the first install | `list()` goes through the DDL API, which shares the 25-a-minute allowance with the migration itself | Screens count tables with `SHOW TABLES` (allowed by the query policy); completion comes from the setup record in KVS |
 | 13 | A table added in a minor version would never be created | `avi:forge:upgraded:app` is only sent for major versions | Setup is complete only when the last migration of the running version has run; otherwise the screens queue the migration (see architecture.md, Schema migrations) |
@@ -214,7 +215,7 @@ Checked in the developer console at the end of each phase from Phase 2 on.
 
 - [x] Node.js 22 in `.nvmrc` against `nodejs24.x` in the manifest: Pim chose 24 everywhere (Nov 15), so only
       `.nvmrc`, `engines` and `@types/node` changed; the manifest stays as it is
-- [ ] Add the Forge CLI install to the cloud setup script (lesson 10)
+- [x] Add the Forge CLI install to the cloud setup script (lesson 10): added Nov 15, with Pim's approval
 - [x] Phase 2 on qorren-dev (Pim's go-ahead, Nov 15): deployed as 3.2.0, sample plant loaded from the admin
       page in about 6 seconds, the Qorren page shows its 30 orders (Verified)
 - [x] Indexes for lookups that scan as data grows: `system_data_quality_issue` by `import_batch_id`, raw BOM
@@ -232,5 +233,7 @@ Checked in the developer console at the end of each phase from Phase 2 on.
 - [ ] A second, clean site for the fresh-install test
 - [ ] Production deploy and the sharing link (needs Pim's go-ahead)
 - [x] CI workflow for lint, type check and tests (never deploys): `.github/workflows/ci.yml`
-- [ ] Billing details in the Developer Space checked before the first deploy
+- [x] Billing checked (Nov 15): Forge usage for November is $0, forecast $0. No payment method is on file, which
+      the Forge billing docs allow while usage stays inside the free allowance. Above it, a missing method means 14
+      days' notice, then every app in the space is blocked. Recheck the usage page before judging starts
 - [ ] The API token expires after Feb 3, 2027; revoke it once judging ends
