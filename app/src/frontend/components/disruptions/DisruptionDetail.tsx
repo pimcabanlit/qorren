@@ -2,7 +2,7 @@
 // plan first and then the feasible options in rank order. The engine's validator decides feasibility;
 // this screen only shows what it found. While the options are computing the screen reads them again
 // every few seconds; a set that failed or stalled can be computed again. "Try a change" opens the
-// what-if form.
+// what-if form. Below the comparison, the planner decides, then confirms the Jira actions (Phase 4).
 
 import React, { useCallback, useEffect, useState } from 'react';
 import {
@@ -25,6 +25,7 @@ import { DISRUPTION_TYPE_LABELS, WHAT_IF_LIMITS, type DisruptionDetail, type Sce
 import { formatKpi, formatPlantTime, kpiLabel } from '../../../shared/format';
 import { failed, invoke } from '../../invoke';
 import { POLL_MS, selected, StateLozenge, type LozengeAppearance, type Option } from './common';
+import { DecisionSection } from './Decision';
 import { WhatIfModal } from './WhatIfModal';
 
 /** The comparison's columns, in the order the ranking reads them. */
@@ -116,7 +117,7 @@ export const DisruptionDetailView = ({ disruptionId, onBack }: Props) => {
 
   const zone = detail.timezone;
   const names = new Map(detail.scenarios.map((s) => [s.scenarioId, s.name]));
-  const canTry = detail.state === 'COMPUTED' && detail.whatIfsUsed < WHAT_IF_LIMITS.perDisruption;
+  const canTry = detail.state === 'COMPUTED' && !detail.decided && detail.whatIfsUsed < WHAT_IF_LIMITS.perDisruption;
 
   return (
     <Stack space="space.300">
@@ -170,7 +171,7 @@ export const DisruptionDetailView = ({ disruptionId, onBack }: Props) => {
           <Text>{detail.recommendation.description}</Text>
         </SectionMessage>
       ) : null}
-      {detail.state === 'COMPUTED' && !detail.recommendation ? (
+      {detail.state === 'COMPUTED' && !detail.recommendation && !detail.decided ? (
         <SectionMessage appearance="warning" title="No feasible option">
           <Text>None of the options keeps to every rule. Look at their problems below, or try a change of your own.</Text>
         </SectionMessage>
@@ -227,6 +228,8 @@ export const DisruptionDetailView = ({ disruptionId, onBack }: Props) => {
         <Text>Ranked by late orders, then total lateness, stock below safety level, operations moved and changeover time. Only feasible options are ranked.</Text>
       </Stack>
 
+      <DecisionSection detail={detail} onChanged={reload} />
+
       <Violations scenarios={detail.scenarios} />
 
       <ModalTransition>
@@ -248,6 +251,8 @@ export const DisruptionDetailView = ({ disruptionId, onBack }: Props) => {
 
 function feasibility(s: ScenarioCard) {
   if (s.state !== 'COMPUTED') return <StateLozenge state={s.state} />;
+  if (s.decision === 'APPROVED') return <Lozenge appearance="success" isBold>Approved</Lozenge>;
+  if (s.decision === 'REJECTED') return <Lozenge appearance="removed">Rejected</Lozenge>;
   return s.feasible ? <Lozenge appearance="success">Feasible</Lozenge> : <Lozenge appearance="removed">Infeasible</Lozenge>;
 }
 

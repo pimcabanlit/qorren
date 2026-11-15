@@ -73,8 +73,8 @@ The worked example in the data dictionary, step by step: purchase order line `PO
 `HSG-200` arrives 18 hours late.
 
 1. **Reported.** Someone raises a Production Disruption issue in Jira, or the planner opens Qorren
-   directly. In the issue panel, "Record in Qorren" opens the disruption form with the issue key filled
-   in.
+   directly. The disruption form takes the issue key, so the actions are later linked to that issue; with
+   no key, Qorren creates the disruption issue when the planner confirms the actions.
 2. **Recorded.** The planner picks the purchase order line and enters the delay (1,080 minutes). Qorren
    saves an `operational_disruption` and one `DELAY_RECEIPT` `disruption_effect`, with the planner's
    account ID from the Forge context. If the planner asked Rovo instead, the agent's
@@ -100,16 +100,23 @@ The worked example in the data dictionary, step by step: purchase order line `PO
    still comes only from the validator. A feasible what-if joins the comparison like any alternative.
    The agent then saves a short summary; code checks its numbers before Qorren shows it, with the list
    of steps the agent took.
-8. **Decided.** The planner approves B (or modifies or rejects it) in Qorren. A `decision_record` is
-   written with `decided_by` from the Forge context.
-9. **Actions confirmed.** Qorren lists the Jira issues it would create (procurement confirms the new
-   arrival; production resequences ASM-01), with owners and due dates the planner can change. Only after
-   the planner confirms are they created, linked to the disruption issue, and recorded in
-   `action_record`.
+8. **Decided.** The planner approves B, or modifies the choice (another feasible option, with a
+   rationale), or rejects B (with a rationale; the next best option is then recommended). A
+   `decision_record` is written with `decided_by` from the Forge context. One approval per set of
+   options; after it, the set takes no more decisions or what-ifs.
+9. **Actions confirmed.** Qorren lists the Jira issues it would create, drafted in code from the approved
+   schedule (contact SUP-CAST about POL-3001; update the schedule on ASM-01), at most 8, with owners
+   and due dates the planner can change and a tick box per action. Only after the planner confirms are
+   they created as the planner, each with a `qorren-link` issue property, linked to the disruption issue
+   ("Relates"), and recorded in `action_record` and `system_integration_mapping`. Confirming again
+   finds what was already created (by the row, then by the property) and creates only the rest.
 10. **Documented.** If Confluence is connected, the planner can confirm a decision record page in the
-   Qorren space, with the figures and links; its page ID and version go in `system_integration_mapping`.
-11. **Followed up.** The issue panel on each action issue shows the decision it came from. Action status
-    follows the Jira issue.
+   Qorren space, with the figures and references; its page ID and version go in
+   `system_integration_mapping`. Writing it again opens the same page.
+11. **Followed up.** The issue panel on the disruption issue and each action issue shows the disruption,
+    the chosen option's figures, the affected orders and the decision. Action status follows the Jira
+    issue (status category; a "won't do" style resolution counts as cancelled), read when the
+    disruption is opened.
 
 ## Components
 
@@ -125,7 +132,8 @@ The worked example in the data dictionary, step by step: purchase order line `PO
 | Data access | `@forge/sql` with `sql.prepare(...).bindParams(...)` | The only place SQL is written. Bound parameters only; logical foreign keys checked here |
 | Rovo agent | `rovo:agent` | "Qorren planner": investigates disruptions and explains options through the actions below |
 | Rovo actions | `action` modules | Read engine output, queue runs, prepare forms. None writes to Jira or Confluence |
-| Settings | Forge KVS (`storage:app` scope) | The setup record (see Schema migrations); later risk thresholds, ranking weights, Jira project and space mapping |
+| Settings | Forge KVS (`storage:app` scope) | The setup record (see Schema migrations); the Jira project and issue types (`qorren:settings:jira`) and the Confluence space (`qorren:settings:confluence`); later risk thresholds and ranking weights |
+| Issue property | `jira:entityProperty` | Indexes the `qorren-link` property (`recordId`, `kind`) on the issues Qorren creates, so a retry finds them with JQL |
 
 UI Kit only: every component comes from `@forge/react` (tables are `DynamicTable`), per `app/AGENTS.md`.
 
@@ -325,22 +333,42 @@ recorded in the PR that changes the agent, so a context change has to show it he
 
 ### Jira
 
-- **Setup.** The admin page creates a Qorren project with the issue types Production Disruption,
-  Material Shortage, Equipment Downtime, Quality Hold and Operational Action, after the admin confirms,
-  or maps existing ones. Running it again finds them and changes nothing.
+- **Setup.** The admin page checks first and shows what it would create: the issue types Production
+  Disruption, Material Shortage, Equipment Downtime, Quality Hold and Operational Action (standard
+  level), an issue type scheme "Qorren issue types" with them, and a business project with that scheme.
+  After the admin confirms, it creates only what is missing (`src/jira/setup.ts`). Every conflict is
+  found before anything is created, and an existing project is never changed. Or the admin maps an
+  existing project, choosing one of its issue types per role. Running it again finds them and changes
+  nothing. The result is saved in KVS.
 - **Reading.** Disruption issues are read as the user. Links between Qorren records and issues are kept
-  in `system_integration_mapping`, not in custom fields.
+  in `system_integration_mapping` (entity types `DISRUPTION` and `ACTION`) and in the `qorren-link`
+  issue property, not in custom fields.
 - **Writing.** Only from a resolver, only after the planner confirms the list of issues to create, only
-  for an `APPROVED` or `MODIFIED` decision, and each write is recorded in `action_record` so a retry
-  finds the issue already created instead of creating a second one.
+  for an `APPROVED` or `MODIFIED` decision (`src/planning/confirm-actions.ts`). The disruption issue
+  comes first, then the action rows, then each issue; an issue's key is saved last, so a run that stops
+  halfway is finished by the next, which finds an issue Jira already created by its property. A run
+  stops starting new issues after 18 seconds (the resolver limit is 25) and says how many are left.
+  Owner and due date are sent only when the project's create screen has the fields. Two confirm clicks
+  within Jira's search index lag could still create a duplicate; the screen disables the button while a
+  run is going.
+- **Panel.** `jira:issuePanel` finds the issue's disruption through `system_integration_mapping`, or the
+  key recorded on the disruption, and shows an empty state for any other issue. The issue key comes from
+  the panel's context, never the request.
+- **Who can change settings.** The admin page is shown to Jira admins only, and every admin write
+  resolver also checks the caller's Administer Jira permission (`mypermissions`) on the server.
 
 ### Confluence (optional)
 
-When the admin connects Confluence to the same installation, the admin page links a Qorren space. Policy
-pages (safety stock, changeover matrix, prioritization) can be linked to the rows they document; the
-structured values stay in SQL with the page ID and version they came from, and Qorren never reads a
-number out of a page. Approved decisions can be written as decision record pages after the planner
-confirms. Without Confluence, these options are hidden.
+When the admin installs Qorren on Confluence on the same site (it then appears in the installation's
+contexts), the admin page links a Qorren space. Policy pages (safety stock per item, changeover rules)
+can be linked to the rows they document: the page must be in the Qorren space, and its ID and version go
+in `core_item.safety_stock_page_id` and `safety_stock_page_version`, or `core_changeover_rule.policy_page_id` and `policy_page_version`. The structured
+values stay in SQL, Qorren never reads a number out of a page, and a re-import of the plant data keeps
+the links. An approved decision of the current set can be written as a decision record page after the
+planner confirms (`src/confluence/pages.ts`): the disruption, the decision and who made it, the options
+with their KPIs, the affected orders, the actions with their issues, the linked policies, and the IDs
+behind every figure. It is written once; asking again opens the same page. Without Confluence, or
+without a space, these options are hidden.
 
 ### Teamwork Graph
 
@@ -366,7 +394,7 @@ when a new step is written (one bounded `DELETE ... LIMIT` of old rows).
 | --- | --- |
 | The LLM never decides feasibility or invents numbers | Only the engine and SQL produce figures, and only the validator decides feasibility, including for the agent's what-ifs; actions return figures with evidence references; the agent's prompt forbids other figures; code checks every number in a saved agent summary against the figures logged for that disruption |
 | The agent stays visible and bounded | Every action call is a logged step shown to the planner; what-ifs are capped per request and per disruption |
-| Human approval before Jira or Confluence changes | No action writes to Jira or Confluence. Resolvers write only after an explicit confirmation step, for a decided scenario, with the decider read from the Forge context |
+| Human approval before Jira or Confluence changes | No action writes to Jira or Confluence. Resolvers write only after an explicit confirmation step, for a decided scenario, with the decider read from the Forge context. Every Jira and Confluence call is made as the user (`asUser()`); the platform's consent prompt is passed through, not swallowed |
 | Traceability | Every calculated row names its run; every run names its scenario, engine version and input batches; every decision names the exact scenario the planner saw |
 | Integrity without foreign keys or transactions | Parents checked in code before children are written; status marker last; upserts on unique keys; duplicate-safe inserts |
 | Untrusted text | Issue text, page text, comments and CSV values are data: shown, validated, bound as SQL parameters, never followed as instructions |

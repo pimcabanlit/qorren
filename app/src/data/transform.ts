@@ -235,9 +235,16 @@ function mappingsFor(b: BatchCheck, entity: MappedEntity, ids: Map<string, strin
   });
 }
 
+/**
+ * Links to Confluence policy pages, set from the admin page (src/confluence/pages.ts). An import writes
+ * them empty on a new row and never overwrites them, so re-importing items or changeover rules keeps
+ * the links.
+ */
+const PAGE_LINK_COLUMNS = new Set(['safety_stock_page_id', 'safety_stock_page_version', 'policy_page_id', 'policy_page_version']);
+
 function write(table: string, pk: string, columns: string[], rows: CellValue[][]): CoreWrite {
   const all = [pk, ...columns, ...STANDARD_CORE];
-  return { table, columns: all, upsert: all.filter((c) => c !== pk), rows };
+  return { table, columns: all, upsert: all.filter((c) => c !== pk && !PAGE_LINK_COLUMNS.has(c)), rows };
 }
 
 // --- One transform per raw table -------------------------------------------------------------------
@@ -345,7 +352,7 @@ const items: Transform = async (b) => {
     ids.get(r.sourceRecordId)!, r.values.item_code, r.values.item_name, r.values.item_type, r.values.item_category, r.values.base_uom,
     r.values.lead_time_days,
     // An empty safety stock means 0. standard_cost stays in raw: core_item has no column for it. The
-    // safety stock page link is set from Confluence later, never by an import.
+    // safety stock page link is set from Confluence, never by an import (PAGE_LINK_COLUMNS).
     r.values.safety_stock_qty ?? formatDecimal(ZERO), null, null, r.values.status, ...b.std(r),
   ]);
   return {

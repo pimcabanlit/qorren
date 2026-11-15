@@ -450,7 +450,7 @@ horizon").
 | `base_uom` | VARCHAR(16) | No | | Standard unit |
 | `lead_time_days` | INT | Yes | | Standard lead time |
 | `safety_stock_qty` | DECIMAL(18,4) | No | | **New.** Safety stock in the base unit; 0 when the source gives none |
-| `safety_stock_page_id` | VARCHAR(64) | Yes | | **New.** Confluence page (Safety Stock Policy) that documents the level, if linked |
+| `safety_stock_page_id` | VARCHAR(64) | Yes | | **New.** Confluence page (Safety Stock Policy) that documents the level, if linked. Set from the admin page (the page must be in the Qorren space); a re-import of the item keeps it |
 | `safety_stock_page_version` | INT | Yes | | **New.** That page's version when the link was checked |
 | `status` | VARCHAR(32) | No | | `ACTIVE`, `INACTIVE` |
 
@@ -514,7 +514,7 @@ quality issue, so a gap in the source data is visible instead of silent.
 | `from_item_category` | VARCHAR(64) | No | UK | Category before, or `*` |
 | `to_item_category` | VARCHAR(64) | No | UK | Category after, or `*` |
 | `changeover_minutes` | INT | No | | Extra minutes when switching |
-| `policy_page_id` | VARCHAR(64) | Yes | | Confluence Changeover Matrix page, if linked |
+| `policy_page_id` | VARCHAR(64) | Yes | | Confluence Changeover Matrix page, if linked. Set from the admin page for every rule of a work center; a re-import keeps it |
 | `policy_page_version` | INT | Yes | | That page's version when checked |
 
 ### Demand and production
@@ -952,6 +952,19 @@ references the `schedule_kpi` rows behind its figures.
 "approver". Renaming it `decided_by` keeps it required (every decision has a person behind it, which
 `REVIEW.md` rule 3 relies on) and makes it right for approvals, rejections and modifications alike.
 
+**Decision rules (Phase 4).** Decisions are made on the options of the current set (the scenarios
+computed together for a disruption):
+
+- `APPROVED`: the recommended option. The rationale is optional.
+- `MODIFIED`: a feasible option other than the recommended one. A rationale is required.
+- `REJECTED`: the recommended option only, with a rationale. The rejected option is no longer ranked,
+  and the next best feasible option becomes the recommendation.
+- Rationale is at most 2,000 characters. A set takes at most one approval (`APPROVED` or `MODIFIED`);
+  if two land at the same time, the earliest written wins and the other is refused. After it, the set
+  takes no more decisions or what-ifs; "Compute again" starts a new set.
+- The decision is written first, then the scenario's status, then the recommendation's status, so a
+  retry after a failure finds the decision and stops.
+
 **action_record.**
 
 | Column | SQL type | Null? | Key | Description |
@@ -959,13 +972,24 @@ references the `schedule_kpi` rows behind its figures.
 | `action_id` | VARCHAR(64) | No | PK | ID |
 | `decision_id` | VARCHAR(64) | No | FK | Decision; must be `APPROVED` or `MODIFIED` before an action is created |
 | `action_type` | VARCHAR(32) | No | | `CONTACT_SUPPLIER`, `REASSIGN_MACHINE`, `UPDATE_SCHEDULE`, `EXPEDITE_ORDER` |
-| `action_description` | TEXT | No | | What needs doing |
+| `action_description` | TEXT | No | | What needs doing: the issue summary, a blank line, then the detail (the Jira issue's description) |
 | `owner_id` | VARCHAR(128) | Yes | | Assigned Atlassian account ID |
-| `due_date` | DATETIME | Yes | | Deadline |
+| `due_date` | DATETIME | Yes | | Deadline: midnight at the start of the chosen day in the plant's time zone, in UTC; the Jira due date is that day |
 | `jira_issue_key` | VARCHAR(64) | Yes | | Jira issue created for it |
 | `action_status` | VARCHAR(32) | No | | `OPEN`, `IN_PROGRESS`, `COMPLETED`, `CANCELLED` |
 | `created_at` | DATETIME | No | | Created |
 | `updated_at` | DATETIME | No | | Last update |
+
+**Actions (Phase 4).** Code drafts at most 8 actions for an approved decision, from the approved
+option's schedule against the baseline, in this order: `CONTACT_SUPPLIER` per delayed receipt;
+`UPDATE_SCHEDULE` per machine whose operations moved ("Resequence" when their order changed, otherwise
+"Reschedule"); `REASSIGN_MACHINE` per pair of machines operations moved between; `EXPEDITE_ORDER` for up to 3
+orders still late in that option. `action_id` is stable (from the decision and the action's key), so
+the same list comes back every time and confirming again finds the rows already written. A row is
+written only when the planner confirms; `jira_issue_key` is set last, once the issue exists and is
+linked to the disruption issue. `action_status` follows the issue's status category (`new` to `OPEN`,
+`indeterminate` to `IN_PROGRESS`, `done` to `COMPLETED`, or `CANCELLED` when the resolution reads like
+"Won't do", "Cancelled", "Declined", "Duplicate" or "Rejected"), read when the disruption is opened.
 
 ## System and lineage tables
 
@@ -1031,7 +1055,7 @@ source_system, external_id)`.
 | Column | SQL type | Null? | Key | Description |
 | --- | --- | --- | --- | --- |
 | `mapping_id` | VARCHAR(64) | No | PK | ID |
-| `entity_type` | VARCHAR(64) | No | UK | Qorren entity, such as `ITEM` or `DISRUPTION` |
+| `entity_type` | VARCHAR(64) | No | UK | Qorren entity, such as `ITEM` or `DISRUPTION`. **Phase 4:** `DISRUPTION` and `ACTION` (target `JIRA`, the issue key) and `DECISION` (target `CONFLUENCE`, the decision record page) |
 | `internal_id` | VARCHAR(64) | No | | Qorren's internal ID |
 | `target_system` | VARCHAR(32) | No | UK | `SOURCE` (an ERP, MES or CSV ID), `JIRA`, `CONFLUENCE` |
 | `source_system` | VARCHAR(32) | No | UK | For `SOURCE`: which system; otherwise the same as `target_system` |
@@ -1126,7 +1150,7 @@ list, since a deployed migration is never edited.
 | `schedule_kpi` | UNIQUE `(scenario_id, kpi_name)` | Compare scenarios |
 | `schedule_recommendation` | INDEX `(scenario_id, status)` | **Phase 3.** The current recommendation of a set |
 | `action_record` | INDEX `(decision_id, action_status)` | Follow execution |
-| `decision_record` | INDEX `(decision_status, decided_at)` | Similar past decisions, newest first |
+| `decision_record` | INDEX `(decision_status, decided_at)`; INDEX `(scenario_id)` | Similar past decisions, newest first; **Phase 4.** the decisions on a set's options |
 | `operational_disruption` | INDEX `(plant_id, disruption_type, start_time)` | Similar past disruptions |
 | `system_agent_step` | INDEX `(disruption_id, created_at)`; INDEX `(created_at)` | The step list; the 90-day clean-up |
 | `system_import_batch` | INDEX `(entity_type, batch_status, completed_at)` | Latest completed batch |
@@ -1405,8 +1429,9 @@ MO-1002 is short 7 units at its start: a `MATERIAL` `ERROR`, so the existing pla
 
 B ranks first (fewer late orders). The recommendation says so with references to these rows. The planner
 approves B in Qorren (`decision_record`, `decided_by` from the Forge context), and only then are the
-follow-up Jira actions created: procurement confirms the new POL-3001 arrival, production resequences
-ASM-01.
+follow-up Jira actions created, after the planner confirms them: "Confirm the new arrival of POL-3001
+(HSG-200) with SUP-CAST" (`CONTACT_SUPPLIER`) and "Resequence ASM-01: 8 operations change order"
+(`UPDATE_SCHEDULE`), each linked to the disruption's Material Shortage issue.
 
 ## Demo dataset requirements
 

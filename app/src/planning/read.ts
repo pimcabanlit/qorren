@@ -18,6 +18,7 @@ import {
   type ScenarioState,
   type WhatIfOptions,
 } from '../shared/planning';
+import { readDecisions } from './decisions';
 import { readEffects } from './disruptions';
 import { changeFromRow, changeText, currentSetRoot, isComputed, isTrue, rankableSet } from './scenarios';
 import { optText, parseId, text, timeText, type Row } from './values';
@@ -165,6 +166,7 @@ export async function getDisruption(execute: Execute, disruptionId: unknown, now
       violations: (lines.get(sid) ?? []).map((v) => ({ severity: text(v.severity) as 'ERROR' | 'WARNING', constraintType: text(v.constraint_type), description: text(v.description) })),
       changes: (changes.get(sid) ?? []).map((c) => changeText(c, opLabels, machines, timezone)),
       createdAt: timeText(s.created_at),
+      decision: text(s.status) === 'APPROVED' || text(s.status) === 'REJECTED' ? (text(s.status) as 'APPROVED' | 'REJECTED') : null,
     };
   });
   // The disrupted plan, then the ranked options best first, then the rest in the order made.
@@ -198,6 +200,9 @@ export async function getDisruption(execute: Execute, disruptionId: unknown, now
     affectedOrders: root && rootCard?.state === 'COMPUTED' ? await affectedOrders(execute, text(root.scenario_id)) : [],
     recommendation: rec ? { scenarioId: text(rec.scenario_id), description: text(rec.description) } : null,
     whatIfsUsed: Math.min(Number(whatIfs?.n ?? 0), WHAT_IF_LIMITS.perDisruption),
+    decided: cards.some((c) => c.decision === 'APPROVED'),
+    decisions: await readDecisions(execute, id, timezone),
+    confluence: false,
   };
 }
 

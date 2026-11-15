@@ -7,8 +7,10 @@ demo video and the submission checklist.
 - **Submission deadline:** Tue **Dec 22, 2026, 12:00 PM Pacific** (Wed Dec 23, 4:00 AM Manila).
   **Target: submit on Mon Dec 21.**
 - **Judging:** Jan 5 to Feb 3, 2027. The app must stay installed, working and free to test until then.
-- **Where it stands (Nov 15):** Phases 1 to 3 are done and run on qorren-dev (version 3.4.0); Phase 4 is
-  next. See [forge-setup.md](forge-setup.md).
+- **Where it stands (Nov 15):** Phases 1 to 3 are done. Phase 4 tasks 1 to 4 (Jira setup, decisions
+  and actions, the issue panel, Confluence) are done and run on the demo site, one-atlas-cfcv (version
+  4.2.0), which is the main site from now on because it has Rovo; tasks 5 to 10 are next. See
+  [forge-setup.md](forge-setup.md).
 
 What the app does is in [concept.md](concept.md). How it is built is in
 [architecture.md](architecture.md). Every table and formula is in [data-dictionary.md](data-dictionary.md).
@@ -138,6 +140,35 @@ EDD-and-priority tie always ranks B first; and an order not finished in the hori
    KPIs, and the caps (3 changes, 20 what-ifs per disruption) are enforced.
 
 ### Phase 4: Atlassian integration (Tue Dec 1 to Tue Dec 8)
+
+**Status (Nov 15):** tasks 1 to 4 are done (PR #18). Pim tried each one on the demo site, one-atlas-cfcv,
+which has Rovo and is the main site from now on: setup created QRN and a second check changed nothing;
+approving B created QRN-2 and QRN-3, linked to QRN-1; the panel showed the decision on QRN-2 and an empty
+state on DESIGN-8; the decision record page was published with its figures, and the option is hidden
+where Confluence isn't installed ([forge-setup.md](forge-setup.md), Verified). They are also met by tests against a fake Jira
+and Confluence: `app/test/jira-setup.test.ts` (task 1, including a second run that changes nothing),
+`app/test/integration/decisions.test.ts` on a local TiDB (task 2: approving B in the worked example
+creates exactly the listed issues, each linked and recorded, nothing on reject, and a run cut short is
+finished by the next; task 4's page body and idempotence), and `app/test/disruption-screens.test.tsx`
+(the decision and actions screens, the issue panel's empty states, and the Confluence option hidden when
+it is not connected). Choices made while building:
+
+- Setup checks for every conflict (an issue type of the same name at another level, a scheme without
+  Qorren's types) before it creates anything, and never changes an existing project.
+- "Modify" means choosing a feasible option other than the recommended one, with a rationale. "Reject"
+  applies to the recommended option, needs a rationale, and the next best option is then recommended.
+  One approval per set of options; once approved, no more decisions or what-ifs on that set.
+- At most 8 actions per decision, drafted in code from the approved schedule: contact the supplier per
+  delayed receipt, update the schedule per machine whose operations moved, reassign per machine pair,
+  and expedite up to 3 late orders. Owner and due date are optional, and sent to Jira only if the
+  project's create screen has those fields.
+- Every issue Qorren creates carries a `qorren-link` issue property (indexed by `jira:entityProperty`),
+  so a retry finds an issue already created instead of creating it twice. A run stops starting new
+  issues after 18 seconds and says how many are left.
+- Admin writes (setup, mapping, Confluence space, policy links, data imports) check the caller's
+  Administer Jira permission on the server, not only the admin page's visibility.
+- Confluence counts as connected when the app is installed on Confluence on the same site and a Qorren
+  space is chosen. Policy page links survive a re-import of the plant data.
 
 1. **Jira setup.** An admin page step that creates (with the admin's confirmation) a Qorren project and
    the issue types it needs, or maps existing ones.

@@ -1,6 +1,6 @@
 {
   "name": "qorren",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "private": true,
   "description": "Qorren: manufacturing disruption response for Jira (Forge app)",
   "license": "UNLICENSED",
@@ -15,6 +15,7 @@
     "sample:embed": "node scripts/embed-sample-plant.mjs"
   },
   "dependencies": {
+    "@forge/api": "8.5.0",
     "@forge/bridge": "7.3.0",
     "@forge/events": "3.0.10",
     "@forge/kvs": "2.1.2",

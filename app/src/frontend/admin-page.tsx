@@ -1,6 +1,6 @@
 // The Qorren admin page (Jira settings > Apps > Qorren admin): setup status (and running setup again),
-// then plant data: loading the sample plant and importing CSV files. Later phases add Jira project
-// setup and Confluence here.
+// then plant data (loading the sample plant and importing CSV files), the Jira project Qorren writes
+// to, and Confluence when it is connected.
 
 import React, { useState } from 'react';
 import ForgeReconciler, {
@@ -13,6 +13,8 @@ import ForgeReconciler, {
 } from '@forge/react';
 import { makeInvoke } from '@forge/bridge';
 import type { AdminPageResolvers } from '../shared/setup';
+import { ConfluenceSetup } from './components/admin/ConfluenceSetup';
+import { JiraSetup } from './components/admin/JiraSetup';
 import { PlantData } from './components/PlantData';
 import { RovoStatus } from './components/RovoStatus';
 import { SetupProgress } from './components/SetupProgress';
@@ -72,6 +74,8 @@ const App = () => {
       ) : null}
       {notice ? <Text>{notice}</Text> : null}
       {status.state === 'READY' ? <PlantData /> : null}
+      {status.state === 'READY' ? <JiraSetup /> : null}
+      {status.state === 'READY' ? <ConfluenceSetup /> : null}
       <RovoStatus />
       <TeamworkGraphCheck />
     </Stack>
