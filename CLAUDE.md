@@ -83,7 +83,8 @@ npm ci              # install exact versions from package-lock.json
 npm run lint        # ESLint, including the UI Kit rules (no HTML elements, no @forge/ui) and engine purity (no clock, randomness or I/O)
 npm run typecheck   # tsc, strict
 npm test            # Vitest: schema and import specs against the data dictionary, every validation rule, sample plant, jobs,
-                    #   the engine (worked example, validator, 200 seeded disruptions, what-ifs), forms and screens
+                    #   the engine (worked example, validator, 200 seeded disruptions, what-ifs), forms and screens,
+                    #   Jira setup, decisions and actions, the issue panel and Confluence pages against a fake Jira
 npm run check       # all three; what CI runs (.github/workflows/ci.yml), which also runs test/integration on a TiDB service
 npm run sample:embed  # after changing app/sample-plant/*.csv: regenerates src/sample/files.generated.ts
 QORREN_TIDB_URL=mysql://root@127.0.0.1:4000 npm test  # also the import and scenario-run integration tests, on a local TiDB:
@@ -106,16 +107,27 @@ forge lint          # after every manifest change; needs the signed-in CLI, so C
   equals the package version), and `types.ts`, `qty.ts`, `time.ts` (types, decimal and minute helpers).
 - `app/src/planning/`: between the engine and Forge SQL. `model.ts` (core rows to a plant model, the
   horizon), `disruptions.ts` (record one), `scenarios.ts` (scenario sets, what-ifs, the job that computes
-  and writes them, the recommendation), `read.ts` (the Disruptions tab's reads).
+  and writes them, the recommendation), `read.ts` (the Disruptions tab's reads), `decisions.ts` (approve, modify,
+  reject; the decisions shown), `actions.ts` (the actions drafted from an approved schedule),
+  `confirm-actions.ts` (creating the confirmed Jira issues, and their status), `issue-panel.ts` (the panel's read).
+- `app/src/atlassian/`: `client.ts` (Jira and Confluence calls as the user, errors, scope and admin checks) and
+  `settings.ts` (the Jira project and Confluence space, in KVS). `app/src/jira/`: `setup.ts` (create or map the
+  project and issue types) and `issues.ts` (create, find by the `qorren-link` property, link, status).
+  `app/src/confluence/pages.ts`: the space, policy page links, the decision record page.
 - `app/sample-plant/`: the sample plant as CSV files; `app/src/sample/files.generated.ts` embeds them (Forge
   bundles code, not data files).
-- `app/src/lifecycle.ts`: install and upgrade trigger. `app/src/resolvers.ts`: resolvers for the pages.
+- `app/src/lifecycle.ts`: install and upgrade trigger. `app/src/resolvers.ts`: resolvers for the pages and the
+  issue panel; admin writes check the caller's Administer Jira permission.
 - `app/src/shared/`: types shared by resolvers and the UI Kit frontend. `app/src/frontend/`: the pages;
-  `components/disruptions/` is the Disruptions tab and `forms.ts` its form rules.
+  `components/disruptions/` is the Disruptions tab (with `Decision.tsx` and `ActionsModal.tsx`),
+  `components/admin/` the admin page's Jira and Confluence steps, `issue-panel.tsx` the Jira issue panel, and
+  `forms.ts` the form rules.
 - `app/src/rovo/`: Rovo action handlers. `app/src/spikes/`: the Phase 1 Teamwork Graph check, until Phase 4 replaces it.
 - `app/test/`: Vitest. `test/support/data-dictionary.ts` reads `docs/data-dictionary.md` for the schema test.
   `test/engine/` tests the engine; `test/support/worked-example.ts` and `sample-model.ts` build its plants.
-  `test/disruption-screens.test.tsx` renders the Disruptions tab with UI Kit stand-ins.
+  `test/disruption-screens.test.tsx` renders the Disruptions tab, the decision and actions screens and the issue
+  panel with UI Kit stand-ins. `test/support/fake-atlassian.ts` is an in-memory Jira and Confluence for
+  `test/jira-setup.test.ts`, `test/phase4-resolvers.test.ts` and `test/integration/decisions.test.ts`.
   `test/integration/` runs only with `QORREN_TIDB_URL` set (locally, or in CI's TiDB job).
 
 ## Conventions

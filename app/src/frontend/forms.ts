@@ -3,6 +3,7 @@
 // the planner a clear message before anything is sent. Times are entered in the plant's time zone.
 
 import { plantTimeToUtc } from '../shared/format';
+import type { ActionProposals, ConfirmActionsRequest } from '../shared/integrations';
 import {
   WHAT_IF_LIMITS,
   type ChangeType,
@@ -124,4 +125,32 @@ export function whatIfChanges(rows: ChangeRow[], timeZone: string): Checked<What
     }
   }
   return { ok: true, value: changes };
+}
+
+/** The planner's choice for one proposed Jira action. */
+export interface ActionChoice {
+  include: boolean;
+  ownerId: string | null;
+  /** YYYY-MM-DD, plant-local. */
+  dueDate: string | null;
+}
+
+/**
+ * The confirm request: only the actions ticked and not yet created, each by its key with the owner and
+ * due date chosen. The resolver rebuilds the text from the schedule, so nothing else is sent.
+ */
+export function confirmActionsRequest(
+  proposals: ActionProposals,
+  choices: Record<string, ActionChoice>,
+): { ok: true; request: ConfirmActionsRequest } | { ok: false; message: string } {
+  const picked = proposals.actions.filter((a) => !a.jiraIssueKey && choices[a.key]?.include);
+  if (picked.length === 0) return { ok: false, message: 'Tick at least one action to create.' };
+  for (const a of picked) {
+    const due = choices[a.key]?.dueDate;
+    if (due && !/^\d{4}-\d{2}-\d{2}$/.test(due)) return { ok: false, message: `Enter the due date of "${a.summary}" as a date.` };
+  }
+  return {
+    ok: true,
+    request: { decisionId: proposals.decisionId, actions: picked.map((a) => ({ key: a.key, ownerId: choices[a.key]?.ownerId ?? null, dueDate: choices[a.key]?.dueDate ?? null })) },
+  };
 }

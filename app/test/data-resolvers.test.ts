@@ -9,6 +9,8 @@ const queueDataJob = vi.fn();
 vi.mock('../src/setup/record', () => ({ readSetupRecord }));
 vi.mock('../src/data/job-record', () => ({ readDataJobRecord }));
 vi.mock('../src/db/migrate', () => ({ LATEST_MIGRATION: 'v058', listExistingTables: vi.fn() }));
+const isJiraAdmin = vi.fn();
+vi.mock('../src/atlassian/client', async (original) => ({ ...(await original<typeof import('../src/atlassian/client')>()), isJiraAdmin, asUserClient: () => ({}) }));
 vi.mock('../src/jobs/queue', async (original) => ({ ...(await original<typeof import('../src/jobs/queue')>()), queueDataJob }));
 
 const { adminPageHandler } = await import('../src/resolvers');
@@ -26,6 +28,13 @@ describe('plant data resolvers', () => {
     readSetupRecord.mockResolvedValue({ schemaVersion: 'v058' });
     readDataJobRecord.mockResolvedValue({ queue: {}, run: {} });
     queueDataJob.mockReset().mockResolvedValue('job-1');
+    isJiraAdmin.mockResolvedValue(true);
+  });
+
+  it('refuses a caller without the Administer Jira permission', async () => {
+    isJiraAdmin.mockResolvedValue(false);
+    expect(await call('loadSamplePlant')).toMatchObject({ queued: false, message: expect.stringContaining('Jira admin') });
+    expect(queueDataJob).not.toHaveBeenCalled();
   });
 
   it('queues the sample plant with the account that asked', async () => {

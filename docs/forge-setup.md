@@ -22,6 +22,7 @@ New to Atlassian? Three terms used throughout:
 | Demo site (Rovo) | `one-atlas-cfcv.atlassian.net`, from `forge site provision` on Nov 15 with Pim's go-ahead: enterprise Jira, Confluence and Rovo with sample data, free, expires Feb 13, 2027. Qorren's development environment is installed in its Jira. Used to try the Rovo agent, because qorren-dev has no Rovo (lesson 16) |
 | App | `qorren`, registered with `forge create` on Nov 15 (blank template, files in `app/`). App ID is in `app/manifest.yml` |
 | Manifest (Phase 1) | Jira required, Confluence optional; `jira:globalPage`, `jira:adminPage`, `sql`, a lifecycle `trigger`, a `consumer` on the `qorren-jobs` queue (900-second timeout), a spike `rovo:agent` with one `action`; scopes `storage:app` and, for the Teamwork Graph spike, `read:graph:user:atlassian`, `read:graph:issue:jira` and `read:graph:page:confluence`. Code in TypeScript, UI Kit only |
+| Manifest (Phase 4, tasks 1 to 4; not deployed yet) | Adds `jira:issuePanel` (`qorren-issue-panel`, its own `issue-panel-resolver` function), `jira:entityProperty` (`qorren-link` on issues, `recordId` and `kind` indexed), and six scopes: `read:jira-work`, `write:jira-work`, `manage:jira-configuration`, `read:space:confluence`, `read:page:confluence`, `write:page:confluence`, approved by Pim on Nov 15. All Jira and Confluence calls are made as the user. A scope change makes the next deploy a major version (4.0.0), so both installs need `forge install --upgrade` |
 | Forge terms | Accepted by `forge create --accept-terms` on Nov 15, with Pim's approval. They include agreeing to be billed for usage beyond the free allowance |
 | Deployed | Development environment, version 3.4.0 (Phase 3, PR #14), deployed Nov 15 with Pim's go-ahead. The housekeeping in PRs #15 and #16 (including index migrations v066 to v068) is merged but not deployed yet; version 3.2.0 was Phase 2 (PR #13); a minor version, so both installs updated without a reinstall. Version 3.0.0 was the major version for the read:graph scopes. Installed in Jira on qorren-dev and on the demo site, both upgraded with `forge install --upgrade`. Staging and production: nothing yet |
 | Runtime in the manifest | `nodejs24.x`, 256 MB, arm64 (from the template) |
@@ -120,6 +121,22 @@ shows "Setting up" until it finishes.
 Confluence is then connected to the same installation from the site (Jira is the required product,
 Confluence optional; see [architecture.md](architecture.md)).
 
+**Phase 4 upgrade (version 4.0.0, each step with Pim's go-ahead).** The new scopes make it a major
+version, so:
+
+```
+NODE_USE_ENV_PROXY=1 forge deploy -e development --non-interactive --approve MAJOR_VERSION_RULE
+forge install --upgrade -e development --site qorren-dev.atlassian.net --product jira --non-interactive
+forge install --upgrade -e development --site one-atlas-cfcv.atlassian.net --product jira --non-interactive
+forge install -e development --site qorren-dev.atlassian.net --product confluence --non-interactive
+```
+
+Until a site is upgraded it keeps running 3.x. Then, on qorren-dev: Qorren admin > **Jira project**
+(check, then create the QRN project and its issue types), Qorren admin > **Confluence** (choose a space,
+link the Safety Stock Policy and Changeover Matrix pages), and add the **Qorren** panel to an issue from
+its Apps button. The first Jira or Confluence call by each user may show the platform's "Allow access"
+prompt; that is the user's consent for calls made as them.
+
 ### 7. Production and the judges' link (Phase 5)
 
 1. `forge deploy -e production`, then install on a second, clean site and run the setup instructions.
@@ -202,6 +219,7 @@ replaces it.
 | 16 | `rovo.isEnabled()` false on qorren-dev, and no "Ask Rovo" button in Jira, although admin > AI and Rovo shows the organisation with no app blocked | The free developer site doesn't have Rovo switched on for its Jira | `forge site provision` gives a free demo development site (enterprise Jira, Confluence and Rovo, sample data, 90 days, one per developer); install with `forge install --demo-site`. Pim chose the demo site: `one-atlas-cfcv.atlassian.net`, where Rovo is on |
 | 17 | Registering a persisted Teamwork Graph query with `POST /gateway/api/twg/cypher-queries` and the API token failed: 401, `x-failure-category: FAILURE_CLIENT_AUTH_MISMATCH` | The endpoint takes a browser session of an app contributor, not an API token; graph reads over basic auth are also refused ("UNAUTHENTICATED is not allowed in service graph_store") | Use curated queries where they fit (no registration). A persisted query is registered by Pim, signed in, in TWG Labs (`https://teamwork-graph.atlassian.com/query-builder`), and its `queryKey` goes in the code |
 | 18 | `forge lint` failed in a new cloud session: "Prompts can not be meaningfully rendered in non-TTY environments" | The CLI asks once whether to share usage analytics | Run `forge settings set usage-analytics false` once per machine before other commands |
+| 19 | Unit tests of resolvers that call `permissions.hasScope` or `getAppContext` threw "Forge runtime not found" | Both read the Forge runtime, which Vitest doesn't have | `hasScopes` and `confluenceInstalled` in `app/src/atlassian/client.ts` treat a missing runtime as granted and not installed; tests mock them where it matters |
 
 ## Observed cost
 
@@ -230,6 +248,9 @@ Checked in the developer console at the end of each phase from Phase 2 on.
 - [x] First deploy and install on qorren-dev (needs Pim's go-ahead)
 - [ ] Delete the two test items on the demo site (DESIGN-8 and the Marketing page "Qorren test: Teamwork Graph check") once they are no longer useful
 - [ ] A persisted Cypher query for pages linked to a disruption issue, registered by Pim in TWG Labs, if Phase 4 needs it (lesson 17)
+- [ ] Phase 4 tasks 1 to 4 on qorren-dev (needs Pim's go-ahead): deploy 4.0.0, upgrade both installs, install on
+      Confluence, run the Jira setup twice (the second changes nothing), approve B in the worked example and confirm
+      its two actions, open the panel on a linked and an unlinked issue, write the decision page
 - [ ] A second, clean site for the fresh-install test
 - [ ] Production deploy and the sharing link (needs Pim's go-ahead)
 - [x] CI workflow for lint, type check and tests (never deploys): `.github/workflows/ci.yml`

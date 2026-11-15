@@ -1249,6 +1249,12 @@ export const MIGRATIONS: readonly Migration[] = [
     table: 'raw_routing_header',
     statement: 'CREATE INDEX IF NOT EXISTS ix_source_record_id ON raw_routing_header (source_record_id)',
   },
+  // Phase 4: the decisions on a set's options, found from its scenarios.
+  {
+    name: 'v069_index_decision_record',
+    table: 'decision_record',
+    statement: 'CREATE INDEX IF NOT EXISTS ix_scenario_id ON decision_record (scenario_id)',
+  },
 ];
 
 /** True for a migration that creates a table (v001 to v058), false for one that adds an index. */

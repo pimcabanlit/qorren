@@ -2,6 +2,8 @@
 // both the backend (src/resolvers.ts, src/planning) and the UI Kit frontend, so a mismatch fails the
 // type check. Quantities travel as DECIMAL strings and times as UTC `YYYY-MM-DD HH:MM:SS` text.
 
+import type { ActionProposals, ConfirmActionsRequest, ConfirmActionsResult, DecideRequest, DecisionView } from './integrations';
+
 export const DISRUPTION_TYPES = ['MATERIAL_DELAY', 'EQUIPMENT_FAILURE', 'QUALITY_HOLD', 'PRIORITY_CHANGE'] as const;
 export type DisruptionType = (typeof DISRUPTION_TYPES)[number];
 
@@ -107,6 +109,8 @@ export interface ScenarioCard {
   /** For a what-if: the planner's changes in words. */
   changes: string[];
   createdAt: string;
+  /** Set once the planner approved or rejected this option. */
+  decision: 'APPROVED' | 'REJECTED' | null;
 }
 
 export const VIOLATIONS_SHOWN = 20;
@@ -139,6 +143,12 @@ export interface DisruptionDetail {
   affectedOrders: AffectedOrder[];
   recommendation: { scenarioId: string; description: string } | null;
   whatIfsUsed: number;
+  /** An option of the current set is approved: no more decisions or what-ifs on this set. */
+  decided: boolean;
+  /** Newest first, across every set of options (Phase 4). */
+  decisions: DecisionView[];
+  /** Confluence is connected and a Qorren space is chosen: decision record pages can be written. */
+  confluence: boolean;
 }
 
 /** What "Try a change" offers: the plant's operations still to schedule, and its machines. */
@@ -171,4 +181,14 @@ export type PlanningResolvers = {
   recomputeDisruption: (request: { disruptionId: string }) => SaveResult;
   getWhatIfOptions: (request: { disruptionId: string }) => WhatIfOptions;
   createWhatIf: (request: WhatIfRequest) => SaveResult;
+  /** Approves or rejects an option (Phase 4). */
+  decide: (request: DecideRequest) => SaveResult;
+  /** The Jira issues Qorren would create for an approved decision. */
+  getActionProposals: (request: { decisionId: string }) => ActionProposals | null;
+  /** Creates the confirmed issues in Jira, as the planner. */
+  confirmActions: (request: ConfirmActionsRequest) => ConfirmActionsResult;
+  /** Reads the action issues' status from Jira; returns the disruption's decisions. */
+  syncActions: (request: { disruptionId: string }) => DecisionView[];
+  /** Writes an approved decision as a Confluence page, after the planner confirms. */
+  writeDecisionPage: (request: { decisionId: string }) => { ok: boolean; message: string; page?: { id: string; href: string } };
 };

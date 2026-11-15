@@ -3,6 +3,22 @@
 // mismatch between them fails the type check.
 
 import type { DataJobStatus, PlantOverview, StartJobResult, UploadCsvRequest } from './data';
+import type {
+  ActionResult,
+  ConfluencePageList,
+  ConfluenceSetupStatus,
+  ConfluenceSpaceList,
+  IssuePanelData,
+  JiraProjectList,
+  JiraSetupPreview,
+  JiraSetupRequest,
+  JiraSetupStatus,
+  LinkPolicyRequest,
+  MapProjectRequest,
+  PolicyKind,
+  PolicyTargets,
+  ProjectIssueTypes,
+} from './integrations';
 import type { PlanningResolvers } from './planning';
 
 /** Where the one-time schema setup of this installation stands. */
@@ -41,4 +57,24 @@ export type AdminPageResolvers = SetupResolvers & {
   loadSamplePlant: () => StartJobResult;
   /** Checks the file and queues its import. */
   uploadCsv: (request: UploadCsvRequest) => StartJobResult;
+  /* Phase 4: the Jira project. Reads change nothing; runJiraSetup and mapJiraProject follow a confirm. */
+  getJiraSetup: () => JiraSetupStatus;
+  previewJiraSetup: (request: JiraSetupRequest) => JiraSetupPreview;
+  runJiraSetup: (request: JiraSetupRequest) => ActionResult;
+  listJiraProjects: () => JiraProjectList;
+  getProjectIssueTypes: (request: { projectKey: string }) => ProjectIssueTypes | null;
+  mapJiraProject: (request: MapProjectRequest) => ActionResult;
+  /* Phase 4: Confluence, when it is connected. */
+  getConfluenceSetup: () => ConfluenceSetupStatus;
+  listConfluenceSpaces: () => ConfluenceSpaceList;
+  setConfluenceSpace: (request: { spaceId: string }) => ActionResult;
+  listConfluencePages: () => ConfluencePageList;
+  getPolicyTargets: () => PolicyTargets;
+  linkPolicyPage: (request: LinkPolicyRequest) => ActionResult;
+  unlinkPolicyPage: (request: { pageId: string; kind: PolicyKind }) => ActionResult;
+};
+
+/** Resolver functions behind the Jira issue panel. The issue comes from the panel's context. */
+export type IssuePanelResolvers = {
+  getIssuePanel: () => IssuePanelData;
 };

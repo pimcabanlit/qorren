@@ -3,6 +3,20 @@
 // they read status and queue jobs.
 
 import { makeResolver, type Request } from '@forge/resolver';
+import { asUserClient, CONFLUENCE_SCOPES, hasScopes, isJiraAdmin, JIRA_SCOPES } from './atlassian/client';
+import { kvsSettings } from './atlassian/settings';
+import {
+  confluenceReady,
+  confluenceStatus,
+  linkPolicyPage,
+  listPages,
+  listSpaces,
+  policyTargets,
+  setSpace,
+  unlinkPolicyPage,
+  writeDecisionPage,
+  type DecisionPageResult,
+} from './confluence/pages';
 import { forgeExecute } from './data/db';
 import { readDataJobRecord } from './data/job-record';
 import { canStartDataJob, computeDataJobStatus } from './data/job-status';
@@ -11,7 +25,11 @@ import { decodeUpload } from './data/upload';
 import { TABLES } from './db/migrations';
 import { LATEST_MIGRATION, listExistingTables } from './db/migrate';
 import { MAX_EVENT_BODY_BYTES, eventBodyBytes, queueDataJob, queueScenarioRun, queueSchemaMigration, type DataJobBody } from './jobs/queue';
+import { getProjectIssueTypes, jiraSetupStatus, listJiraProjects, mapJiraProject, previewJiraSetup, runJiraSetup } from './jira/setup';
+import { confirmActions, getActionProposals, syncActionStatuses } from './planning/confirm-actions';
+import { decide } from './planning/decisions';
 import { recordDisruption } from './planning/disruptions';
+import { readIssuePanel } from './planning/issue-panel';
 import { getDisruption, getDisruptionFormOptions, getWhatIfOptions, listDisruptions } from './planning/read';
 import { createWhatIf, recomputeDisruption, type ScenarioRunBody } from './planning/scenarios';
 import { readSetupRecord } from './setup/record';
@@ -19,13 +37,30 @@ import { canRetryNow, computeSetupStatus, shouldRequeue } from './setup/status';
 import type { DataJobStatus, PlantOverview, StartJobResult } from './shared/data';
 import type { DisruptionDetail, DisruptionFormOptions, DisruptionList, SaveResult, WhatIfOptions } from './shared/planning';
 import type {
+  ActionProposals,
+  ActionResult,
+  ConfirmActionsResult,
+  ConfluencePageList,
+  ConfluenceSetupStatus,
+  ConfluenceSpaceList,
+  DecisionView,
+  IssuePanelData,
+  JiraProjectList,
+  JiraSetupPreview,
+  JiraSetupStatus,
+  PolicyTargets,
+  ProjectIssueTypes,
+} from './shared/integrations';
+import type {
   AdminPageResolvers,
   GlobalPageResolvers,
+  IssuePanelResolvers,
   RunSetupAgainResult,
   SetupStatus,
 } from './shared/setup';
 
 const EXPECTED_TABLES = TABLES;
+const NOT_ADMIN = 'Only a Jira admin can change Qorren settings or plant data.';
 const log = (line: string) => console.log(`[qorren-setup] ${line}`);
 
 /**
@@ -50,6 +85,7 @@ async function getSetupStatus(): Promise<SetupStatus> {
  * a minute of the last queued run is ignored. The admin page is shown only to Jira admins.
  */
 async function runSetupAgain(): Promise<RunSetupAgainResult> {
+  if (!(await isJiraAdmin(asUserClient()))) return { queued: false };
   const record = await readSetupRecord();
   if (!canRetryNow(record, Date.now())) return { queued: false };
   await queueSchemaMigration('ADMIN_RETRY');
@@ -83,6 +119,7 @@ async function getPlantOverview(): Promise<PlantOverview> {
  * admin page is shown only to Jira admins (jira:adminPage), as for runSetupAgain.
  */
 async function startDataJob(body: DataJobBody): Promise<StartJobResult> {
+  if (!(await isJiraAdmin(asUserClient()))) return { queued: false, message: NOT_ADMIN };
   if ((await readSetupRecord()).schemaVersion !== LATEST_MIGRATION) {
     return { queued: false, message: 'Qorren is still setting up its tables. Try again when setup is complete.' };
   }
@@ -147,7 +184,9 @@ async function recordDisruptionResolver(request: Request): Promise<SaveResult> {
 
 async function getDisruptionResolver(request: Request): Promise<DisruptionDetail | null> {
   if (!(await setupReady())) return null;
-  return getDisruption(forgeExecute, payloadOf(request).disruptionId, new Date());
+  const detail = await getDisruption(forgeExecute, payloadOf(request).disruptionId, new Date());
+  if (!detail) return null;
+  return { ...detail, confluence: confluenceReady() && (await kvsSettings.readConfluence()) !== null };
 }
 
 async function recomputeDisruptionResolver(request: Request): Promise<SaveResult> {
@@ -169,6 +208,145 @@ async function createWhatIfResolver(request: Request): Promise<SaveResult> {
   return result;
 }
 
+/*
+ * Phase 4: decisions, Jira actions and the Confluence decision record. Jira and Confluence are called
+ * as the user, so their permissions apply; the account always comes from the Forge context. Forge's
+ * consent error (NeedsAuthenticationError) is never caught here, so the platform can ask the user.
+ */
+
+const JIRA_NOT_GRANTED = 'This version of Qorren is waiting for a Jira admin to accept its new permissions (Jira settings > Apps > Manage apps).';
+
+async function decideResolver(request: Request): Promise<SaveResult> {
+  if (!(await setupReady())) return { ok: false, message: NOT_READY };
+  const result = await decide(forgeExecute, request.payload, accountIdOf(request), new Date());
+  if (result.ok) planLog(`Decision recorded: ${result.id}`);
+  return result;
+}
+
+async function getActionProposalsResolver(request: Request): Promise<ActionProposals | null> {
+  if (!(await setupReady())) return null;
+  const proposals = await getActionProposals(forgeExecute, kvsSettings, payloadOf(request).decisionId);
+  return proposals && !hasScopes(JIRA_SCOPES) ? { ...proposals, jiraReady: false } : proposals;
+}
+
+async function confirmActionsResolver(request: Request): Promise<ConfirmActionsResult> {
+  const started = Date.now();
+  if (!(await setupReady())) return { ok: false, message: NOT_READY, created: [] };
+  if (!hasScopes(JIRA_SCOPES)) return { ok: false, message: JIRA_NOT_GRANTED, created: [] };
+  const result = await confirmActions(forgeExecute, asUserClient(), kvsSettings, request.payload, accountIdOf(request), new Date(), () => Date.now() - started);
+  planLog(`Actions confirmed: ${result.created.length} Jira issues created${result.ok ? '' : ' (stopped early)'}`);
+  return result;
+}
+
+async function syncActionsResolver(request: Request): Promise<DecisionView[]> {
+  if (!(await setupReady())) return [];
+  const detail = await getDisruption(forgeExecute, payloadOf(request).disruptionId, new Date());
+  if (!detail) return [];
+  if (!hasScopes(JIRA_SCOPES)) return detail.decisions;
+  return syncActionStatuses(forgeExecute, asUserClient(), detail.decisions, new Date());
+}
+
+async function writeDecisionPageResolver(request: Request): Promise<DecisionPageResult> {
+  if (!(await setupReady())) return { ok: false, message: NOT_READY };
+  if (!hasScopes(CONFLUENCE_SCOPES)) return { ok: false, message: 'This version of Qorren is waiting for an admin to accept its Confluence permissions.' };
+  const result = await writeDecisionPage(forgeExecute, asUserClient(), kvsSettings, request.payload, accountIdOf(request), new Date(), confluenceReady());
+  if (result.ok && result.page) planLog(`Decision record page: ${result.page.id}`);
+  return result;
+}
+
+/*
+ * Admin page, Phase 4. jira:adminPage is shown to Jira admins only, but a resolver can be invoked
+ * directly, so every write checks the caller's Administer Jira permission first (isJiraAdmin).
+ */
+
+const notGranted = (): { ok: false; message: string } => ({ ok: false, message: JIRA_NOT_GRANTED });
+const notAdmin = (): { ok: false; message: string } => ({ ok: false, message: NOT_ADMIN });
+const isAdmin = () => isJiraAdmin(asUserClient());
+
+async function getJiraSetup(): Promise<JiraSetupStatus> {
+  return jiraSetupStatus(asUserClient(), kvsSettings, hasScopes(JIRA_SCOPES));
+}
+
+async function previewJiraSetupResolver(request: Request): Promise<JiraSetupPreview> {
+  if (!hasScopes(JIRA_SCOPES)) return notGranted();
+  return previewJiraSetup(asUserClient(), request.payload);
+}
+
+async function runJiraSetupResolver(request: Request): Promise<ActionResult> {
+  if (!hasScopes(JIRA_SCOPES)) return notGranted();
+  if (!(await isAdmin())) return notAdmin();
+  const result = await runJiraSetup(asUserClient(), kvsSettings, request.payload, accountIdOf(request), new Date());
+  log(`Jira project setup: ${result.ok ? 'done' : 'refused'}`);
+  return result;
+}
+
+async function listJiraProjectsResolver(): Promise<JiraProjectList> {
+  if (!hasScopes(JIRA_SCOPES)) return { projects: [], truncated: false };
+  return listJiraProjects(asUserClient());
+}
+
+async function getProjectIssueTypesResolver(request: Request): Promise<ProjectIssueTypes | null> {
+  if (!hasScopes(JIRA_SCOPES)) return null;
+  return getProjectIssueTypes(asUserClient(), payloadOf(request).projectKey);
+}
+
+async function mapJiraProjectResolver(request: Request): Promise<ActionResult> {
+  if (!hasScopes(JIRA_SCOPES)) return notGranted();
+  if (!(await isAdmin())) return notAdmin();
+  const result = await mapJiraProject(asUserClient(), kvsSettings, request.payload, accountIdOf(request), new Date());
+  log(`Jira project mapped: ${result.ok ? 'done' : 'refused'}`);
+  return result;
+}
+
+const CONFLUENCE_UNAVAILABLE: ActionResult = { ok: false, message: 'Confluence is not connected to this site, or its permissions are not accepted yet.' };
+
+async function getConfluenceSetup(): Promise<ConfluenceSetupStatus> {
+  if (!(await setupReady())) return { connected: false, scopesGranted: false, space: null, policies: [] };
+  return confluenceStatus(forgeExecute, asUserClient(), kvsSettings);
+}
+
+async function listConfluenceSpaces(): Promise<ConfluenceSpaceList> {
+  if (!confluenceReady()) return { spaces: [], truncated: false };
+  return listSpaces(asUserClient());
+}
+
+async function setConfluenceSpace(request: Request): Promise<ActionResult> {
+  if (!confluenceReady()) return CONFLUENCE_UNAVAILABLE;
+  if (!(await isAdmin())) return notAdmin();
+  return setSpace(asUserClient(), kvsSettings, request.payload, accountIdOf(request), new Date());
+}
+
+async function listConfluencePages(): Promise<ConfluencePageList> {
+  if (!confluenceReady()) return { pages: [], truncated: false };
+  return listPages(asUserClient(), kvsSettings);
+}
+
+async function getPolicyTargets(): Promise<PolicyTargets> {
+  if (!(await setupReady())) return { items: [], workCenters: [] };
+  return policyTargets(forgeExecute);
+}
+
+async function linkPolicyPageResolver(request: Request): Promise<ActionResult> {
+  if (!(await setupReady())) return { ok: false, message: NOT_READY };
+  if (!confluenceReady()) return CONFLUENCE_UNAVAILABLE;
+  if (!(await isAdmin())) return notAdmin();
+  return linkPolicyPage(forgeExecute, asUserClient(), kvsSettings, request.payload);
+}
+
+async function unlinkPolicyPageResolver(request: Request): Promise<ActionResult> {
+  if (!(await setupReady())) return { ok: false, message: NOT_READY };
+  if (!(await isAdmin())) return notAdmin();
+  return unlinkPolicyPage(forgeExecute, request.payload);
+}
+
+/* Issue panel. The issue key is the panel's own context, never the payload. */
+
+async function getIssuePanel(request: Request): Promise<IssuePanelData> {
+  if (!(await setupReady())) return { state: 'SETTING_UP' };
+  const extension = (request.context as { extension?: { issue?: { key?: unknown } } } | undefined)?.extension;
+  return readIssuePanel(forgeExecute, extension?.issue?.key, new Date());
+}
+
 function payloadOf(request: Request): Record<string, unknown> {
   return typeof request.payload === 'object' && request.payload !== null ? (request.payload as Record<string, unknown>) : {};
 }
@@ -183,6 +361,11 @@ export const globalPageHandler = makeResolver<GlobalPageResolvers>({
   recomputeDisruption: recomputeDisruptionResolver,
   getWhatIfOptions: getWhatIfOptionsResolver,
   createWhatIf: createWhatIfResolver,
+  decide: decideResolver,
+  getActionProposals: getActionProposalsResolver,
+  confirmActions: confirmActionsResolver,
+  syncActions: syncActionsResolver,
+  writeDecisionPage: writeDecisionPageResolver,
 });
 export const adminPageHandler = makeResolver<AdminPageResolvers>({
   getSetupStatus,
@@ -191,4 +374,18 @@ export const adminPageHandler = makeResolver<AdminPageResolvers>({
   getDataJobStatus,
   loadSamplePlant,
   uploadCsv,
+  getJiraSetup,
+  previewJiraSetup: previewJiraSetupResolver,
+  runJiraSetup: runJiraSetupResolver,
+  listJiraProjects: listJiraProjectsResolver,
+  getProjectIssueTypes: getProjectIssueTypesResolver,
+  mapJiraProject: mapJiraProjectResolver,
+  getConfluenceSetup,
+  listConfluenceSpaces,
+  setConfluenceSpace,
+  listConfluencePages,
+  getPolicyTargets,
+  linkPolicyPage: linkPolicyPageResolver,
+  unlinkPolicyPage: unlinkPolicyPageResolver,
 });
+export const issuePanelHandler = makeResolver<IssuePanelResolvers>({ getIssuePanel });

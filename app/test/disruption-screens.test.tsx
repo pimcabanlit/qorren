@@ -7,15 +7,16 @@
 import React from 'react';
 import TestRenderer, { act, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ActionProposals, DecisionView, IssuePanelData } from '../src/shared/integrations';
 import type { DisruptionDetail, DisruptionFormOptions, DisruptionList, ScenarioCard, WhatIfOptions } from '../src/shared/planning';
 
 // Every UI Kit component becomes an element of the same name, with its props, so the tests can find
 // a Button by its text and call its onClick. DynamicTable and SectionMessage also render what they
 // were given in props, so their text is searchable.
 const UI_KIT = [
-  'Box', 'Button', 'ButtonGroup', 'DatePicker', 'EmptyState', 'ErrorMessage', 'Heading', 'HelperMessage', 'Inline', 'Label', 'List',
-  'ListItem', 'LoadingButton', 'Lozenge', 'Modal', 'ModalBody', 'ModalFooter', 'ModalHeader', 'ModalTitle', 'ModalTransition', 'Select',
-  'Spinner', 'Stack', 'Tab', 'TabList', 'TabPanel', 'Tabs', 'Text', 'TextArea', 'Textfield', 'TimePicker',
+  'Box', 'Button', 'ButtonGroup', 'Checkbox', 'DatePicker', 'EmptyState', 'ErrorMessage', 'Heading', 'HelperMessage', 'Inline', 'Label', 'List',
+  'Link', 'ListItem', 'LoadingButton', 'Lozenge', 'Modal', 'ModalBody', 'ModalFooter', 'ModalHeader', 'ModalTitle', 'ModalTransition', 'Select',
+  'Spinner', 'Stack', 'Tab', 'TabList', 'TabPanel', 'Tabs', 'Text', 'TextArea', 'Textfield', 'TimePicker', 'User', 'UserPicker',
 ];
 vi.mock('@forge/react', () => {
   const stub = (name: string) => {
@@ -45,9 +46,11 @@ vi.mock('@forge/bridge', () => ({
     if (!handler) throw new Error(`no fixture for ${name}`);
     return handler(payload as never);
   },
+  router: { navigate: async () => {} },
 }));
 
 const { Disruptions } = await import('../src/frontend/components/disruptions/Disruptions');
+const { Panel } = await import('../src/frontend/issue-panel');
 
 const PLANT = 'plant-1';
 const LIST: DisruptionList = {
@@ -74,13 +77,13 @@ const kpis = (late: string, lateness: string, breach: string, moved: string, shi
   { name: 'SAFETY_BREACH_QTY', value: breach, unit: 'QUANTITY' },
 ];
 const card = (patch: Partial<ScenarioCard> & Pick<ScenarioCard, 'scenarioId' | 'name'>): ScenarioCard => ({
-  type: 'ALTERNATIVE', strategy: null, state: 'COMPUTED', feasible: true, rank: null, kpis: [], errorCount: 0, warningCount: 0, violations: [], changes: [], createdAt: '2026-11-15 09:00:00', ...patch,
+  type: 'ALTERNATIVE', strategy: null, state: 'COMPUTED', feasible: true, rank: null, kpis: [], errorCount: 0, warningCount: 0, violations: [], changes: [], createdAt: '2026-11-15 09:00:00', decision: null, ...patch,
 });
 const COMPUTING: DisruptionDetail = {
   disruptionId: 'd-new', plantId: PLANT, timezone: 'Asia/Manila', type: 'MATERIAL_DELAY', title: 'POL-3001 (HSG-200) 1,080 minutes late',
   effects: ['POL-3001 (HSG-200) 1,080 minutes late'], description: null, jiraIssueKey: 'QOR-7', status: 'OPEN', createdAt: '2026-11-15 09:00:00', state: 'COMPUTING',
   scenarios: [card({ scenarioId: 's0', name: 'Disrupted plan', type: 'DISRUPTION', state: 'COMPUTING', feasible: null })],
-  affectedOrders: [], recommendation: null, whatIfsUsed: 0,
+  affectedOrders: [], recommendation: null, whatIfsUsed: 0, decided: false, decisions: [], confluence: false,
 };
 const COMPUTED: DisruptionDetail = {
   ...COMPUTING,
@@ -285,5 +288,141 @@ describe('the Disruptions tab', () => {
   it('says so when no option is feasible', async () => {
     await open({ ...COMPUTED, recommendation: null, scenarios: COMPUTED.scenarios.map((s) => ({ ...s, feasible: false, rank: null })) });
     expect(all(renderer)).toContain('No feasible option');
+  });
+});
+
+const DECISION: DecisionView = {
+  decisionId: 'dec-1', scenarioId: 'sB', scenarioName: 'B · Earliest due date first', status: 'APPROVED', rationale: null, decidedBy: 'planner-1', decidedAt: '2026-11-15 10:00:00',
+  actions: [], page: null,
+};
+const APPROVED: DisruptionDetail = {
+  ...COMPUTED,
+  decided: true,
+  scenarios: COMPUTED.scenarios.map((s) => (s.scenarioId === 'sB' ? { ...s, decision: 'APPROVED' } : s)),
+  decisions: [DECISION],
+};
+const PROPOSALS: ActionProposals = {
+  decisionId: 'dec-1', jiraReady: true, projectKey: 'QRN', disruptionIssue: { key: null, summary: 'POL-3001 (HSG-200) 1,080 minutes late', typeName: 'Material Shortage' },
+  actions: [
+    { key: 'CONTACT_SUPPLIER:pol-3001', type: 'CONTACT_SUPPLIER', summary: 'Confirm the new arrival of POL-3001 (HSG-200) with SUP-CAST', description: 'It was expected Dec 8.', dueDate: '2026-12-08', ownerId: null, jiraIssueKey: null },
+    { key: 'UPDATE_SCHEDULE:asm-01', type: 'UPDATE_SCHEDULE', summary: 'Resequence ASM-01: 8 operations change order', description: 'Run ASM-01 as planned.', dueDate: '2026-12-08', ownerId: null, jiraIssueKey: null },
+  ],
+};
+
+describe('the decision and its Jira actions', () => {
+  it('approves the recommended option, saying the decision is recorded in Qorren only', async () => {
+    handlers.decide = () => ({ ok: true, id: 'dec-1' });
+    await open(COMPUTED);
+    expect(all(renderer)).toContain('Approving records the decision in Qorren only');
+    expect(select(renderer, 'qorren-decide-option').props.value).toMatchObject({ value: 'sB' });
+    await act(async () => button(renderer, 'Approve').props.onClick());
+    await flush();
+    expect(calls.find((c) => c.name === 'decide')?.payload).toEqual({ disruptionId: 'd-new', scenarioId: 'sB', verdict: 'APPROVE', rationale: '' });
+  });
+
+  it('asks for a reason before approving another option or rejecting, and sends none without one', async () => {
+    handlers.decide = () => ({ ok: true, id: 'dec-1' });
+    await open(COMPUTED);
+    await act(async () => button(renderer, 'Reject the recommendation').props.onClick());
+    expect(all(renderer)).toContain('Say why you are rejecting the recommendation.');
+    await choose(renderer, 'qorren-decide-option', 'sA');
+    expect(renderer.root.findAll((n) => (is(n, 'LoadingButton') || is(n, 'Button')) && textOf(n).trim() === 'Reject the recommendation')).toHaveLength(0);
+    await act(async () => button(renderer, 'Approve').props.onClick());
+    expect(all(renderer)).toContain('Say why you are choosing this option instead of the recommended one.');
+    expect(calls.some((c) => c.name === 'decide')).toBe(false);
+    const reason = renderer.root.find((n) => is(n, 'TextArea') && n.props.id === 'qorren-decide-reason');
+    act(() => reason.props.onChange({ target: { value: 'Keep the floor stable.' } }));
+    await act(async () => button(renderer, 'Approve').props.onClick());
+    await flush();
+    expect(calls.find((c) => c.name === 'decide')?.payload).toEqual({ disruptionId: 'd-new', scenarioId: 'sA', verdict: 'APPROVE', rationale: 'Keep the floor stable.' });
+  });
+
+  it('lists the actions to create and sends only the ticked ones, by key, after the planner confirms', async () => {
+    handlers.getActionProposals = () => PROPOSALS;
+    handlers.confirmActions = () => ({ ok: true, message: 'Created QRN-1, QRN-2.', created: ['QRN-1', 'QRN-2'] });
+    await open(APPROVED);
+    expect(all(renderer)).toContain('Approved: B · Earliest due date first');
+    expect(renderer.root.findAll((n) => is(n, 'Select') && n.props.inputId === 'qorren-decide-option')).toHaveLength(0);
+    expect(button(renderer, 'Try a change').props.isDisabled).toBe(true);
+    await act(async () => button(renderer, 'Create Jira actions').props.onClick());
+    await flush();
+    expect(all(renderer)).toContain('Qorren first creates the disruption');
+    expect(calls.some((c) => c.name === 'confirmActions')).toBe(false);
+    const boxes = renderer.root.findAll((n) => is(n, 'Checkbox'));
+    expect(boxes.map((b) => b.props.label)).toEqual([PROPOSALS.actions[0].summary, PROPOSALS.actions[1].summary]);
+    act(() => boxes[1].props.onChange({ target: { checked: false } }));
+    const owner = renderer.root.find((n) => is(n, 'UserPicker'));
+    act(() => owner.props.onChange({ id: 'acc-7', type: 'user', name: 'Sam' }));
+    await act(async () => button(renderer, 'Create 1 issue in QRN').props.onClick());
+    await flush();
+    expect(calls.find((c) => c.name === 'confirmActions')?.payload).toEqual({ decisionId: 'dec-1', actions: [{ key: 'CONTACT_SUPPLIER:pol-3001', ownerId: 'acc-7', dueDate: '2026-12-08' }] });
+  });
+
+  it('says the Jira project must be set up first, and offers no create button', async () => {
+    handlers.getActionProposals = () => ({ ...PROPOSALS, jiraReady: false });
+    await open(APPROVED);
+    await act(async () => button(renderer, 'Create Jira actions').props.onClick());
+    await flush();
+    expect(all(renderer)).toContain('No Jira project yet');
+    expect(renderer.root.findAll((n) => is(n, 'LoadingButton') && textOf(n).includes('Create 2 issues'))).toHaveLength(0);
+  });
+
+  it('hides the Confluence decision record without Confluence, and offers it with Confluence', async () => {
+    await open(APPROVED);
+    expect(all(renderer)).not.toContain('Confluence');
+    act(() => renderer.unmount());
+    handlers.writeDecisionPage = () => ({ ok: true, message: 'Wrote it.', page: { id: '1', href: '/wiki/pages/viewpage.action?pageId=1' } });
+    await open({ ...APPROVED, confluence: true });
+    await act(async () => button(renderer, 'Write a decision record in Confluence').props.onClick());
+    expect(calls.some((c) => c.name === 'writeDecisionPage')).toBe(false);
+    await act(async () => button(renderer, 'Write the page').props.onClick());
+    await flush();
+    expect(calls.find((c) => c.name === 'writeDecisionPage')?.payload).toEqual({ decisionId: 'dec-1' });
+  });
+
+  it('shows the actions with their issues and reads their status from Jira once', async () => {
+    const withActions: DisruptionDetail = {
+      ...APPROVED,
+      decisions: [{ ...DECISION, actions: [{ actionId: 'a1', type: 'CONTACT_SUPPLIER', summary: 'Confirm POL-3001', description: '', ownerId: null, dueDate: '2026-12-08', jiraIssueKey: 'QRN-2', status: 'OPEN' }] }],
+    };
+    handlers.syncActions = () => [{ ...withActions.decisions[0], actions: [{ ...withActions.decisions[0].actions[0], status: 'COMPLETED' }] }];
+    await open(withActions);
+    expect(calls.filter((c) => c.name === 'syncActions')).toHaveLength(1);
+    expect(all(renderer)).toContain('QRN-2');
+    expect(all(renderer)).toContain('Done');
+  });
+});
+
+describe('the Jira issue panel', () => {
+  const mount = async (data: IssuePanelData) => {
+    handlers.getIssuePanel = () => data;
+    await act(async () => {
+      renderer = TestRenderer.create(<Panel />);
+    });
+    await flush();
+  };
+
+  it('shows an empty state on an issue Qorren does not track', async () => {
+    await mount({ state: 'NOT_LINKED' });
+    expect(renderer.root.find((n) => is(n, 'EmptyState')).props.header).toBe('Not linked to Qorren');
+    expect(calls.find((c) => c.name === 'getIssuePanel')?.payload).toBeUndefined();
+  });
+
+  it('shows the disruption, the decision, the figures and the affected orders on a linked issue', async () => {
+    await mount({
+      state: 'LINKED', role: 'ACTION', timezone: 'Asia/Manila',
+      disruption: { disruptionId: 'd-new', type: 'MATERIAL_DELAY', title: 'POL-3001 (HSG-200) 1,080 minutes late', status: 'OPEN', issueKey: 'QRN-1', createdAt: '2026-11-15 09:00:00' },
+      action: { actionId: 'a1', type: 'CONTACT_SUPPLIER', summary: 'Confirm POL-3001', description: 'It was expected Dec 8.', ownerId: null, dueDate: null, jiraIssueKey: 'QRN-2', status: 'OPEN' },
+      decision: DECISION,
+      scenario: { name: 'B · Earliest due date first', feasible: true, kpis: COMPUTED.scenarios[1].kpis, recommended: false },
+      recommendation: null,
+      affectedOrders: COMPUTED.affectedOrders,
+    });
+    const text = all(renderer);
+    expect(text).toContain('POL-3001 (HSG-200) 1,080 minutes late');
+    expect(text).toContain('Tracked in QRN-1');
+    expect(text).toContain('Approved: B · Earliest due date first');
+    expect(text).toContain('MO-1002');
+    expect(text).toContain('It was expected Dec 8.');
   });
 });

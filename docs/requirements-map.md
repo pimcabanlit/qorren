@@ -28,7 +28,7 @@ the authority; this is a working summary.
 | Requirement | Status | How Qorren meets it | Phase |
 | --- | --- | --- | --- |
 | Built on Atlassian Forge | Implemented | Forge app `qorren`, registered and scaffolded in `app/` on Nov 15; the Phase 1 manifest (global page, admin page, Forge SQL, lifecycle trigger, queue consumer) passes `forge lint`, was deployed to development and installed on qorren-dev on Nov 15, and the install created all 58 tables ([forge-setup.md](forge-setup.md), Verified) | 1 |
-| Integrates with at least one Atlassian product or capability | In progress | Jira (required product, with a global page and an admin page), Confluence (optional, declared in `app.compatibility`), Rovo agent and actions, Teamwork Graph API | 1–4 |
+| Integrates with at least one Atlassian product or capability | In progress | Jira (required product, with a global page and an admin page; Phase 4 built the project setup, the disruption and action issues created after the planner confirms, and a `jira:issuePanel`), Confluence (optional, declared in `app.compatibility`; Phase 4 built decision record pages and policy page links), Rovo agent and actions, Teamwork Graph API. The Phase 4 Jira and Confluence work is tested and waits for the upgrade on qorren-dev | 1–4 |
 | Fits a category | In progress | Apps for Specialized Industries: manufacturing planners get the context to respond to disruptions ([concept.md](concept.md)) | — |
 | Installs in a judge's test environment through an installation link | Not started | Production deploy plus the sharing link; fresh-install test on a clean site | 5 |
 | Runs consistently and works as shown in the video and description | Not started | Fresh-install test; every screen has empty, loading and error states; no hard-coded demo paths | 5 |
@@ -57,14 +57,14 @@ the authority; this is a working summary.
 | Criterion | Status | How Qorren meets it |
 | --- | --- | --- |
 | Reasonably fits the theme | In progress | A manufacturing tool for planners, in the Specialized Industries category |
-| Reasonably applies the required APIs and SDKs | Not started | Forge modules, Forge SQL, Jira and Confluence REST APIs, Rovo `rovo:agent` and `action`, Teamwork Graph API |
+| Reasonably applies the required APIs and SDKs | In progress | Forge modules, Forge SQL, Jira and Confluence REST APIs (Phase 4: issue types, schemes, projects, issues, issue properties and links; Confluence spaces and pages, all as the signed-in user), Rovo `rovo:agent` and `action`, Teamwork Graph API |
 
 ## Stage Two (equally weighted; ties broken in this order)
 
 | Criterion | What the rules ask | Status | How Qorren answers it |
 | --- | --- | --- | --- |
 | Technological Implementation | A genuine, working, non-trivial implementation when tested, not a shallow wrapper or a single hard-coded demo path | In progress (Phase 2 works on qorren-dev: the CSV import and validation, and the sample plant loads through it in about 6 seconds. Phase 3 works on qorren-dev too: a disruption's five scenarios compute in about 5.5 seconds and the worked example ranks B first) | A real data model (58 tables, five layers), a deterministic engine with a separate validator, any disruption with any numbers through the effect overlay, sample data loaded through the normal import, determinism and random-disruption tests |
-| Design | A complete, coherent product experience, not a technical proof of concept | In progress (Phase 3: the Disruptions tab, from recording a disruption to comparing options and trying a change, works on qorren-dev) | One flow from report to decision to follow-up, inside Jira; setup on a fresh site; empty and loading states; UI Kit so it looks like Atlassian |
+| Design | A complete, coherent product experience, not a technical proof of concept | In progress (Phase 3: the Disruptions tab, from recording a disruption to comparing options and trying a change, works on qorren-dev. Phase 4 adds the decision, the confirmed Jira actions with their status, the issue panel and the Confluence record, to be checked on qorren-dev) | One flow from report to decision to follow-up, inside Jira; setup on a fresh site; empty and loading states; UI Kit so it looks like Atlassian |
 | Potential Impact | A credible, specific case for a real problem and audience, and a solution that addresses it as shown | In progress | Production planners rescheduling after a supplier delay, an outage, a quality hold or a priority change; the worked example shows the trade-off and the follow-up |
 | Innovation / Idea | Creative and novel; differs from existing concepts | In progress | Not another scheduler: a coordination layer where an engine proves feasibility, an agent explores what-ifs that the engine checks and remembers past decisions, and people approve every change ([concept.md](concept.md), Positioning) |
 | Presentation | The video shows it working end to end; the pitch says what, who and why; easy to follow | Not started | Storyboard in [build-plan.md](build-plan.md) |
@@ -90,7 +90,7 @@ Things judges did not ask for, built because they make Qorren trustworthy:
 | The agent's steps shown beside its summary | Not started | [architecture.md](architecture.md), Rovo agent and actions |
 | Context engineering: a disruption brief within a size budget, short answers with pointers, policy excerpts, notes carried over between conversations | Not started | [architecture.md](architecture.md), Context engineering |
 | A fixed agent test set run before every agent change | Not started | [build-plan.md](build-plan.md), Phase 4 |
-| Full lineage from import batch to decision | In progress (Phase 2: each raw and core row names its batch, each core row its source record) | [data-dictionary.md](data-dictionary.md), System and lineage tables |
+| Full lineage from import batch to decision | In progress (Phase 2: each raw and core row names its batch, each core row its source record. Phase 4: the decision record page lists the decision, scenario, calculation run, engine version, `schedule_kpi` rows and input batches behind it) | [data-dictionary.md](data-dictionary.md), System and lineage tables |
 | Data quality issues shown per import row | In progress (Phase 2 is on qorren-dev; the sample plant has no issues, so a file with bad rows is still to be tried there) | [data-dictionary.md](data-dictionary.md), Validation rules |
 | Validator separate from the scheduler | Implemented (Phase 3, on qorren-dev; its own tests, and a second, simpler checker in the random-disruption test) | [architecture.md](architecture.md), Engine |
 

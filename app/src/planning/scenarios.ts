@@ -193,6 +193,7 @@ export async function createWhatIf(
   const disruptionId = parseId(r.disruptionId);
   const root = disruptionId ? await currentSetRoot(execute, disruptionId) : undefined;
   if (!disruptionId || !root) return refuse('That disruption has no scenarios to start from. Compute it again first.');
+  if (await setIsDecided(execute, text(root.scenario_id))) return refuse('An option of this set is already approved. Compute the disruption again to explore new options.');
   const plantId = text(root.plant_id);
 
   const raw = Array.isArray(r.changes) ? (r.changes as Partial<WhatIfChangeInput>[]) : [];
@@ -558,7 +559,8 @@ export async function rankableSet(execute: Execute, disruptionId: string): Promi
   const kpis = await readKpis(execute, computed.map((s) => text(s.scenario_id)));
   const ranked = rank(
     computed
-      .filter((s) => text(s.scenario_type) === 'ALTERNATIVE' && kpis.has(text(s.scenario_id)))
+      // A rejected option keeps its figures on screen but is not ranked again.
+      .filter((s) => text(s.scenario_type) === 'ALTERNATIVE' && text(s.status) !== 'REJECTED' && kpis.has(text(s.scenario_id)))
       .map((s) => ({
         scenarioId: text(s.scenario_id),
         name: text(s.scenario_name),
@@ -571,6 +573,12 @@ export async function rankableSet(execute: Execute, disruptionId: string): Promi
   return { root, scenarios, ranked, kpis };
 }
 
+/** True when an option of the set has been approved: then it takes no more what-ifs or decisions. */
+export async function setIsDecided(execute: Execute, rootScenarioId: string): Promise<boolean> {
+  const [row] = await select<Row>(execute, "SELECT COUNT(*) AS n FROM schedule_scenario WHERE parent_scenario_id = ? AND status = 'APPROVED'", [rootScenarioId]);
+  return Number(row?.n ?? 0) > 0;
+}
+
 export const isComputed = (status: string) => status === 'COMPUTED' || status === 'APPROVED' || status === 'REJECTED';
 export const isTrue = (v: unknown) => v === true || v === 1 || v === '1';
 
@@ -579,8 +587,9 @@ export const isTrue = (v: unknown) => v === true || v === 1 || v === '1';
  * changes (a what-if can beat A to D); the old one is superseded after the new one is in.
  */
 export async function refreshRecommendation(execute: Execute, disruptionId: string, now: Date): Promise<void> {
-  const { root, ranked, kpis } = await rankableSet(execute, disruptionId);
-  if (!root) return;
+  const { root, scenarios, ranked, kpis } = await rankableSet(execute, disruptionId);
+  // Once an option is approved the set is decided: a what-if finishing later doesn't propose another.
+  if (!root || scenarios.some((s) => text(s.status) === 'APPROVED')) return;
   const parent = kpis.get(text(root.scenario_id));
   const current = await select<Row>(
     execute,

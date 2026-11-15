@@ -15,6 +15,29 @@ modules:
       resolver:
         function: admin-page-resolver
       title: Qorren admin
+  # On a disruption or action issue: the linked disruption, its decision, the chosen option's figures
+  # and the affected orders (src/frontend/issue-panel.tsx). Added from the issue's Apps button.
+  jira:issuePanel:
+    - key: qorren-issue-panel
+      resource: issue-panel
+      render: native
+      resolver:
+        function: issue-panel-resolver
+      title: Qorren
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+  # Indexes the `qorren-link` issue property Qorren sets on the issues it creates, so a retry finds an
+  # issue already created instead of creating it twice (src/jira/issues.ts).
+  jira:entityProperty:
+    - key: qorren-link-property
+      entityType: issue
+      propertyKey: qorren-link
+      values:
+        - path: recordId
+          type: string
+          searchAlias: qorrenRecordId
+        - path: kind
+          type: string
+          searchAlias: qorrenRecordKind
   # One Forge SQL database per installation. Its tables are created by the migrations in
   # src/db/migrations.ts, run by the jobs consumer.
   sql:
@@ -61,6 +84,8 @@ modules:
       handler: index.globalPageHandler
     - key: admin-page-resolver
       handler: index.adminPageHandler
+    - key: issue-panel-resolver
+      handler: index.issuePanelHandler
     - key: lifecycle-handler
       handler: index.lifecycleHandler
     - key: jobs-consumer
@@ -73,6 +98,8 @@ resources:
     path: src/frontend/global-page.tsx
   - key: admin-page
     path: src/frontend/admin-page.tsx
+  - key: issue-panel
+    path: src/frontend/issue-panel.tsx
 permissions:
   scopes:
     # Forge KVS, for the setup record (src/setup/record.ts) and, later, app settings.
@@ -82,6 +109,18 @@ permissions:
     - read:graph:user:atlassian
     - read:graph:issue:jira
     - read:graph:page:confluence
+    # Phase 4, all called as the signed-in user, only from resolvers (src/atlassian/client.ts).
+    # Reading issues, projects, issue types and link types; the issue panel; status of action issues.
+    - read:jira-work
+    # Creating the disruption and action issues and their links, after the planner confirms; the
+    # qorren-link issue property (jira:entityProperty needs both read and write).
+    - write:jira-work
+    # The admin page's project setup: issue types, the issue type scheme and the project.
+    - manage:jira-configuration
+    # Confluence, when it is connected: the Qorren space, policy pages, decision record pages.
+    - read:space:confluence
+    - read:page:confluence
+    - write:page:confluence
 app:
   runtime:
     name: nodejs24.x

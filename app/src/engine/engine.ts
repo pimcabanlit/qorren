@@ -20,7 +20,7 @@ import { materialDemand, validate } from './validator';
  * The engine version, written to system_calculation_run.calculation_version. It equals the app's
  * package.json version (a test checks it); change both whenever the engine's output can change.
  */
-export const ENGINE_VERSION = '0.3.1';
+export const ENGINE_VERSION = '0.4.0';
 
 export function modeOf(spec: ScenarioSpec): ScheduleMode {
   switch (spec.kind) {
