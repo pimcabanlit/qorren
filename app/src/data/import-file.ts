@@ -1,8 +1,10 @@
 // Imports one CSV file into one raw table, then promotes its valid rows to core. Forge SQL has no
 // transactions, so every step is safe on its own and the batch is marked COMPLETED last:
 //
-// 1. An identical file (same table, same SHA-256) imported before is skipped. A batch for the same
-//    file left PROCESSING by a failed attempt is marked FAILED first, so the retry starts clean.
+// 1. An identical file (same table, same SHA-256) is skipped once a COMPLETED import of it rejected no
+//    rows. While every import of it rejected rows, the file is imported again as a new batch: the rows
+//    may have failed only because a file they refer to was missing then. A batch for the same file left
+//    PROCESSING by a failed attempt is marked FAILED first, so the retry starts clean.
 // 2. The file is parsed. A file that can't be read at all gets a FAILED batch and one issue.
 // 3. The batch is inserted as PROCESSING, then the stored rows are inserted into the raw table.
 // 4. raw-to-core runs the validation rules (transform.ts) and plans the core rows.
@@ -70,6 +72,7 @@ interface PriorBatch {
   import_batch_id: string;
   batch_status: string;
   completed_at: string | null;
+  records_rejected: number | string;
 }
 
 async function insertBatch(
@@ -173,11 +176,13 @@ export async function importFile(execute: Execute, request: ImportFileRequest, c
 
   const prior = await select<PriorBatch>(
     execute,
-    'SELECT import_batch_id, batch_status, completed_at FROM system_import_batch WHERE entity_type = ? AND content_hash = ? ' +
+    'SELECT import_batch_id, batch_status, completed_at, records_rejected FROM system_import_batch WHERE entity_type = ? AND content_hash = ? ' +
       'ORDER BY completed_at DESC, import_batch_id LIMIT 50',
     [request.table, hash],
   );
-  const done = prior.find((b) => b.batch_status === 'COMPLETED');
+  const done = prior.find((b) => b.batch_status === 'COMPLETED' && Number(b.records_rejected) === 0);
+  // Every earlier import of this file rejected rows: import it again, and say so.
+  const earlier = prior.find((b) => b.batch_status === 'COMPLETED');
   if (done) {
     return {
       ...base,
@@ -187,7 +192,7 @@ export async function importFile(execute: Execute, request: ImportFileRequest, c
       accepted: 0,
       rejected: 0,
       warnings: 0,
-      message: `This exact file was already imported${done.completed_at ? ` on ${String(done.completed_at).slice(0, 16)} UTC` : ''}, so it was skipped. Change the file to import it again.`,
+      message: `This exact file was already imported${done.completed_at ? ` on ${String(done.completed_at).slice(0, 16)} UTC` : ''} with no rejected rows, so it was skipped. Change the file to import it again.`,
     };
   }
   // Only one data job runs at a time (the queue's concurrency key), so a PROCESSING batch for this
@@ -212,7 +217,13 @@ export async function importFile(execute: Execute, request: ImportFileRequest, c
 
   await insertBatch(execute, { id: batchId, dataSourceId, request, hash, status: 'PROCESSING', now });
   try {
-    return await loadBatch(execute, request, spec, parsed, batchId, now, clock);
+    const result = await loadBatch(execute, request, spec, parsed, batchId, now, clock);
+    if (!earlier) return result;
+    const rows = (n: number) => `${n} ${n === 1 ? 'row' : 'rows'}`;
+    return {
+      ...result,
+      message: `Imported again: an earlier import of this file rejected ${rows(Number(earlier.records_rejected))}, and this one rejected ${rows(result.rejected)}.`,
+    };
   } catch (error) {
     // Best effort: if the database itself is failing this fails too, and the next import of the same
     // file marks the batch FAILED instead (step 1).

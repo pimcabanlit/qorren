@@ -969,7 +969,7 @@ cannot run away.
 | `data_source_id` | VARCHAR(64) | No | FK | Source |
 | `file_name` | VARCHAR(255) | Yes | | Imported file name |
 | `file_object_key` | VARCHAR(255) | Yes | | Object Store reference (unused in the MVP: Object Store is in Preview) |
-| `content_hash` | VARCHAR(64) | Yes | | **New.** SHA-256 of the file; importing an identical file again is reported and skipped |
+| `content_hash` | VARCHAR(64) | Yes | | **New.** SHA-256 of the file; an identical file is reported and skipped once an import of it rejected no rows |
 | `entity_type` | VARCHAR(64) | No | | Raw table it fills |
 | `records_received` | INT | No | | Rows in |
 | `records_accepted` | INT | No | | Rows accepted |
@@ -1247,7 +1247,9 @@ An empty value is NULL.
 (Forge allows 100 KB). Larger data is split into several files of the same table.
 
 **Steps of one file.** (1) A file with the same SHA-256 already imported into the same table with a
-`COMPLETED` batch is skipped and reported. A batch for that file left `PROCESSING` by a failed attempt is
+`COMPLETED` batch that rejected no rows is skipped and reported. While every earlier import of it rejected
+rows, it is imported again as a new batch, and the result says so: the rows may have failed only because
+a file they refer to was missing then. A batch for that file left `PROCESSING` by a failed attempt is
 marked `FAILED` first. (2) The file is parsed; a file that can't be read (no header, a required column
 missing, broken quoting) gets a `FAILED` batch and one issue. (3) The batch is inserted as
 `PROCESSING`, then the rows that can be stored are inserted into the raw table. (4) The validation rules
@@ -1300,7 +1302,7 @@ raw table would refuse it. Its issue keeps the line number, and `records_receive
 | Reference | A BOM or routing line's header was accepted when it was imported | Reject |
 | Reference | A child order's item is a component somewhere in its parent order's BOM; a child of a rejected parent is rejected too | Reject |
 | Batch | Duplicate business key inside one batch | Reject the later rows |
-| Batch | Identical file (same `content_hash`) already imported | Skip the batch and say so |
+| Batch | Identical file (same `content_hash`) already imported with no rejected rows | Skip the batch and say so. If every earlier import of it rejected rows, import it again as a new batch and say so |
 | Structure | A BOM cycle (an item that requires itself at any depth) | Reject the BOM |
 | Structure | Two routing operations with the same `sequence_no` in one routing | Reject the routing |
 | Structure | An operation with no machine listed | Flag, and list the work center's machines (`DEFAULTED`) |

@@ -126,7 +126,7 @@ export const PlantData = () => {
         </Heading>
         <Text>
           A small pump plant with 30 production orders, 10 machines and two weeks of shifts, imported through the same CSV
-          import as your own data. Loading it again changes nothing: identical files are skipped.
+          import as your own data. Loading it again changes nothing: files that imported cleanly before are skipped.
         </Text>
         <Inline>
           <LoadingButton appearance="primary" isLoading={starting === 'sample'} isDisabled={busy || starting !== undefined} onClick={loadSample}>

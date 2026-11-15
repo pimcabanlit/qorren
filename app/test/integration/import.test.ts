@@ -1,5 +1,5 @@
 // The Phase 2 "Done when" tests, run against a real TiDB (see test/support/tidb.ts): the sample plant
-// loads with zero issues and the data dictionary's row counts; the same file twice is skipped; a
+// loads with zero issues and the data dictionary's row counts; the same clean file twice is skipped; a
 // changed file makes a new batch and leaves old raw rows alone; a bad file is rejected row by row.
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -215,6 +215,37 @@ describe.skipIf(!TIDB_URL)('import against TiDB', () => {
     expect(await machines()).toEqual([{ equipment_code: 'ASM-01', source_record_id: 'RT-FIX-1|10|ASM-01', is_primary: 1, efficiency_factor: '1.1000' }]);
   }, 120_000);
 
+  it('imports an unchanged file again when its last import rejected rows, and skips it once it is clean', async () => {
+    const csv = (header: string, ...rows: string[]) => [header, ...rows].join('\n') + '\n';
+    const orders = {
+      table: 'raw_production_order' as const,
+      fileName: 'retry-orders.csv',
+      text: csv(
+        'plant_id,order_number,item_id,order_qty,completed_qty,planned_start,planned_end,due_date,priority,status,parent_order_number,customer_order_line_id',
+        'PLT-01,MO-9101,RETRY-1,4,0,,,2026-12-18 14:00,3,RELEASED,,',
+      ),
+    };
+    const run = (files: Parameters<typeof runDataJob>[1]) => runDataJob(db.execute, files, { sourceSystem: 'CSV', startedBy: null, clock });
+
+    const [first] = await run([orders]);
+    expect(first).toMatchObject({ outcome: 'IMPORTED', accepted: 0, rejected: 1 });
+    await run([{ table: 'raw_item', fileName: 'retry-item.csv', text: csv('item_code,item_name,item_type,base_uom,status', 'RETRY-1,Retry pump,FINISHED_GOOD,EA,ACTIVE') }]);
+
+    const [second] = await run([orders]);
+    expect(second).toMatchObject({
+      outcome: 'IMPORTED',
+      accepted: 1,
+      rejected: 0,
+      message: 'Imported again: an earlier import of this file rejected 1 row, and this one rejected 0 rows.',
+    });
+    expect(second.batchId).not.toBe(first.batchId);
+    expect(await count('core_production_order', 'order_number = ?', ['MO-9101'])).toBe(1);
+
+    const [third] = await run([orders]);
+    expect(third).toMatchObject({ outcome: 'SKIPPED', batchId: second.batchId });
+    expect(await count('system_import_batch', 'file_name = ?', ['retry-orders.csv'])).toBe(2);
+  }, 120_000);
+
   it('marks a batch left PROCESSING by a failed attempt as FAILED before importing the same file again', async () => {
     const text = 'item_code,item_name,item_type,base_uom,status\nFIX-2,Fixture part,PURCHASED_COMPONENT,EA,ACTIVE\n';
     await db.execute(
@@ -247,8 +278,8 @@ describe.skipIf(!TIDB_URL)('import against TiDB', () => {
   it('reads the plant overview: orders in queue order, batches newest first, issues errors first', async () => {
     const overview = await readPlantOverview(db.execute, { state: 'IDLE', results: [] });
     expect(overview.plant).toEqual({ name: 'Sample Pump Plant', timezone: 'UTC', plantCount: 1 });
-    expect(overview.counts).toEqual({ orders: 31, items: 32, machines: 10, workCenters: 5, purchaseLines: 15 });
-    expect(overview.orders).toHaveLength(31);
+    expect(overview.counts).toEqual({ orders: 32, items: 33, machines: 10, workCenters: 5, purchaseLines: 15 });
+    expect(overview.orders).toHaveLength(32);
     const keys = overview.orders.map((o) => `${o.dueDate}|${o.priority}|${o.orderNumber}`);
     expect(keys).toEqual([...keys].sort());
     expect(overview.orders.find((o) => o.orderNumber === 'MO-2001')).toMatchObject({ itemCode: 'MA-15', parentOrderNumber: 'MO-1003', remainingQty: '6.0000' });

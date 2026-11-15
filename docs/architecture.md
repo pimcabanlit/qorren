@@ -177,7 +177,8 @@ How a run starts and how the screens know it finished:
    no files. Only one data job runs at a time (concurrency key `qorren-data`), and its progress is kept
    in two KVS entries split by writer, like setup.
 2. For each file, in raw table order, the consumer skips it if the same table already has a `COMPLETED`
-   batch with the same SHA-256, and says so. Otherwise it parses it, records the batch as `PROCESSING`,
+   batch with the same SHA-256 and no rejected rows, and says so. A file whose earlier imports all
+   rejected rows is imported again, since a file it refers to may have arrived since. Otherwise it parses it, records the batch as `PROCESSING`,
    and writes the rows that can be stored to `raw_*` in multi-row inserts under the 1 MiB request limit.
 3. Raw-to-core runs the validation rules on those rows, upserts each valid row into `core_*` by business
    key (with an ID derived from that key), records the source-ID mappings and the quality issues, then
