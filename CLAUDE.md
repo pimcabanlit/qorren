@@ -40,6 +40,9 @@ Rules:
 - If the plugin or its MCP servers are not loaded in a session, say so before
   writing Forge code instead of guessing. Reinstall with
   `/plugin install forge-skills@atlassian-forge-skills`.
+- The plugin (v0.1.0) declares `ads-mcp` without `"type": "http"`, so Claude
+  Code skips it. The root `.mcp.json` declares it again as an http server.
+  Claude Code asks once per machine to approve project servers; check with `/mcp`.
 - Forge CLI auth comes from the `FORGE_EMAIL` and `FORGE_API_TOKEN` environment
   variables. Never ask for or print credentials.
 - Deploying, installing, or accepting Forge terms needs Pim's explicit go-ahead.
