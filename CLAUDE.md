@@ -17,6 +17,37 @@ Qorren is a Forge app for Atlassian Codegeist 2026 (deadline Dec 22, 2026,
   from the LLM. Rovo actions that change Jira or Confluence need human approval.
 - The repo is all rights reserved (no open source license).
 
+## Forge AI development toolkit (use it, don't work from memory)
+
+This repo enables Atlassian's official Forge AI plugin
+(`forge-skills@atlassian-forge-skills`, see `.claude/settings.json`). It brings
+the Forge skills plus two MCP servers. Use them throughout development:
+
+| Need | Use |
+| --- | --- |
+| Any Forge platform fact: modules, manifest syntax, scopes, limits, runtimes, CLI flags, Forge SQL, Rovo, Teamwork Graph APIs | **Forge MCP server** (`forge`) first. Fall back to developer.atlassian.com only if MCP lacks coverage |
+| UI components, design tokens, icons | **Atlassian Design System MCP** (`ads-mcp`) |
+| Building or changing the app (modules, UI, resolvers, storage, permissions) | `forge-app-builder` skill |
+| Errors, failed deploys, blank UI, logs | `forge-debugger` skill |
+| Before a deploy or a PR that changes the manifest or permissions | `forge-app-review` and `forge-security-review` skills |
+| Teamwork Graph connector for manufacturing data | `forge-connector` skill |
+| Invocation and storage costs | `forge-cost-optimizer` skill |
+
+Rules:
+
+- Check the exact current doc for any module, manifest property, scope or API
+  before writing it, and run `forge lint` after every manifest change.
+- If the plugin or its MCP servers are not loaded in a session, say so before
+  writing Forge code instead of guessing. Reinstall with
+  `/plugin install forge-skills@atlassian-forge-skills`.
+- Forge CLI auth comes from the `FORGE_EMAIL` and `FORGE_API_TOKEN` environment
+  variables. Never ask for or print credentials.
+- Deploying, installing, or accepting Forge terms needs Pim's explicit go-ahead.
+- The Atlassian Rovo MCP server (`https://mcp.atlassian.com/v2/mcp`) reaches the
+  live dev site and needs a personal browser sign-in, so it is not committed
+  here. Add it locally with
+  `claude mcp add --transport http atlassian https://mcp.atlassian.com/v2/mcp`.
+
 ## Conventions
 
 - Node.js 22 (see .nvmrc). Two-space indentation, LF line endings.
