@@ -138,6 +138,7 @@ Confluence optional; see [architecture.md](architecture.md)).
 | 2026-11-15 | `INSERT ... ON DUPLICATE KEY UPDATE` on the same local TiDB | Works on TiDB. Whether the Forge SQL query policy allows it is still the Phase 1 spike, which needs a deploy |
 | 2026-11-15 | `forge deploy -e development` (CLI 15.1.0) | Deployed as version 2.0.0 (a major version: the scopes changed since the scaffold) |
 | 2026-11-15 | `forge install -e development --site qorren-dev.atlassian.net --product jira` | Installed with the `storage:app` scope; the CLI listed the global page and admin page links |
+| 2026-11-15 | The platform-check spike against a local TiDB v8.5 with all 58 tables (`runPlatformCheck` with a `mysql2` client, 2-second hold) | Every step ok: the upsert updated the existing row; 30 orders written, read and planned; 150 operations written in 3 multi-row inserts; the run took 38 ms of SQL locally; 183 test rows deleted, 0 left. On Forge it still needs a deploy |
 | 2026-11-15 | Spike: migration time on Forge (`forge logs -e development`) | The installed trigger queued the job at 07:51:59Z; the consumer started at 07:52:01 and logged "finished on attempt 1: 58 applied by this run" at 07:52:34. **34 seconds** for all 58 tables, with no DDL rate-limit retries |
 | 2026-11-15 | Jira > Apps > Qorren on qorren-dev, opened by Pim | The global page shows the "No plant data yet" empty state, so setup reported done. Jira prints the module title above the page, so the pages no longer add their own heading (redeployed as 2.1.0, a minor version: no reinstall) |
 | 2026-11-15 | Rovo on qorren-dev, checked by Pim in admin.atlassian.com > AI and Rovo | The organisation has Rovo (Overview: 0 credits used). Access: "Rovo features are available for all apps", with an empty blocklist. Jira's top bar showed no Chat button at the time; the Rovo spike checks from inside the app with `rovo.isEnabled()` |
@@ -145,6 +146,16 @@ Confluence optional; see [architecture.md](architecture.md)).
 ## Spikes to run in Phase 1
 
 Each answer goes in the table above with the command or code used.
+
+**How to run them.** The SQL and timing questions: Jira settings > Apps > Qorren admin > **Run platform
+checks** (development only, `app/src/spikes/`). It queues a job that runs an upsert, a 30-order run's
+reads and writes (150 scheduled operations in multi-row inserts), then keeps the consumer busy for three
+minutes with a SQL call every 15 seconds, and deletes every test row. The results show on the admin page
+and in `forge logs`. The same panel shows whether Rovo is on for the site (`rovo.isEnabled()`). The Rovo
+question: Jira > **Chat** > browse agents > **Qorren (spike)**, ask "Is Qorren set up on this site?",
+and look for `[qorren-rovo]` in `forge logs`. The Teamwork Graph question needs a registered
+(persisted) query, so it has its own PR: calls run only as the user (`asUser`), and new apps can't send
+raw Cypher.
 
 | Question | Why it matters |
 | --- | --- |
