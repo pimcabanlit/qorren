@@ -152,6 +152,7 @@ Confluence optional; see [architecture.md](architecture.md)).
 | 2026-11-15 | Teamwork Graph from a cloud session against the demo site, with the Forge CLI's API token | The schema (`/gateway/api/graphql/twg/schema`) is readable, and the spike's `atlassianUserWorkQuery` query passes validation (a misspelt field is rejected). The data itself can't be read this way: the gateway treats the API token as unauthenticated for graph data, and the persisted-query registration endpoint answers 401 (lesson 17) |
 | 2026-11-15 | `forge deploy -e development --approve MAJOR_VERSION_RULE` of PR #11, then `forge install --upgrade -e development --site <site> --product jira` on the demo site and qorren-dev | Version 3.0.0. The deploy refuses a major version until `--approve MAJOR_VERSION_RULE` is passed. Both upgrades completed from the CLI; each printed that the app's scopes span several products and suggested `forge install -p Confluence` on the same site |
 | 2026-11-15 | A second migration run on Forge: the `avi:forge:upgraded:app` events from those upgrades | Both sites: the trigger queued the migration, and the consumer logged "finished on attempt 1: **0 applied** by this run" in under a second (08:49:05 to 08:49:06Z, and 08:49:16 to 08:49:17Z). A second run changes nothing |
+| 2026-11-15 | Spike: Teamwork Graph on the demo site, run by Pim (Qorren admin > Run Teamwork Graph check, version 3.1.0) | `echo` answered (324 ms). The curated `atlassianUserWorkQuery`, read as Pim through `requestTeamworkGraph`, returned 4 pages of 25 in 9.8 s: 4 Jira work items, 10 Confluence pages, 48 Atlassian projects and 34 goals. It included a test issue (DESIGN-8) and a test page created through the REST API a few minutes earlier, so new items reach the graph within minutes. Confluence pages came back although Qorren is installed only in Jira. The same issue can appear more than once (one row per relationship, such as created and viewed), so callers must de-duplicate. Before Pim had created anything, the first page was 25 projects and nothing else |
 
 ## Spikes to run in Phase 1
 
@@ -176,7 +177,7 @@ The results show on the page and in the browser console as `[qorren-twg]`.
 | How long does `migrationRunner` take for all 58 tables on a fresh install? **Answered: 34 seconds** (Verified) | The "Setting up" state, and the judge's first impression |
 | How long does a 30-order engine run take in a consumer, with its SQL reads and writes? **Answered: about half a second of SQL; a consumer ran 3 minutes with SQL throughout** (Verified). One job is enough | Whether one job is enough or each strategy needs its own |
 | Is Rovo activated on qorren-dev, and does a minimal agent with one action answer? **Answered**: not on qorren-dev (lesson 16); on the demo site it is, and the agent called its action and answered (Verified) | The Best Agents prize and the demo |
-| From a Jira install, what does the Teamwork Graph API return for an issue and a page, and does it need an org admin step? | The Teamwork Graph prize, and the setup instructions |
+| From a Jira install, what does the Teamwork Graph API return for an issue and a page, and does it need an org admin step? **Answered**: from the Jira-only install, the admin's own Jira work items and Confluence pages come back with their key, summary and title, with no Confluence install; the three `read:graph` scopes are approved at install or upgrade by an org admin (Verified). Each page of 25 took about 2.5 s | The Teamwork Graph prize, and the setup instructions |
 
 ## Lessons learned
 
@@ -213,9 +214,11 @@ Checked in the developer console at the end of each phase from Phase 2 on.
 - [ ] Node.js 22 in `.nvmrc` against `nodejs24.x` in the manifest: choose one (the runtime is a High-risk
       manifest change, so it gets its own PR)
 - [ ] Add the Forge CLI install to the cloud setup script (lesson 10)
-- [ ] Activate Rovo on qorren-dev if it is not active
-- [ ] Run the Phase 1 spikes above
-- [ ] First deploy and install on qorren-dev (needs Pim's go-ahead)
+- [x] Rovo: not on qorren-dev; the demo site has it (lesson 16)
+- [x] Run the Phase 1 spikes above
+- [x] First deploy and install on qorren-dev (needs Pim's go-ahead)
+- [ ] Delete the two test items on the demo site (DESIGN-8 and the Marketing page "Qorren test: Teamwork Graph check") once they are no longer useful
+- [ ] A persisted Cypher query for pages linked to a disruption issue, registered by Pim in TWG Labs, if Phase 4 needs it (lesson 17)
 - [ ] A second, clean site for the fresh-install test
 - [ ] Production deploy and the sharing link (needs Pim's go-ahead)
 - [x] CI workflow for lint, type check and tests (never deploys): `.github/workflows/ci.yml`
