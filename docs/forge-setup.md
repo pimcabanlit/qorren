@@ -19,12 +19,12 @@ New to Atlassian? Three terms used throughout:
 | --- | --- |
 | Developer Space | **Qorren** (in the developer console). Pim is admin and billing admin |
 | Development site | `qorren-dev.atlassian.net` (free cloud developer site with Jira and Confluence) |
-| Demo site (Rovo) | `one-atlas-cfcv.atlassian.net`, from `forge site provision` on Nov 15 with Pim's go-ahead: enterprise Jira, Confluence and Rovo with sample data, free, expires Feb 13, 2027. Qorren's development environment is installed in its Jira. Used to try the Rovo agent, because qorren-dev has no Rovo (lesson 16) |
+| Demo site (Rovo), the main site from Phase 4 | `one-atlas-cfcv.atlassian.net`, from `forge site provision` on Nov 15 with Pim's go-ahead: enterprise Jira, Confluence and Rovo with sample data, free, expires Feb 13, 2027 (after judging ends Feb 3). Qorren's development environment is installed in its Jira and, since Nov 15, its Confluence. Phase 4 was tried here, and Pim chose it as the site to work on from now on, because the agent needs Rovo, which qorren-dev lacks (lesson 16). qorren-dev stays as a spare site for install and upgrade tests |
 | App | `qorren`, registered with `forge create` on Nov 15 (blank template, files in `app/`). App ID is in `app/manifest.yml` |
 | Manifest (Phase 1) | Jira required, Confluence optional; `jira:globalPage`, `jira:adminPage`, `sql`, a lifecycle `trigger`, a `consumer` on the `qorren-jobs` queue (900-second timeout), a spike `rovo:agent` with one `action`; scopes `storage:app` and, for the Teamwork Graph spike, `read:graph:user:atlassian`, `read:graph:issue:jira` and `read:graph:page:confluence`. Code in TypeScript, UI Kit only |
-| Manifest (Phase 4, tasks 1 to 4; not deployed yet) | Adds `jira:issuePanel` (`qorren-issue-panel`, its own `issue-panel-resolver` function), `jira:entityProperty` (`qorren-link` on issues, `recordId` and `kind` indexed), and six scopes: `read:jira-work`, `write:jira-work`, `manage:jira-configuration`, `read:space:confluence`, `read:page:confluence`, `write:page:confluence`, approved by Pim on Nov 15. All Jira and Confluence calls are made as the user. A scope change makes the next deploy a major version (4.0.0), so both installs need `forge install --upgrade` |
+| Manifest (Phase 4, tasks 1 to 4) | Adds `jira:issuePanel` (`qorren-issue-panel`, its own `issue-panel-resolver` function), `jira:entityProperty` (`qorren-link` on issues, `recordId` and `kind` indexed), and six scopes: `read:jira-work`, `write:jira-work`, `manage:jira-configuration`, `read:space:confluence`, `read:page:confluence`, `write:page:confluence`, approved by Pim on Nov 15. All Jira and Confluence calls are made as the user. A scope change makes the next deploy a major version (4.0.0), so both installs need `forge install --upgrade` |
 | Forge terms | Accepted by `forge create --accept-terms` on Nov 15, with Pim's approval. They include agreeing to be billed for usage beyond the free allowance |
-| Deployed | Development environment, version 3.4.0 (Phase 3, PR #14), deployed Nov 15 with Pim's go-ahead. The housekeeping in PRs #15 and #16 (including index migrations v066 to v068) is merged but not deployed yet; version 3.2.0 was Phase 2 (PR #13); a minor version, so both installs updated without a reinstall. Version 3.0.0 was the major version for the read:graph scopes. Installed in Jira on qorren-dev and on the demo site, both upgraded with `forge install --upgrade`. Staging and production: nothing yet |
+| Deployed | Development environment, version 4.2.0 (Phase 4 tasks 1 to 4, PR #18), deployed Nov 15 with Pim's go-ahead. 4.0.0 was the major version for the six new scopes: both Jira installs were upgraded with `forge install --upgrade`, and Qorren was installed in Confluence on both sites. 4.2.0 is the Confluence detection fix (lesson 20), a minor version. Before that: 3.4.0 (Phase 3, PR #14), 3.2.0 (Phase 2, PR #13), 3.0.0 (the read:graph scopes). Staging and production: nothing yet |
 | Runtime in the manifest | `nodejs24.x`, 256 MB, arm64 (from the template) |
 | Forge CLI | 15.1.0 (the current release on Nov 15) |
 | Node.js | 24 in the repo (`.nvmrc`, and `engines` in `app/package.json`), matching the `nodejs24.x` runtime; chosen by Pim on Nov 15. Pim's PC has 24.22.0. The cloud sessions still have 22.23.4, so `npm ci` there prints an `EBADENGINE` warning, which is harmless |
@@ -129,9 +129,10 @@ NODE_USE_ENV_PROXY=1 forge deploy -e development --non-interactive --approve MAJ
 forge install --upgrade -e development --site qorren-dev.atlassian.net --product jira --non-interactive
 forge install --upgrade -e development --site one-atlas-cfcv.atlassian.net --product jira --non-interactive
 forge install -e development --site qorren-dev.atlassian.net --product confluence --non-interactive
+forge install -e development --site one-atlas-cfcv.atlassian.net --product confluence --non-interactive
 ```
 
-Until a site is upgraded it keeps running 3.x. Then, on qorren-dev: Qorren admin > **Jira project**
+Until a site is upgraded it keeps running 3.x. Then, on the main site (one-atlas-cfcv): Qorren admin > **Jira project**
 (check, then create the QRN project and its issue types), Qorren admin > **Confluence** (choose a space,
 link the Safety Stock Policy and Changeover Matrix pages), and add the **Qorren** panel to an issue from
 its Apps button. The first Jira or Confluence call by each user may show the platform's "Allow access"
@@ -176,6 +177,8 @@ prompt; that is the user's consent for calls made as them.
 | 2026-11-15 | Phase 3 scenario runs against a local TiDB v8.5 (`QORREN_TIDB_URL=... npm test`, `app/test/integration/planning.test.ts`): the sample plant loaded through the real import, the worked example's delay recorded and computed by the job code | 10 tests pass. The SQL-read plant gives the same KPIs as the CSV files for every strategy. A run killed after 60 statements shows nothing; the retry gives 5 completed runs with 91 operations and 8 KPIs each; a re-delivered event computes nothing. B ranks first. The index migrations v059 to v065 run twice without error. On Forge it still needs a deploy |
 | 2026-11-15 | `NODE_USE_ENV_PROXY=1 forge deploy -e development --non-interactive` of PR #14 (Phase 3), with Pim's go-ahead | `forge lint` no issues. Version 3.3.0, a minor version; `forge install list` showed both installs up to date. Opening the Qorren page queued the migration (12:31:08Z), which finished on attempt 1 with **7 applied** (the indexes v059 to v065) in under 5 seconds |
 | 2026-11-15 | Phase 3 on qorren-dev, tried by Pim: Disruptions > Record a disruption, POL-3001 1,080 minutes late | The engine run for the 5 scenarios took **5.5 seconds** (`Engine run finished: 5 scenario(s) computed in 5481 ms`), far inside the consumer's 900 s. The page showed Computing, then the disrupted plan infeasible (1 error, 1 warning), **B ranked first** and recommended, C, A and D below, and MO-1002 at high risk. A what-if from "Try a change" computed in 1.8 seconds |
+| 2026-11-15 | `NODE_USE_ENV_PROXY=1 forge deploy -e development --non-interactive --approve MAJOR_VERSION_RULE` of PR #18, then `forge install --upgrade` (Jira) on qorren-dev and the demo site, and `forge install --product confluence` on both, with Pim's go-ahead | Version 4.0.0. The upgrade events queued the migration on both sites; each finished on attempt 1 (v069 and any earlier ones a site was missing), and the Confluence install found nothing left to apply. `forge install list` shows each site's installation connected to Jira and Confluence |
+| 2026-11-15 | Phase 4 tasks 1 to 4 on the demo site, tried by Pim | **Task 1:** Qorren admin > Jira project created QRN with the five issue types; checking again listed everything as "Already there". **Task 2:** approving B on the POL-3001 disruption, then confirming its two actions, created QRN-1 (Material Shortage, for the disruption), QRN-2 "Confirm the new arrival of POL-3001 (HSG-200) with SUP-CAST" and QRN-3 "Resequence ASM-01: 8 operations change order", each assigned to Pim, due Dec 8 and related to QRN-1. **Task 3:** the Qorren panel on QRN-2 showed the disruption, the action, the approval and B's figures; on DESIGN-8 it showed "Not linked to Qorren". **Task 4:** after the fix in 4.2.0, the admin page found Confluence; the Qorren space was chosen, Safety Stock Policy linked to 15 items and Changeover Matrix to WC-MACH; "Write a decision record in Confluence" published the page with the disruption, the decision, the options and their figures |
 
 ## Phase 1 spikes (answered)
 
@@ -249,9 +252,10 @@ Checked in the developer console at the end of each phase from Phase 2 on.
 - [x] First deploy and install on qorren-dev (needs Pim's go-ahead)
 - [ ] Delete the two test items on the demo site (DESIGN-8 and the Marketing page "Qorren test: Teamwork Graph check") once they are no longer useful
 - [ ] A persisted Cypher query for pages linked to a disruption issue, registered by Pim in TWG Labs, if Phase 4 needs it (lesson 17)
-- [ ] Phase 4 tasks 1 to 4 on qorren-dev (needs Pim's go-ahead): deploy 4.0.0, upgrade both installs, install on
-      Confluence, run the Jira setup twice (the second changes nothing), approve B in the worked example and confirm
-      its two actions, open the panel on a linked and an unlinked issue, write the decision page
+- [x] Phase 4 tasks 1 to 4 tried on the demo site (Nov 15, Verified): Jira setup twice, B approved and its two actions
+      created and linked, the panel on a linked and an unlinked issue, policy links and the decision record page
+- [ ] The decision record's options table has 11 columns, so Confluence squeezes the headers; fewer columns or a
+      transposed table before the video
 - [ ] A second, clean site for the fresh-install test
 - [ ] Production deploy and the sharing link (needs Pim's go-ahead)
 - [x] CI workflow for lint, type check and tests (never deploys): `.github/workflows/ci.yml`

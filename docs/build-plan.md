@@ -7,9 +7,9 @@ demo video and the submission checklist.
 - **Submission deadline:** Tue **Dec 22, 2026, 12:00 PM Pacific** (Wed Dec 23, 4:00 AM Manila).
   **Target: submit on Mon Dec 21.**
 - **Judging:** Jan 5 to Feb 3, 2027. The app must stay installed, working and free to test until then.
-- **Where it stands (Nov 15):** Phases 1 to 3 are done and run on qorren-dev (version 3.4.0). Phase 4
-  tasks 1 to 4 (Jira setup, decisions and actions, the issue panel, Confluence) are built and tested, and
-  wait for the major-version upgrade on qorren-dev; tasks 5 to 10 are next. See
+- **Where it stands (Nov 15):** Phases 1 to 3 are done. Phase 4 tasks 1 to 4 (Jira setup, decisions
+  and actions, the issue panel, Confluence) are done and run on the demo site, one-atlas-cfcv (version
+  4.2.0), which is the main site from now on because it has Rovo; tasks 5 to 10 are next. See
   [forge-setup.md](forge-setup.md).
 
 What the app does is in [concept.md](concept.md). How it is built is in
@@ -141,14 +141,17 @@ EDD-and-priority tie always ranks B first; and an order not finished in the hori
 
 ### Phase 4: Atlassian integration (Tue Dec 1 to Tue Dec 8)
 
-**Status (Nov 15):** tasks 1 to 4 are built (app version 0.4.0) and met by tests against a fake Jira
+**Status (Nov 15):** tasks 1 to 4 are done (PR #18). Pim tried each one on the demo site, one-atlas-cfcv,
+which has Rovo and is the main site from now on: setup created QRN and a second check changed nothing;
+approving B created QRN-2 and QRN-3, linked to QRN-1; the panel showed the decision on QRN-2 and an empty
+state on DESIGN-8; the decision record page was published with its figures, and the option is hidden
+where Confluence isn't installed ([forge-setup.md](forge-setup.md), Verified). They are also met by tests against a fake Jira
 and Confluence: `app/test/jira-setup.test.ts` (task 1, including a second run that changes nothing),
 `app/test/integration/decisions.test.ts` on a local TiDB (task 2: approving B in the worked example
 creates exactly the listed issues, each linked and recorded, nothing on reject, and a run cut short is
 finished by the next; task 4's page body and idempotence), and `app/test/disruption-screens.test.tsx`
 (the decision and actions screens, the issue panel's empty states, and the Confluence option hidden when
-it is not connected). The qorren-dev half of each "Done when" waits for the deploy and the
-`forge install --upgrade` that accepts the six new scopes. Choices made while building:
+it is not connected). Choices made while building:
 
 - Setup checks for every conflict (an issue type of the same name at another level, a scheme without
   Qorren's types) before it creates anything, and never changes an existing project.
