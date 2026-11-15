@@ -73,7 +73,7 @@ the authority; this is a working summary.
 
 | Prize | Eligibility in the rules | Status | Qorren's plan | Phase |
 | --- | --- | --- | --- | --- |
-| Best Agents (Rovo / assignable agents) | A Forge app with `rovo:agent`, `rovo:agentConnector`, or reusable `rovo:skill` and `rovo:action` modules other agents can call | Not started | **Core.** The "Qorren planner" `rovo:agent` and nine `action` modules, reusable by other agents: memory of similar past decisions, a what-if loop checked by the engine, and visible steps | 4 |
+| Best Agents (Rovo / assignable agents) | A Forge app with `rovo:agent`, `rovo:agentConnector`, or reusable `rovo:skill` and `rovo:action` modules other agents can call | Not started | **Core.** The "Qorren planner" `rovo:agent` and ten `action` modules, reusable by other agents: a code-built disruption brief, memory of similar past decisions, a what-if loop checked by the engine, and visible steps | 4 |
 | Best apps with Teamwork Graph integration | Connects data into the graph and/or consumes data from the Teamwork Graph API | Not started | **Core.** Reads related issues, pages and people for a disruption through the Teamwork Graph API. Stretch: a `graph:connector` for orders and work centers | 4 |
 | Best app with Atlassian MCP | A Forge app exposing tools through the Atlassian MCP server with `rovo:mcp` (optionally with skill.md files) | Not started | **Stretch.** `rovo:mcp` exposing the read actions | 5 |
 | Best Marketplace published app | Published to Marketplace or submitted for listing | Not planned | A Jira plus Confluence app can only be listed as paid; not worth the time before the deadline | — |
@@ -88,6 +88,7 @@ Things judges did not ask for, built because they make Qorren trustworthy:
 | Memory of similar past decisions, scored in code | Not started | [data-dictionary.md](data-dictionary.md), Calculations |
 | What-if loop with the engine's validator as the checker | Not started | [architecture.md](architecture.md), Rovo agent and actions |
 | The agent's steps shown beside its summary | Not started | [architecture.md](architecture.md), Rovo agent and actions |
+| Context engineering: a disruption brief within a size budget, short answers with pointers, policy excerpts, notes carried over between conversations | Not started | [architecture.md](architecture.md), Context engineering |
 | A fixed agent test set run before every agent change | Not started | [build-plan.md](build-plan.md), Phase 4 |
 | Full lineage from import batch to decision | Not started | [data-dictionary.md](data-dictionary.md), System and lineage tables |
 | Data quality issues shown per import row | Not started | [data-dictionary.md](data-dictionary.md), Validation rules |

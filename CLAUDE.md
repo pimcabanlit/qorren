@@ -35,6 +35,9 @@ it, and update the doc in the same change once agreed.
 - The Rovo agent investigates and proposes; the planner approves. It has memory (similar past
   decisions, scored in code), tests what-ifs that only the engine's validator can call feasible (at
   most 3 tries), and every action call is logged and shown. No multi-model orchestration.
+- Context engineering for the agent: it starts from a code-built disruption brief within a size budget;
+  actions return a short summary, top items and pointers to detail; Confluence is read as excerpts;
+  the agent's saved summary carries over as notes. See `docs/architecture.md`.
 - The repo is all rights reserved (no open source license).
 
 ## Forge AI development toolkit (use it, don't work from memory)

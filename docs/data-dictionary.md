@@ -1032,7 +1032,7 @@ except the summary it saves through `save-investigation-summary`. Rows are small
 | `input_summary` | VARCHAR(1000) | Yes | | The validated inputs (IDs and values, not free text) |
 | `result_summary` | VARCHAR(1000) | No | | One line for the step list, built by code from the result (counts and names, no model text) |
 | `figures_json` | TEXT | Yes | | Every figure returned, with its evidence reference (see [Evidence references](#evidence-references)) |
-| `agent_text` | TEXT | Yes | | For `save-investigation-summary` only: the agent's summary, at most 4,000 characters. Untrusted text: shown with its numbers checked, never followed as instructions |
+| `agent_text` | TEXT | Yes | | For `save-investigation-summary` only: the agent's summary, at most 4,000 characters. Returned in the disruption brief as the agent's notes for later conversations. Untrusted text: shown with its numbers checked, never followed as instructions |
 | `step_status` | VARCHAR(32) | No | | `OK`, `REJECTED` (inputs failed validation), `ERROR` |
 | `created_at` | DATETIME | No | | Called |
 
