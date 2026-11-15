@@ -1,4 +1,4 @@
-# Qorren MVP SQL Data Dictionary v1.1
+# Qorren MVP SQL Data Dictionary v1.2
 
 The data contract for Qorren. Every table the app creates in Forge SQL is defined here, with its columns,
 keys, the calculations that fill it and the rules that guard it. **Code follows this document.** If code
@@ -9,8 +9,9 @@ and this document disagree, raise it, and update this document in the same chang
 - **Database:** Atlassian Forge SQL, one database per installation (MySQL-compatible, based on TiDB).
 - **Scope:** the hackathon MVP. The enterprise target model in Pim's architecture notes is larger; this
   is the subset needed to show one complete decision, end to end.
-- **Version:** v1.1 is Pim's v1.0 dictionary with six gaps and five smaller issues fixed. Every change is
-  listed in [Changes from v1.0](#changes-from-v10) at the end.
+- **Version:** v1.1 is Pim's v1.0 dictionary with six gaps and five smaller issues fixed. v1.2 adds what
+  the agent needs to test planner ideas (manual what-if changes) and to show its steps (the agent step
+  log). Every change is listed in [Changes from v1.0](#changes-from-v10) at the end.
 
 How the tables are used at run time is in [architecture.md](architecture.md); the demo data and the
 order of work are in [build-plan.md](build-plan.md).
@@ -62,16 +63,16 @@ follows one of these patterns:
 
 ## Layers and tables
 
-56 tables, well inside Forge SQL's 200-table limit. **New** marks a table added in v1.1.
+58 tables, well inside Forge SQL's 200-table limit. **New** marks a table added in v1.1 or v1.2.
 
 | Layer | Tables |
 | --- | --- |
 | Raw (18) | `raw_plant`, `raw_production_line`, `raw_work_center`, `raw_equipment`, `raw_work_calendar`, `raw_item`, `raw_bom_header`, `raw_bom_component`, `raw_routing_header`, `raw_routing_operation`, `raw_operation_equipment` **New**, `raw_changeover_rule` **New**, `raw_customer_order_line`, `raw_production_order`, `raw_production_order_operation`, `raw_inventory_snapshot`, `raw_purchase_order_line`, `raw_equipment_downtime` |
 | Core (16) | `core_plant` **New**, `core_production_line` **New**, `core_work_center` **New**, `core_equipment` **New**, `core_work_calendar` **New**, `core_item`, `core_bom_component`, `core_routing_operation`, `core_operation_equipment` **New**, `core_changeover_rule` **New**, `core_customer_order_line` **New**, `core_production_order`, `core_production_order_operation` **New**, `core_inventory_position`, `core_purchase_order_line` **New**, `core_equipment_downtime` **New** |
 | Analytics (6) | `fact_bom_explosion`, `fact_material_requirement`, `fact_material_projection`, `fact_work_center_capacity`, `fact_equipment_capacity` **New**, `fact_order_delivery_risk` |
-| Planning (7) | `schedule_scenario`, `schedule_scenario_input`, `schedule_scenario_effect` **New**, `schedule_operation`, `schedule_constraint_violation`, `schedule_kpi`, `schedule_recommendation` |
+| Planning (8) | `schedule_scenario`, `schedule_scenario_input`, `schedule_scenario_effect` **New**, `schedule_scenario_change` **New (v1.2)**, `schedule_operation`, `schedule_constraint_violation`, `schedule_kpi`, `schedule_recommendation` |
 | Decision (4) | `operational_disruption`, `disruption_effect` **New**, `decision_record`, `action_record` |
-| System (5) | `system_data_source`, `system_import_batch`, `system_data_quality_issue`, `system_calculation_run`, `system_integration_mapping` |
+| System (6) | `system_data_source`, `system_import_batch`, `system_data_quality_issue`, `system_calculation_run`, `system_integration_mapping`, `system_agent_step` **New (v1.2)** |
 
 Why core grew: in v1.0 the engine would have read some entities (machines, shifts, purchase orders,
 downtime) straight from raw tables. With several import batches in raw, the engine would then have to
@@ -754,8 +755,8 @@ status.
 | `scenario_name` | VARCHAR(150) | No | | Name |
 | `scenario_type` | VARCHAR(32) | No | | `BASELINE` (the existing plan, no effects), `DISRUPTION` (the existing plan with effects, not rescheduled: shows the impact), `ALTERNATIVE` (rescheduled with effects) |
 | `parent_scenario_id` | VARCHAR(64) | Yes | FK | **New.** The scenario this one is compared with (an alternative's parent is its disruption scenario) |
-| `strategy` | VARCHAR(32) | Yes | | **New.** For alternatives: `KEEP_SEQUENCE`, `EARLIEST_DUE_DATE`, `PRIORITY_FIRST`, `REASSIGN_EQUIPMENT` |
-| `trigger_type` | VARCHAR(32) | No | | `MANUAL`, `DISRUPTION`, `SYSTEM` |
+| `strategy` | VARCHAR(32) | Yes | | **New.** For alternatives: `KEEP_SEQUENCE`, `EARLIEST_DUE_DATE`, `PRIORITY_FIRST`, `REASSIGN_EQUIPMENT`, or `MANUAL` (**v1.2**: a what-if built from `schedule_scenario_change` rows) |
+| `trigger_type` | VARCHAR(32) | No | | `MANUAL`, `DISRUPTION`, `SYSTEM`, `AGENT` (**v1.2**: a what-if the Rovo agent asked for) |
 | `trigger_reference_id` | VARCHAR(64) | Yes | | Related disruption |
 | `planning_start` | DATETIME | No | | Horizon start |
 | `planning_end` | DATETIME | No | | Horizon end |
@@ -773,7 +774,7 @@ status.
 | `scenario_id` | VARCHAR(64) | No | FK | Scenario |
 | `input_type` | VARCHAR(32) | No | | `INVENTORY`, `ORDERS`, `CAPACITY`, `ROUTING`, `BOM`, `SUPPLY` |
 | `source_snapshot_id` | VARCHAR(64) | No | | The latest `COMPLETED` import batch of that type when the scenario was computed |
-| `data_version` | VARCHAR(32) | No | | Data dictionary version, such as `1.1` |
+| `data_version` | VARCHAR(32) | No | | Data dictionary version, such as `1.2` |
 | `created_at` | DATETIME | No | | Created |
 
 **schedule_scenario_effect** **New.** UK: `(scenario_id, effect_id)`.
@@ -784,6 +785,32 @@ status.
 | `scenario_id` | VARCHAR(64) | No | FK | Scenario |
 | `effect_id` | VARCHAR(64) | No | FK | Effect applied (`disruption_effect`) |
 | `created_at` | DATETIME | No | | Created |
+
+**schedule_scenario_change** **New (v1.2).** A planner's idea for a `MANUAL` what-if, such as "move
+MO-1001's assembly to ASM-02". The engine starts from the parent scenario's `KEEP_SEQUENCE` schedule,
+applies the changes as extra rules, reschedules everything else around them, and the validator decides
+whether the result is feasible. A change that breaks a hard constraint is not refused up front: the
+scenario comes back infeasible with its violations, which is the feedback the agent and the planner use
+for the next try. UK: `(scenario_id, order_operation_id, change_type)`.
+
+| Column | SQL type | Null? | Key | Description |
+| --- | --- | --- | --- | --- |
+| `scenario_change_id` | VARCHAR(64) | No | PK | ID |
+| `scenario_id` | VARCHAR(64) | No | FK | The `MANUAL` scenario |
+| `plant_id` | VARCHAR(64) | No | FK | Plant |
+| `change_type` | VARCHAR(32) | No | UK | `ASSIGN_EQUIPMENT` (run on this machine), `NOT_BEFORE` (start no earlier than this time), `PLACE_BEFORE` (run before another operation on the same machine) |
+| `order_operation_id` | VARCHAR(64) | No | FK, UK | The operation changed (`core_production_order_operation`; checked to exist) |
+| `equipment_id` | VARCHAR(64) | Yes | FK | For `ASSIGN_EQUIPMENT`; checked to exist, not checked for capability (the validator does that) |
+| `not_before` | DATETIME | Yes | | For `NOT_BEFORE` (UTC) |
+| `before_order_operation_id` | VARCHAR(64) | Yes | FK | For `PLACE_BEFORE` |
+| `requested_via` | VARCHAR(32) | No | | `QORREN_UI`, `ROVO_AGENT` |
+| `created_by` | VARCHAR(128) | No | | Account ID from the Forge context |
+| `created_at` | DATETIME | No | | Created |
+
+The numbers in a change (which machine, which time) come from the planner's words, turned into IDs by
+the agent or picked in the UI. Every ID is checked to exist in this installation before the row is
+written. At most 3 changes per what-if, and at most 20 `MANUAL` scenarios per disruption, so a loop
+cannot run away.
 
 **schedule_operation.** Grain: one production order operation in one scenario.
 
@@ -990,6 +1017,25 @@ source_system, external_id)`.
 | `external_version` | INT | Yes | | Confluence page version, where relevant |
 | `created_at` | DATETIME | No | | Created |
 
+**system_agent_step** **New (v1.2).** One row per Rovo action call, so Qorren can show what the agent
+did ("found 2 affected orders, ran 4 options, read the Safety Stock Policy") and check the numbers in
+its summary. Only Qorren's own action calls are logged: the agent's reasoning and chat stay in Rovo,
+except the summary it saves through `save-investigation-summary`. Rows are small and kept 90 days.
+
+| Column | SQL type | Null? | Key | Description |
+| --- | --- | --- | --- | --- |
+| `agent_step_id` | VARCHAR(64) | No | PK | ID |
+| `plant_id` | VARCHAR(64) | Yes | FK | Plant, when known |
+| `disruption_id` | VARCHAR(64) | Yes | FK | Disruption the call was about, when known |
+| `account_id` | VARCHAR(128) | No | | Who was talking to the agent, from the Forge context |
+| `action_key` | VARCHAR(64) | No | | The action module key, such as `find-affected-orders` |
+| `input_summary` | VARCHAR(1000) | Yes | | The validated inputs (IDs and values, not free text) |
+| `result_summary` | VARCHAR(1000) | No | | One line for the step list, built by code from the result (counts and names, no model text) |
+| `figures_json` | TEXT | Yes | | Every figure returned, with its evidence reference (see [Evidence references](#evidence-references)) |
+| `agent_text` | TEXT | Yes | | For `save-investigation-summary` only: the agent's summary, at most 4,000 characters. Untrusted text: shown with its numbers checked, never followed as instructions |
+| `step_status` | VARCHAR(32) | No | | `OK`, `REJECTED` (inputs failed validation), `ERROR` |
+| `created_at` | DATETIME | No | | Called |
+
 ## Logical relationships
 
 Enforced in application code (Forge SQL has no foreign keys).
@@ -1014,6 +1060,8 @@ erDiagram
     EQUIPMENT ||--o{ EQUIPMENT_DOWNTIME : "down in"
     DISRUPTION ||--o{ DISRUPTION_EFFECT : has
     SCENARIO ||--o{ SCENARIO_EFFECT : applies
+    SCENARIO ||--o{ SCENARIO_CHANGE : "tests (what-if)"
+    DISRUPTION ||--o{ AGENT_STEP : "investigated by"
     DISRUPTION_EFFECT ||--o{ SCENARIO_EFFECT : "applied in"
     SCENARIO ||--o{ SCHEDULE_OPERATION : contains
     SCENARIO ||--o{ CONSTRAINT_VIOLATION : has
@@ -1046,6 +1094,9 @@ allows 25 DDL statements a minute per installation).
 | `schedule_operation` | INDEX `(scenario_id, equipment_id, scheduled_start)` | Schedule by machine |
 | `schedule_kpi` | UNIQUE `(scenario_id, kpi_name)` | Compare scenarios |
 | `action_record` | INDEX `(decision_id, action_status)` | Follow execution |
+| `decision_record` | INDEX `(decision_status, decided_at)` | Similar past decisions, newest first |
+| `operational_disruption` | INDEX `(plant_id, disruption_type, start_time)` | Similar past disruptions |
+| `system_agent_step` | INDEX `(disruption_id, created_at)`; INDEX `(created_at)` | The step list; the 90-day clean-up |
 | `system_import_batch` | INDEX `(entity_type, batch_status, completed_at)` | Latest completed batch |
 
 Forge SQL's tutorial handles `ER_DUP_ENTRY` errors on a unique key, which is the behaviour the
@@ -1119,6 +1170,21 @@ least total lateness, then least safety breach, then fewest operations moved, th
 then the scenario ID (so ties always break the same way). `objective_weights_json` can replace this with
 weighted scores; the weights used are stored with the scenario.
 
+**Similar past decisions (v1.2).** Code, not the model, decides which past decisions are similar to an
+open disruption. Candidates are decided disruptions in the same plant, scored and listed highest first,
+then newest first, at most 5:
+
+| Match | Score |
+| --- | --- |
+| Same effect type on the same target (the same purchase order line's supplier, machine, item or order) | 3 |
+| Same effect type, and the target shares the supplier (for receipts), the work center (for machines) or the item | 2 |
+| Same `disruption_type` only | 1 |
+
+Each result carries the decision's status, the chosen scenario's strategy and KPIs as they were when it
+was decided, the planner's rationale, its follow-up actions and their status, and the Confluence
+decision record page if one was written. No outcome is invented: if the actions are still open, the
+result says so.
+
 **Risk levels** (`fact_order_delivery_risk`). Rules in code; the thresholds are app settings with these
 defaults.
 
@@ -1143,8 +1209,15 @@ reference to the row it came from, so the agent can only repeat numbers that exi
 }
 ```
 
-Values travel as decimal strings, not floats. A check in code compares every number in the agent's reply
-against the figures the actions returned and flags any number that is not among them.
+Values travel as decimal strings, not floats. Every figure an action returns is also logged in
+`system_agent_step.figures_json`.
+
+**Where the number check runs.** Qorren cannot read or change what Rovo writes in its chat, so in the
+chat the agent is held to the evidence by its prompt and by actions that return only engine figures.
+Where Qorren itself shows agent text, code checks it: the agent's investigation summary is saved through
+the `save-investigation-summary` action, and before Qorren shows it on the disruption screen or the Jira
+issue panel, code compares every number in it with the figures logged for that disruption and marks any
+number that is not among them.
 
 ## Validation rules
 
@@ -1169,7 +1242,8 @@ does not promote it, and records an `ERROR` quality issue. **Flag** promotes it 
 | Structure | An operation with no machine listed | Flag, and list the work center's machines (`DEFAULTED`) |
 | Scenario | Every `schedule_operation` meets the hard constraints, checked by a validator that is separate from the scheduler | Mark the scenario infeasible and record violations |
 | Scenario | Same inputs, same engine version, same strategy give identical output | Engine test (no randomness, no current time inside the calculation, `ORDER BY` on every query the engine reads) |
-| Agent output | Every number in the agent's reply is one the actions returned | Flag the reply in the UI |
+| Agent output | Every number in a saved investigation summary is one the actions returned for that disruption | Mark the number in the UI |
+| Agent what-if | At most 3 changes per what-if and 20 `MANUAL` scenarios per disruption; every ID exists in this installation | Reject the action call and log a `REJECTED` step |
 
 ## Worked example: an 18-hour supplier delay
 
@@ -1238,8 +1312,9 @@ The sample plant that a judge loads is imported through the same CSV import as a
 | Downtime events | 5 |
 | Shifts | two shifts a day for the horizon |
 
-It must include at least: one multi-level BOM; one component shared by several products; one supplier
-delay that can be entered as a disruption; one machine outage; two competing orders; one work center
+It must include at least: one multi-level BOM; one component shared by several products; two purchase
+order lines from the same supplier that can each be entered as a delay (so a second delay finds the
+first decision as a similar past decision); one machine outage; two competing orders; one work center
 with limited capacity; different customer priorities; a changeover between categories; a subassembly
 order linked to its parent; and an operation with an alternative machine. That is enough to tell a
 material-constrained schedule from a capacity-constrained one.
@@ -1263,3 +1338,6 @@ material-constrained schedule from a capacity-constrained one.
 | 13 | `fact_equipment_capacity` added to the MVP | Capacity must be checked at the machine the scheduler assigns |
 | 14 | `schedule_scenario` gains `parent_scenario_id`, `strategy`, `is_feasible`, and `COMPUTING`/`FAILED` statuses; violations gain `violation_qty` and the `EQUIPMENT`, `SAFETY_STOCK`, `DUE_DATE` types; KPIs defined | Alternatives need a parent to compare with, and status markers replace transactions |
 | 15 | `system_integration_mapping` columns defined; `content_hash` and `started_by` on import batches | Source IDs need a stable mapping; identical files should not import twice |
+| 16 | **v1.2:** `schedule_scenario_change`; `MANUAL` strategy; `AGENT` trigger type | The agent can test a planner's idea, and the engine still decides if it is feasible |
+| 17 | **v1.2:** `system_agent_step`; indexes for similar past decisions | Show the agent's steps; check the numbers in its saved summary; find similar past decisions |
+| 18 | **v1.2:** the number check runs on saved summaries, not on the Rovo chat | Qorren cannot read Rovo's chat replies, so v1.1's "check every number in the reply" could not be built as written |

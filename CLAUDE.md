@@ -26,12 +26,15 @@ it, and update the doc in the same change once agreed.
 - Forge SQL is the primary data store. Jira holds exceptions and actions;
   Confluence holds SOPs, rules, and decision records. Neither is a manufacturing database.
 - The reference model is a generic discrete manufacturing plant, not a feed mill.
-- The data model follows the MVP SQL data dictionary v1.1 in
+- The data model follows the MVP SQL data dictionary v1.2 in
   `docs/data-dictionary.md` (raw, core, analytics, planning, and decision layers).
 - Forge SQL has no foreign keys and no transactions: enforce logical foreign keys
   in application code, and write each statement to be safe on its own.
 - Scheduling feasibility comes from the deterministic optimization engine, never
   from the LLM. Rovo actions that change Jira or Confluence need human approval.
+- The Rovo agent investigates and proposes; the planner approves. It has memory (similar past
+  decisions, scored in code), tests what-ifs that only the engine's validator can call feasible (at
+  most 3 tries), and every action call is logged and shown. No multi-model orchestration.
 - The repo is all rights reserved (no open source license).
 
 ## Forge AI development toolkit (use it, don't work from memory)

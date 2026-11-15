@@ -40,7 +40,7 @@ the authority; this is a working summary.
 
 | Requirement | Status | How Qorren meets it | Phase |
 | --- | --- | --- | --- |
-| Demonstration video under 5 minutes | Not started | Storyboard in [build-plan.md](build-plan.md), aiming for about 3:30 | 6 |
+| Demonstration video under 5 minutes | Not started | Storyboard in [build-plan.md](build-plan.md), aiming for about 3:50 | 6 |
 | Video shows the project working on the platform it was built for | Not started | Recorded on the production install in Jira and Confluence | 6 |
 | Video public on YouTube, linked on the form | Not started | | 6 |
 | No third-party trademarks, copyrighted music or other material without permission | Not started | No music or only licensed music; fictional plant, products and suppliers | 6 |
@@ -63,17 +63,17 @@ the authority; this is a working summary.
 
 | Criterion | What the rules ask | Status | How Qorren answers it |
 | --- | --- | --- | --- |
-| Technological Implementation | A genuine, working, non-trivial implementation when tested, not a shallow wrapper or a single hard-coded demo path | Not started | A real data model (56 tables, five layers), a deterministic engine with a separate validator, any disruption with any numbers through the effect overlay, sample data loaded through the normal import, determinism and random-disruption tests |
+| Technological Implementation | A genuine, working, non-trivial implementation when tested, not a shallow wrapper or a single hard-coded demo path | Not started | A real data model (58 tables, five layers), a deterministic engine with a separate validator, any disruption with any numbers through the effect overlay, sample data loaded through the normal import, determinism and random-disruption tests |
 | Design | A complete, coherent product experience, not a technical proof of concept | Not started | One flow from report to decision to follow-up, inside Jira; setup on a fresh site; empty and loading states; UI Kit so it looks like Atlassian |
 | Potential Impact | A credible, specific case for a real problem and audience, and a solution that addresses it as shown | In progress | Production planners rescheduling after a supplier delay, an outage, a quality hold or a priority change; the worked example shows the trade-off and the follow-up |
-| Innovation / Idea | Creative and novel; differs from existing concepts | In progress | Not another scheduler: a coordination layer where an engine proves feasibility, an agent explains it with evidence, and people approve every change ([concept.md](concept.md), Positioning) |
+| Innovation / Idea | Creative and novel; differs from existing concepts | In progress | Not another scheduler: a coordination layer where an engine proves feasibility, an agent explores what-ifs that the engine checks and remembers past decisions, and people approve every change ([concept.md](concept.md), Positioning) |
 | Presentation | The video shows it working end to end; the pitch says what, who and why; easy to follow | Not started | Storyboard in [build-plan.md](build-plan.md) |
 
 ## Bonus prizes
 
 | Prize | Eligibility in the rules | Status | Qorren's plan | Phase |
 | --- | --- | --- | --- | --- |
-| Best Agents (Rovo / assignable agents) | A Forge app with `rovo:agent`, `rovo:agentConnector`, or reusable `rovo:skill` and `rovo:action` modules other agents can call | Not started | **Core.** The "Qorren planner" `rovo:agent` and six `action` modules, reusable by other agents | 4 |
+| Best Agents (Rovo / assignable agents) | A Forge app with `rovo:agent`, `rovo:agentConnector`, or reusable `rovo:skill` and `rovo:action` modules other agents can call | Not started | **Core.** The "Qorren planner" `rovo:agent` and nine `action` modules, reusable by other agents: memory of similar past decisions, a what-if loop checked by the engine, and visible steps | 4 |
 | Best apps with Teamwork Graph integration | Connects data into the graph and/or consumes data from the Teamwork Graph API | Not started | **Core.** Reads related issues, pages and people for a disruption through the Teamwork Graph API. Stretch: a `graph:connector` for orders and work centers | 4 |
 | Best app with Atlassian MCP | A Forge app exposing tools through the Atlassian MCP server with `rovo:mcp` (optionally with skill.md files) | Not started | **Stretch.** `rovo:mcp` exposing the read actions | 5 |
 | Best Marketplace published app | Published to Marketplace or submitted for listing | Not planned | A Jira plus Confluence app can only be listed as paid; not worth the time before the deadline | — |
@@ -84,7 +84,11 @@ Things judges did not ask for, built because they make Qorren trustworthy:
 
 | Item | Status | Where |
 | --- | --- | --- |
-| Evidence references on every figure, and a code check on the agent's numbers | Not started | [data-dictionary.md](data-dictionary.md), Evidence references |
+| Evidence references on every figure, and a code check on the numbers in the agent's saved summary | Not started | [data-dictionary.md](data-dictionary.md), Evidence references |
+| Memory of similar past decisions, scored in code | Not started | [data-dictionary.md](data-dictionary.md), Calculations |
+| What-if loop with the engine's validator as the checker | Not started | [architecture.md](architecture.md), Rovo agent and actions |
+| The agent's steps shown beside its summary | Not started | [architecture.md](architecture.md), Rovo agent and actions |
+| A fixed agent test set run before every agent change | Not started | [build-plan.md](build-plan.md), Phase 4 |
 | Full lineage from import batch to decision | Not started | [data-dictionary.md](data-dictionary.md), System and lineage tables |
 | Data quality issues shown per import row | Not started | [data-dictionary.md](data-dictionary.md), Validation rules |
 | Validator separate from the scheduler | Not started | [architecture.md](architecture.md), Engine |
