@@ -23,7 +23,7 @@ New to Atlassian? Three terms used throughout:
 | App | `qorren`, registered with `forge create` on Nov 15 (blank template, files in `app/`). App ID is in `app/manifest.yml` |
 | Manifest (Phase 1) | Jira required, Confluence optional; `jira:globalPage`, `jira:adminPage`, `sql`, a lifecycle `trigger`, a `consumer` on the `qorren-jobs` queue (900-second timeout), a spike `rovo:agent` with one `action`; scopes `storage:app` and, for the Teamwork Graph spike, `read:graph:user:atlassian`, `read:graph:issue:jira` and `read:graph:page:confluence`. Code in TypeScript, UI Kit only |
 | Forge terms | Accepted by `forge create --accept-terms` on Nov 15, with Pim's approval. They include agreeing to be billed for usage beyond the free allowance |
-| Deployed | Development environment, version 3.2.0 (PR #13's branch, Phase 2), deployed Nov 15 with Pim's go-ahead; a minor version, so both installs updated without a reinstall. Version 3.0.0 was the major version for the read:graph scopes. Installed in Jira on qorren-dev and on the demo site, both upgraded with `forge install --upgrade`. Staging and production: nothing yet |
+| Deployed | Development environment, version 3.3.0 or later (PR #14's branch, Phase 3), deployed Nov 15 with Pim's go-ahead; version 3.2.0 was Phase 2 (PR #13); a minor version, so both installs updated without a reinstall. Version 3.0.0 was the major version for the read:graph scopes. Installed in Jira on qorren-dev and on the demo site, both upgraded with `forge install --upgrade`. Staging and production: nothing yet |
 | Runtime in the manifest | `nodejs24.x`, 256 MB, arm64 (from the template) |
 | Forge CLI | 15.1.0 (the current release on Nov 15) |
 | Node.js | 24 in the repo (`.nvmrc`, and `engines` in `app/package.json`), matching the `nodejs24.x` runtime; chosen by Pim on Nov 15. Pim's PC has 24.22.0. The cloud sessions still have 22.23.4, so `npm ci` there prints an `EBADENGINE` warning, which is harmless |
@@ -156,6 +156,8 @@ Confluence optional; see [architecture.md](architecture.md)).
 | 2026-11-15 | `forge lint`, then `NODE_USE_ENV_PROXY=1 forge deploy -e development --non-interactive` of PR #13 (Phase 2) | No lint issues. Version 3.2.0, a minor version; `forge install list` showed both installs up to date with no reinstall |
 | 2026-11-15 | Phase 2 on qorren-dev, tried by Pim: the Qorren page, then Qorren admin > **Load sample plant**, then the Qorren page again | Before loading, the page showed "No plant data yet". The job was queued at 11:17:51Z, started at 11:17:52 and finished at 11:17:58 (**about 6 seconds**): all 18 files `IMPORTED`, every row accepted (1/1 plant to 5/5 downtime; 30 orders, 91 order operations). The page then listed the Sample Pump Plant with 30 production orders, 30 items, 10 machines in 5 work centers and 15 purchase order lines, open orders first by due date and priority, and the parent order each feeds |
 | 2026-11-15 | Phase 3 scenario runs against a local TiDB v8.5 (`QORREN_TIDB_URL=... npm test`, `app/test/integration/planning.test.ts`): the sample plant loaded through the real import, the worked example's delay recorded and computed by the job code | 10 tests pass. The SQL-read plant gives the same KPIs as the CSV files for every strategy. A run killed after 60 statements shows nothing; the retry gives 5 completed runs with 91 operations and 8 KPIs each; a re-delivered event computes nothing. B ranks first. The index migrations v059 to v065 run twice without error. On Forge it still needs a deploy |
+| 2026-11-15 | `NODE_USE_ENV_PROXY=1 forge deploy -e development --non-interactive` of PR #14 (Phase 3), with Pim's go-ahead | `forge lint` no issues. Version 3.3.0, a minor version; `forge install list` showed both installs up to date. Opening the Qorren page queued the migration (12:31:08Z), which finished on attempt 1 with **7 applied** (the indexes v059 to v065) in under 5 seconds |
+| 2026-11-15 | Phase 3 on qorren-dev, tried by Pim: Disruptions > Record a disruption, POL-3001 1,080 minutes late | The engine run for the 5 scenarios took **5.5 seconds** (`Engine run finished: 5 scenario(s) computed in 5481 ms`), far inside the consumer's 900 s. The page showed Computing, then the disrupted plan infeasible (1 error, 1 warning), **B ranked first** and recommended, C, A and D below, and MO-1002 at high risk. A what-if from "Try a change" computed in 1.8 seconds |
 
 ## Spikes to run in Phase 1
 
@@ -224,8 +226,8 @@ Checked in the developer console at the end of each phase from Phase 2 on.
       by `import_batch_id`, raw BOM and routing headers by `source_record_id`. Needs a migration and a
       data dictionary change
 - [ ] The integration tests (`app/test/integration/`) need a local TiDB; CI does not run them yet
-- [ ] Phase 3 on qorren-dev (needs Pim's go-ahead): deploy, then time the 30-order run in `forge logs` and do the
-      worked example by hand on the Disruptions tab, ending with B ranked first
+- [x] Phase 3 on qorren-dev (Pim's go-ahead, Nov 15): the 5-scenario run took 5.5 seconds, and Pim did the worked
+      example by hand, ending with B ranked first (Verified)
 - [ ] Remove `app/src/spikes/` platform check once the Phase 3 run time is measured on qorren-dev (the
       Teamwork Graph check stays until Phase 4 replaces it)
 - [x] Rovo: not on qorren-dev; the demo site has it (lesson 16)

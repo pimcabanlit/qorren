@@ -39,15 +39,22 @@ describe('ranking', () => {
 
   it('writes the recommendation from the KPIs, against the disrupted plan', () => {
     const best = option('b', 'EARLIEST_DUE_DATE', { LATE_ORDERS: 0, OPS_MOVED: 2 });
-    const rec = recommend([best, option('a', 'KEEP_SEQUENCE', { LATE_ORDERS: 1 })], kpis({ LATE_ORDERS: 1 }))!;
+    const rec = recommend([best, option('a', 'KEEP_SEQUENCE', { LATE_ORDERS: 1 })], { kpis: kpis({ LATE_ORDERS: 1 }), errors: 0, warnings: 1 })!;
     expect(rec.type).toBe('RESCHEDULE');
     expect(rec.description).toBe(
-      'b is the best feasible option: 0 late orders, 0 minutes of total lateness, 0 below safety stock, 2 operations moved (against 1 late order in the disrupted plan). It ranks first of 2 feasible options.',
+      'b is the best feasible option: 0 late orders, 0 minutes of total lateness, 0 below safety stock, 2 operations moved. It ranks first of 2 feasible options. ' +
+        'The disrupted plan has 1 late order, 0 minutes of total lateness, 0 below safety stock, 0 operations moved.',
     );
     expect(rec.expectedImpact.LATE_ORDERS).toEqual({ value: '0', parent: '1', change: '-1' });
     expect(rec.expectedImpact.OPS_MOVED).toEqual({ value: '2', parent: '0', change: '+2' });
-    expect(recommend([option('d', 'REASSIGN_EQUIPMENT', {})], kpis({}))!.type).toBe('REALLOCATE');
-    expect(recommend([], kpis({}))).toBeNull();
+    expect(recommend([option('d', 'REASSIGN_EQUIPMENT', {})], { kpis: kpis({}), errors: 0, warnings: 0 })!.type).toBe('REALLOCATE');
+    expect(recommend([], { kpis: kpis({}), errors: 0, warnings: 0 })).toBeNull();
+  });
+
+  it('says what breaks in an infeasible disrupted plan, whose KPIs can look fine', () => {
+    const rec = recommend([option('b', 'EARLIEST_DUE_DATE', {})], { kpis: kpis({}), errors: 1, warnings: 1 })!;
+    expect(rec.description).toMatch(/It is the only feasible option\. The disrupted plan cannot run as it is: 1 error, 1 warning\.$/);
+    expect(recommend([option('b', 'EARLIEST_DUE_DATE', {})], { kpis: kpis({}), errors: 2, warnings: 0 })!.description).toMatch(/: 2 errors\.$/);
   });
 });
 

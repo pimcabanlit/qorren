@@ -51,20 +51,38 @@ const KPI_WORDS: Array<[KpiName, (v: string) => string]> = [
 ];
 
 /** The recommendation for the best feasible scenario, or null when none is feasible. */
-export function recommend(ranked: Rankable[], parent: Kpis): Recommendation | null {
+/** The disrupted plan as the recommendation compares with it: its KPIs and how many rules it breaks. */
+export interface DisruptedPlan {
+  kpis: Kpis;
+  errors: number;
+  warnings: number;
+}
+
+export function recommend(ranked: Rankable[], disrupted: DisruptedPlan): Recommendation | null {
   const best = ranked[0];
   if (!best) return null;
+  const parent = disrupted.kpis;
   const type: RecommendationType = best.strategy === 'REASSIGN_EQUIPMENT' ? 'REALLOCATE' : 'RESCHEDULE';
-  const figures = KPI_WORDS.map(([k, words]) => words(qtyText(best.kpis[k]))).join(', ');
-  const before = `${qtyText(parent.LATE_ORDERS)} late order${qtyText(parent.LATE_ORDERS) === '1' ? '' : 's'} in the disrupted plan`;
+  const figures = figuresOf(best.kpis);
+  const count = (n: number, word: string) => `${n.toLocaleString('en-US')} ${word}${n === 1 ? '' : 's'}`;
+  // An infeasible plan's KPIs can look fine (it keeps every start time), so name what breaks instead.
+  const before =
+    disrupted.errors > 0
+      ? `The disrupted plan cannot run as it is: ${[count(disrupted.errors, 'error'), ...(disrupted.warnings > 0 ? [count(disrupted.warnings, 'warning')] : [])].join(', ')}.`
+      : `The disrupted plan has ${figuresOf(parent)}.`;
   const others = ranked.length - 1;
   const description =
-    `${best.name} is the best feasible option: ${figures} (against ${before}). ` +
-    (others > 0 ? `It ranks first of ${ranked.length} feasible options.` : 'It is the only feasible option.');
+    `${best.name} is the best feasible option: ${figures}. ` +
+    (others > 0 ? `It ranks first of ${ranked.length} feasible options. ` : 'It is the only feasible option. ') +
+    before;
   const expectedImpact = Object.fromEntries(
     (Object.keys(best.kpis) as KpiName[]).map((k) => [k, { value: qtyText(best.kpis[k]), parent: qtyText(parent[k]), change: signed(best.kpis[k] - parent[k]) }]),
   ) as Recommendation['expectedImpact'];
   return { scenarioId: best.scenarioId, type, description, expectedImpact };
+}
+
+function figuresOf(k: Kpis): string {
+  return KPI_WORDS.map(([name, words]) => words(qtyText(k[name]))).join(', ');
 }
 
 function signed(v: bigint): string {

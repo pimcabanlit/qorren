@@ -101,10 +101,10 @@ done when every task in it is.
 
 ### Phase 3: The engine (Sun Nov 22 to Tue Dec 1)
 
-**Status (Nov 15):** built and tested locally, in review. Tasks 1 to 4 and 7 are met by unit tests
+**Status (Nov 15):** every task is met; the PR is in review. Tasks 1 to 4 and 7 are met by unit tests
 (`app/test/engine/`), and task 5's "killed halfway" by an integration test on a local TiDB
-(`app/test/integration/planning.test.ts`). Still to show on qorren-dev after the deploy: the 30-order run
-time (task 5) and the worked example by hand in the UI (task 6). Two choices made while building, for
+(`app/test/integration/planning.test.ts`). On qorren-dev the 5-scenario run took 5.5 seconds (task 5), and
+Pim did the worked example by hand, ending with B ranked first (task 6). Two choices made while building, for
 review: ties in the ranking break by strategy order before scenario ID, so the sample plant's
 EDD-and-priority tie always ranks B first; and an order not finished in the horizon counts as late.
 

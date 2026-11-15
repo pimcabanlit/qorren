@@ -140,6 +140,8 @@ describe.skipIf(!TIDB_URL)('scenario runs against TiDB', () => {
     expect(kpi(d, 'B · Earliest due date first', 'LATE_ORDERS')).toBe('0');
     expect(d.recommendation?.scenarioId).toBe(d.scenarios[1].scenarioId);
     expect(d.recommendation?.description).toMatch(/^B · Earliest due date first is the best feasible option: 0 late orders/);
+    // The disrupted plan keeps every start, so its KPIs look fine: the text says what breaks instead.
+    expect(d.recommendation?.description).toMatch(/The disrupted plan cannot run as it is: 1 error, 1 warning\.$/);
     expect(await count('schedule_recommendation', "status = 'PROPOSED'")).toBe(1);
   });
 

@@ -592,7 +592,13 @@ export async function refreshRecommendation(execute: Execute, disruptionId: stri
   if (best && current.length === 1 && text(current[0].scenario_id) === best.scenarioId) return;
   let keep: string | null = null;
   if (best && parent) {
-    const rec = recommend(ranked, parent.kpis)!;
+    const counts = await select<Row>(
+      execute,
+      'SELECT severity, COUNT(*) AS n FROM schedule_constraint_violation WHERE scenario_id = ? GROUP BY severity ORDER BY severity',
+      [text(root.scenario_id)],
+    );
+    const countOf = (severity: string) => Number(counts.find((c) => text(c.severity) === severity)?.n ?? 0);
+    const rec = recommend(ranked, { kpis: parent.kpis, errors: countOf('ERROR'), warnings: countOf('WARNING') })!;
     keep = newId();
     const evidence = KPI_NAMES.map((k) => ({
       figure: k,
