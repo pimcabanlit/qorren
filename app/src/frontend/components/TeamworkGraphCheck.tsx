@@ -9,6 +9,7 @@ import {
   ECHO_QUERY,
   USER_WORK_QUERY,
   errorMessages,
+  readUserWork,
   summariseUserWork,
   userAri,
   type UserWorkSummary,
@@ -58,11 +59,14 @@ export const TeamworkGraphCheck = () => {
       await timed('Your recent work (curated query)', async () => {
         const context = await view.getContext();
         if (!context.accountId) throw new Error('No signed-in account in the page context');
-        const { data, errors } = await requestTeamworkGraph(USER_WORK_QUERY, { userId: userAri(context.accountId) });
-        const summary = summariseUserWork(data);
+        const { data, errors, pages } = await readUserWork(
+          (variables) => requestTeamworkGraph(USER_WORK_QUERY, variables),
+          userAri(context.accountId),
+        );
         const messages = errorMessages(errors);
-        if (messages.length && !data?.atlassianUserWorkQuery) throw new Error(messages.join(' | '));
-        return describe(summary) + (messages.length ? ` Partial errors: ${messages.join(' | ')}` : '');
+        if (messages.length && !data) throw new Error(messages.join(' | '));
+        const read = `Read ${pages} page${pages === 1 ? '' : 's'}: `;
+        return read + describe(summariseUserWork(data)) + (messages.length ? ` Partial errors: ${messages.join(' | ')}` : '');
       }),
     );
     for (const result of next) {

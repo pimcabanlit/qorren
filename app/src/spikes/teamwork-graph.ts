@@ -11,10 +11,10 @@ export const ECHO_QUERY = 'query qorren_echo { echo(myString: "qorren") }';
 /**
  * The curated atlassianUserWorkQuery: recent work of one user across products. Only Jira work items and
  * Confluence pages are selected, matching the read:graph scopes in the manifest; other types come back
- * with just their type name.
+ * with just their type name. A page holds at most 25 rows, so the check reads up to USER_WORK_PAGES.
  */
-export const USER_WORK_QUERY = `query qorren_userWork($userId: ID!) {
-  atlassianUserWorkQuery(userId: $userId, first: 25) {
+export const USER_WORK_QUERY = `query qorren_userWork($userId: ID!, $after: String) {
+  atlassianUserWorkQuery(userId: $userId, first: 25, after: $after) {
     edges {
       node {
         __typename
@@ -22,9 +22,12 @@ export const USER_WORK_QUERY = `query qorren_userWork($userId: ID!) {
         ... on ConfluencePage { title }
       }
     }
-    pageInfo { hasNextPage }
+    pageInfo { hasNextPage endCursor }
   }
 }`;
+
+/** How many pages of 25 the check reads: other types, such as projects, can fill the first page. */
+export const USER_WORK_PAGES = 4;
 
 /** The Teamwork Graph ARI of an Atlassian account. */
 export function userAri(accountId: string): string {
@@ -79,6 +82,44 @@ export function summariseUserWork(data: Record<string, unknown> | null | undefin
     }
   }
   return summary;
+}
+
+type WorkConnection = {
+  edges?: Array<{ node?: WorkNode } | null>;
+  pageInfo?: { hasNextPage?: boolean; endCursor?: string | null };
+} | null;
+
+type GraphResult = { data?: Record<string, unknown> | null; errors?: Array<Record<string, unknown>> };
+
+/**
+ * Reads up to `maxPages` pages of atlassianUserWorkQuery through `request` and returns them as one
+ * result, in the shape summariseUserWork reads. Stops early when there are no more pages.
+ */
+export async function readUserWork(
+  request: (variables: Record<string, unknown>) => Promise<GraphResult>,
+  userId: string,
+  maxPages = USER_WORK_PAGES,
+): Promise<{ data: Record<string, unknown> | null; errors: Array<Record<string, unknown>>; pages: number }> {
+  const edges: Array<{ node?: WorkNode } | null> = [];
+  const errors: Array<Record<string, unknown>> = [];
+  let after: string | null | undefined;
+  let hasNextPage = false;
+  let pages = 0;
+  let gotData = false;
+  while (pages < maxPages) {
+    const result = await request({ userId, after: after ?? null });
+    pages += 1;
+    errors.push(...(result.errors ?? []));
+    const connection = result.data?.atlassianUserWorkQuery as WorkConnection | undefined;
+    if (!connection) break;
+    gotData = true;
+    edges.push(...(connection.edges ?? []));
+    hasNextPage = connection.pageInfo?.hasNextPage ?? false;
+    after = connection.pageInfo?.endCursor;
+    if (!hasNextPage || !after) break;
+  }
+  const data = gotData ? { atlassianUserWorkQuery: { edges, pageInfo: { hasNextPage } } } : null;
+  return { data, errors, pages };
 }
 
 /** The messages of GraphQL errors, shortened for display. */
