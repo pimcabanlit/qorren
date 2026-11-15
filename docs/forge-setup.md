@@ -20,8 +20,9 @@ New to Atlassian? Three terms used throughout:
 | Developer Space | **Qorren** (in the developer console). Pim is admin and billing admin |
 | Development site | `qorren-dev.atlassian.net` (free cloud developer site with Jira and Confluence) |
 | App | `qorren`, registered with `forge create` on Nov 15 (blank template, files in `app/`). App ID is in `app/manifest.yml` |
+| Manifest (Phase 1) | Jira required, Confluence optional; `jira:globalPage`, `jira:adminPage`, `sql`, a lifecycle `trigger`, a `consumer` on the `qorren-jobs` queue (900-second timeout); one scope, `storage:app`. Code in TypeScript, UI Kit only |
 | Forge terms | Accepted by `forge create --accept-terms` on Nov 15, with Pim's approval. They include agreeing to be billed for usage beyond the free allowance |
-| Deployed | Nothing yet. No environment has a deploy and no site has an install |
+| Deployed | Nothing yet. No environment has a deploy and no site has an install. The first deploy and install wait for Pim's go-ahead |
 | Runtime in the manifest | `nodejs24.x`, 256 MB, arm64 (from the template) |
 | Forge CLI | 15.1.0 (the current release on Nov 15) |
 | Node.js | 22 in the repo (`.nvmrc`); 22.23.4 in the cloud sessions |
@@ -99,10 +100,15 @@ forge create --template blank --developer-space-id <space id> --accept-terms -d 
 
 ```
 cd app
+npm ci                               # the deploy bundles from node_modules
+npm run check                        # lint, type check, unit tests
 forge lint
-forge deploy -e development
-forge install -e development --site qorren-dev.atlassian.net --product jira
+forge deploy -e development --non-interactive
+forge install -e development --site qorren-dev.atlassian.net --product jira --non-interactive
 ```
+
+The first install asks the installing admin to allow the `storage:app` scope and creates the Forge SQL
+database. Opening Jira > Apps > Qorren then shows "Setting up" for about three minutes.
 
 Confluence is then connected to the same installation from the site (Jira is the required product,
 Confluence optional; see [architecture.md](architecture.md)).
@@ -123,6 +129,9 @@ Confluence optional; see [architecture.md](architecture.md)).
 | 2026-11-15 | Forge MCP `list-ui-kit-components` from the desktop | 106 components returned |
 | 2026-11-15 | Design System MCP `ads_search_icons` | Answered |
 | 2026-11-15 | Cloud session: 7 Forge skills and the `forge` MCP server | Connected |
+| 2026-11-15 | `forge lint` on the Phase 1 manifest | No issues found |
+| 2026-11-15 | The 58 migrations through the real `migrationRunner` code against a local TiDB v8.5 (Docker), with a stand-in for the Forge SQL client | 58 tables created with 60 DDL requests (58 plus 2 of `migrationRunner`'s own); a second run applied nothing with 2 requests; running every statement again directly also succeeded. On Forge, at 25 DDL a minute, expect about 3 minutes |
+| 2026-11-15 | `INSERT ... ON DUPLICATE KEY UPDATE` on the same local TiDB | Works on TiDB. Whether the Forge SQL query policy allows it is still the Phase 1 spike, which needs a deploy |
 
 ## Spikes to run in Phase 1
 
@@ -150,6 +159,9 @@ Each answer goes in the table above with the command or code used.
 | 8 | On the desktop app, `/mcp` opened a connectors page instead of a list | The desktop app handles `/mcp` differently from the terminal | Check servers from the connectors page |
 | 9 | Forge MCP tools seemed missing at the start of a session | MCP servers connect a little after the session starts, and their tools are loaded on demand | Look them up with ToolSearch before concluding they are absent |
 | 10 | `forge` not found in a new cloud session (Nov 15) | The setup script installs the plugin, not the CLI | Add `npm install -g @forge/cli@15.1.0` to the setup script (follow-up) |
+| 11 | `forge lint` failed with "Not logged in" without the token variables | Lint needs a signed-in CLI | CI does not run `forge lint` (it has no secrets, by design); run it locally after every manifest change |
+| 12 | Polling `migrationRunner.list()` from a screen would slow the first install | `list()` goes through the DDL API, which shares the 25-a-minute allowance with the migration itself | Screens count tables with `SHOW TABLES` (allowed by the query policy); completion comes from the setup record in KVS |
+| 13 | A table added in a minor version would never be created | `avi:forge:upgraded:app` is only sent for major versions | Setup is complete only when the last migration of the running version has run; otherwise the screens queue the migration (see architecture.md, Schema migrations) |
 
 ## Observed cost
 
@@ -169,6 +181,6 @@ Checked in the developer console at the end of each phase from Phase 2 on.
 - [ ] First deploy and install on qorren-dev (needs Pim's go-ahead)
 - [ ] A second, clean site for the fresh-install test
 - [ ] Production deploy and the sharing link (needs Pim's go-ahead)
-- [ ] CI workflow for lint, type check and tests (never deploys)
+- [x] CI workflow for lint, type check and tests (never deploys): `.github/workflows/ci.yml`
 - [ ] Billing details in the Developer Space checked before the first deploy
 - [ ] The API token expires after Feb 3, 2027; revoke it once judging ends

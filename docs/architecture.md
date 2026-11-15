@@ -120,12 +120,12 @@ The worked example in the data dictionary, step by step: purchase order line `PO
 | Admin page | `jira:adminPage` (UI Kit) | Setup status, Jira project setup, Confluence space link, sample plant, import, settings |
 | Resolvers | `function` behind each UI module | Short reads and confirmed writes; 25-second limit. Never run the engine |
 | Queue and consumer | `@forge/events` queue, `consumer` module | Background jobs: schema migrations, imports, raw-to-core, engine runs. Up to 900 seconds with `timeoutSeconds` |
-| Lifecycle trigger | `trigger` on `avi:forge:installed:app` and `avi:forge:upgraded:app` | Queues the schema migration; retries with back-off if permissions are not ready |
+| Lifecycle trigger | `trigger` on `avi:forge:installed:app` and `avi:forge:upgraded:app` | Queues the schema migration; retries with back-off if the queue push fails |
 | Engine | TypeScript modules in `app/src/engine/`, no Forge imports | Analytics, overlay, scheduler, validator, KPIs, ranking. Pure functions over plain data, so they run in unit tests |
 | Data access | `@forge/sql` with `sql.prepare(...).bindParams(...)` | The only place SQL is written. Bound parameters only; logical foreign keys checked here |
 | Rovo agent | `rovo:agent` | "Qorren planner": investigates disruptions and explains options through the actions below |
 | Rovo actions | `action` modules | Read engine output, queue runs, prepare forms. None writes to Jira or Confluence |
-| Settings | Forge KVS | Risk thresholds, ranking weights, Jira project and space mapping |
+| Settings | Forge KVS (`storage:app` scope) | The setup record (see Schema migrations); later risk thresholds, ranking weights, Jira project and space mapping |
 
 UI Kit only: every component comes from `@forge/react` (tables are `DynamicTable`), per `app/AGENTS.md`.
 
@@ -141,12 +141,33 @@ calculation run that produced it. Details: [data-dictionary.md](data-dictionary.
 
 ### Schema migrations
 
-All DDL lives in one ordered list run by `migrationRunner`, from the consumer, on install and on every
-upgrade. Statements are idempotent (`CREATE TABLE IF NOT EXISTS`, indexes declared inside
-`CREATE TABLE`). Forge allows 25 DDL statements a minute, so the first install takes two to three minutes
-for 58 tables; every screen shows "Setting up" until the migration reports done. Destructive changes
-(drop, narrowing a type, rename) need a stated way back in the PR. Adding the `sql` module to an app
-that is already installed is a major version, so it goes in from the first deploy.
+All DDL lives in one ordered list (`app/src/db/migrations.ts`, one `CREATE TABLE IF NOT EXISTS` per
+table, indexes declared inside it) run by `migrationRunner`, from the consumer. A unit test checks every
+table, column, type, key and index in that list against the data dictionary. Forge allows 25 DDL
+statements a minute and `migrationRunner` adds two of its own, so the first install takes about three
+minutes for 58 tables. A migration is never edited once deployed: a change is a new migration at the end
+of the list. Destructive changes (drop, narrowing a type, rename) need a stated way back in the PR.
+Adding the `sql` module to an app that is already installed is a major version, so it goes in from the
+first deploy.
+
+How a run starts and how the screens know it finished:
+
+1. The lifecycle trigger queues a `MIGRATE_SCHEMA` job on install and on major-version upgrades
+   (`avi:forge:upgraded:app` is not sent for minor versions). Every push uses one concurrency key with a
+   limit of 1, so two migrations never run at once.
+2. The consumer runs `migrationRunner`, retrying every 20 seconds for up to 11 minutes while the DDL
+   limit catches up; each attempt resumes where the last stopped. If the run still fails, it asks the
+   platform to retry the event (at most 3 times), then records the error.
+3. A small setup record in KVS (written only by the consumer, apart from the time a job was queued)
+   holds the name of the last migration a finished run applied. Setup is complete when that equals the
+   last migration of the running version, so a minor version that adds a migration shows "Setting up"
+   again.
+4. Every screen asks for the setup status first. While setup is unfinished it shows "Setting up" with
+   the tables created so far (from `SHOW TABLES`, which unlike `migrationRunner.list()` does not use the
+   DDL allowance) and checks again every 10 seconds. If nothing has been queued for 16 minutes (longer
+   than any run), the status call queues the migration itself, which covers a missed install event and
+   minor-version upgrades. If setup failed, the screens say so and the admin page offers "Run setup
+   again".
 
 ### Import and raw-to-core
 
@@ -311,7 +332,7 @@ manufacturing objects into the graph with a `graph:connector` is a stretch goal.
 
 | Job | Started by | Notes |
 | --- | --- | --- |
-| Schema migration | Lifecycle trigger, or the admin page if it failed | Idempotent; resumes where it stopped |
+| Schema migration | Lifecycle trigger; a screen's status check if nothing is queued; the admin page if it failed | Idempotent; resumes where it stopped; one at a time |
 | Import, raw-to-core | Admin upload or sample plant button | One batch at a time per installation |
 | Engine run | Saving a disruption, the `run-scenarios` action, or "Recompute" | One calculation run per scenario set; failed runs are marked `FAILED` and never read |
 
@@ -354,7 +375,7 @@ Forge charges per app per month beyond a free allowance; usage past it is billed
 | --- | --- | --- |
 | Function compute | 200,000 GB-seconds | Small: at 256 MB, that is about 220 hours of function time |
 | Forge SQL | 1 hour of compute, 100,000 requests, 730 GB-hours of storage | The one to watch: multi-row inserts and one read per table per run keep requests low |
-| KVS | 0.1 GB read, 0.1 GB written | Settings only |
+| KVS | 0.1 GB read, 0.1 GB written | Settings and the setup record only |
 | Logs | 1 GB | No row-level logging; never log a full Forge context |
 | LLM | No free allowance | Not used: the agent runs on Rovo, which uses the site's Rovo credits, not Qorren's |
 
