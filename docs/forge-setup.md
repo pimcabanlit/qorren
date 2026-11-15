@@ -147,6 +147,7 @@ Confluence optional; see [architecture.md](architecture.md)).
 | 2026-11-15 | Spike: platform check on qorren-dev (admin page > Run platform checks, `forge logs -e development`) | All 8 steps ok. **`INSERT ... ON DUPLICATE KEY UPDATE` is allowed** by the query policy (119 ms). An engine-sized run's SQL took **519 ms**: 30 orders written (39 ms), read and planned (81 ms), 150 operations written in multi-row inserts of 50 with a scenario and a KPI (359 ms), read back by index (40 ms). The consumer then stayed busy for 180 s with 12 SQL calls, the last 181 s into the job. 183 test rows deleted |
 | 2026-11-15 | `rovo.isEnabled()` on the Qorren admin page | **false**, although admin shows Rovo for the organisation with no app blocked. To be resolved with Pim before the agent can be tried |
 | 2026-11-15 | `forge site provision`, then `forge install -e development --site one-atlas-cfcv.atlassian.net --product jira` | Demo site active (expires 2027-02-13). Second fresh install: the installed trigger queued the migration at 08:29:19Z and it finished at 08:29:43 on attempt 1, 58 applied (**23 seconds**) |
+| 2026-11-15 | Spike: Rovo agent on the demo site, tried by Pim (Ask Rovo > Qorren (spike) > "Is Qorren set up on this site?") | The admin page shows "Rovo on this site: on". The agent called the action (`[qorren-rovo] Action get-qorren-setup-status called` at 08:33:44Z) and answered that all 58 tables are ready and no plant data is loaded. Rovo also suggested follow-up questions |
 
 ## Spikes to run in Phase 1
 
@@ -167,7 +168,7 @@ raw Cypher.
 | Does the Forge SQL query policy allow `INSERT ... ON DUPLICATE KEY UPDATE`? **Answered: yes** (Verified) | Raw-to-core upserts; otherwise `SELECT` then `INSERT` or `UPDATE` |
 | How long does `migrationRunner` take for all 58 tables on a fresh install? **Answered: 34 seconds** (Verified) | The "Setting up" state, and the judge's first impression |
 | How long does a 30-order engine run take in a consumer, with its SQL reads and writes? **Answered: about half a second of SQL; a consumer ran 3 minutes with SQL throughout** (Verified). One job is enough | Whether one job is enough or each strategy needs its own |
-| Is Rovo activated on qorren-dev, and does a minimal agent with one action answer? **Open**: Rovo is available to the organisation, but `rovo.isEnabled()` says false on the site (Verified) | The Best Agents prize and the demo |
+| Is Rovo activated on qorren-dev, and does a minimal agent with one action answer? **Answered**: not on qorren-dev (lesson 16); on the demo site it is, and the agent called its action and answered (Verified) | The Best Agents prize and the demo |
 | From a Jira install, what does the Teamwork Graph API return for an issue and a page, and does it need an org admin step? | The Teamwork Graph prize, and the setup instructions |
 
 ## Lessons learned
@@ -189,7 +190,7 @@ raw Cypher.
 | 13 | A table added in a minor version would never be created | `avi:forge:upgraded:app` is only sent for major versions | Setup is complete only when the last migration of the running version has run; otherwise the screens queue the migration (see architecture.md, Schema migrations) |
 | 14 | `forge deploy` failed: "TypeScript emitted no output for src/index.ts" | Forge bundles with `ts-loader`, which obeys `noEmit` in `tsconfig.json` | Keep `noEmit` out of `tsconfig.json`; the `typecheck` script passes `--noEmit` itself |
 | 15 | `forge deploy` failed in a cloud session: `getaddrinfo ENOTFOUND forge-node-runtime.prod-east...` | The packager fetches the runtime wrapper with Node's plain `https` module, which ignores the session proxy, and the host was not on the allowlist | Allowed the host (Network access, above) and ran the deploy with `NODE_USE_ENV_PROXY=1` (Node 22.21 or later) so Node uses the proxy |
-| 16 | `rovo.isEnabled()` false on qorren-dev, and no "Ask Rovo" button in Jira, although admin > AI and Rovo shows the organisation with no app blocked | The free developer site doesn't have Rovo switched on for its Jira | `forge site provision` gives a free demo development site (enterprise Jira, Confluence and Rovo, sample data, 90 days, one per developer); install with `forge install --demo-site`. Waiting on Pim's choice |
+| 16 | `rovo.isEnabled()` false on qorren-dev, and no "Ask Rovo" button in Jira, although admin > AI and Rovo shows the organisation with no app blocked | The free developer site doesn't have Rovo switched on for its Jira | `forge site provision` gives a free demo development site (enterprise Jira, Confluence and Rovo, sample data, 90 days, one per developer); install with `forge install --demo-site`. Pim chose the demo site: `one-atlas-cfcv.atlassian.net`, where Rovo is on |
 
 ## Observed cost
 
