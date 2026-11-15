@@ -5,7 +5,7 @@
   "description": "Qorren: manufacturing disruption response for Jira (Forge app)",
   "license": "UNLICENSED",
   "engines": {
-    "node": ">=22.12.0"
+    "node": ">=24.0.0"
   },
   "scripts": {
     "lint": "eslint .",
@@ -24,7 +24,7 @@
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
-    "@types/node": "22.20.5",
+    "@types/node": "24.19.2",
     "@types/react": "18.3.31",
     "eslint": "10.15.0",
     "typescript": "6.0.3",
