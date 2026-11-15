@@ -4,6 +4,7 @@
 import { Queue } from '@forge/events';
 import { readDataJobRecord, recordDataJobQueued, restoreDataJobQueue } from '../data/job-record';
 import { recordQueued } from '../setup/record';
+import type { ScenarioRunBody } from '../planning/scenarios';
 import type { DataJobKind, RawTableName } from '../shared/data';
 
 /** Must match the consumer's `queue` in manifest.yml. */
@@ -18,7 +19,9 @@ export type JobBody =
   /** Imports the bundled sample plant (src/sample) through the CSV import. */
   | { type: 'LOAD_SAMPLE_PLANT'; startedBy: string | null }
   /** Imports one uploaded CSV file; the file travels in the event (at most MAX_UPLOAD_BYTES). */
-  | { type: 'IMPORT_CSV'; table: RawTableName; fileName: string; text: string; startedBy: string | null };
+  | { type: 'IMPORT_CSV'; table: RawTableName; fileName: string; text: string; startedBy: string | null }
+  /** Computes a disruption's scenarios (src/planning/scenarios.ts): a few IDs, never data. */
+  | { type: 'COMPUTE_SCENARIOS'; disruptionId: string; scenarioIds: string[] };
 
 export type DataJobBody = Extract<JobBody, { type: 'LOAD_SAMPLE_PLANT' | 'IMPORT_CSV' }>;
 
@@ -28,7 +31,10 @@ export type DataJobBody = Extract<JobBody, { type: 'LOAD_SAMPLE_PLANT' | 'IMPORT
  */
 export const MAX_EVENT_BODY_BYTES = 99_000;
 
-/** One plant data job at a time per installation, so imports never interleave. */
+/**
+ * One plant data job at a time per installation, so imports never interleave. Engine runs share the
+ * key, so the engine never reads core data while an import is changing it.
+ */
 const DATA_CONCURRENCY = { key: 'qorren-data', limit: 1 };
 
 /** Only one schema migration runs at a time per installation. */
@@ -78,4 +84,9 @@ export async function queueDataJob(body: DataJobBody, now: Date = new Date()): P
     await restoreDataJobQueue(previous);
     throw error;
   }
+}
+
+/** Pushes an engine run for scenarios already written as COMPUTING. */
+export async function queueScenarioRun(body: ScenarioRunBody): Promise<void> {
+  await queue.push({ body: { type: 'COMPUTE_SCENARIOS', disruptionId: body.disruptionId, scenarioIds: body.scenarioIds }, concurrency: DATA_CONCURRENCY });
 }

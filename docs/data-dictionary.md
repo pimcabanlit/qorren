@@ -1077,9 +1077,11 @@ erDiagram
 
 ## Indexes and unique keys
 
-Unique keys are listed under each table. These indexes support the most frequent queries; they are
-declared inside each `CREATE TABLE` statement, so the schema takes one DDL statement per table (Forge SQL
-allows 25 DDL statements a minute per installation).
+Unique keys are listed under each table. These indexes support the most frequent queries. The v1.2
+tables declare theirs inside each `CREATE TABLE` statement, so the schema took one DDL statement per table
+(Forge SQL allows 25 DDL statements a minute per installation). An index added later (marked
+**Phase 3**) is its own `CREATE INDEX IF NOT EXISTS` migration at the end of the list, since a deployed
+migration is never edited.
 
 | Table | Index | Reason |
 | --- | --- | --- |
@@ -1092,16 +1094,23 @@ allows 25 DDL statements a minute per installation).
 | `core_purchase_order_line` | INDEX `(item_id, expected_delivery_date)` | Expected receipts |
 | `core_equipment_downtime` | INDEX `(equipment_id, start_time)` | Unavailable machines |
 | `disruption_effect` | INDEX `(disruption_id, status)` | Effects of a disruption |
+| `fact_bom_explosion` | INDEX `(calculation_run_id, production_order_id)` | **Phase 3.** A run's explosion; clearing a run left unfinished |
 | `fact_material_requirement` | INDEX `(calculation_run_id, production_order_id)` | Order requirements in a run |
 | `fact_material_projection` | INDEX `(calculation_run_id, item_id, bucket_start)` | Projection in a run |
+| `fact_work_center_capacity` | INDEX `(calculation_run_id, work_center_id, shift_start)` | **Phase 3.** Work center load in a run |
 | `fact_equipment_capacity` | INDEX `(calculation_run_id, equipment_id, shift_start)` | Machine load |
+| `fact_order_delivery_risk` | INDEX `(calculation_run_id, production_order_id)` | **Phase 3.** Delivery risk of the orders in a run |
+| `schedule_scenario` | INDEX `(trigger_reference_id, created_at)` | **Phase 3.** The scenarios of a disruption, newest first |
 | `schedule_operation` | INDEX `(scenario_id, equipment_id, scheduled_start)` | Schedule by machine |
+| `schedule_constraint_violation` | INDEX `(scenario_id, severity)` | **Phase 3.** A scenario's violations, errors first |
 | `schedule_kpi` | UNIQUE `(scenario_id, kpi_name)` | Compare scenarios |
+| `schedule_recommendation` | INDEX `(scenario_id, status)` | **Phase 3.** The current recommendation of a set |
 | `action_record` | INDEX `(decision_id, action_status)` | Follow execution |
 | `decision_record` | INDEX `(decision_status, decided_at)` | Similar past decisions, newest first |
 | `operational_disruption` | INDEX `(plant_id, disruption_type, start_time)` | Similar past disruptions |
 | `system_agent_step` | INDEX `(disruption_id, created_at)`; INDEX `(created_at)` | The step list; the 90-day clean-up |
 | `system_import_batch` | INDEX `(entity_type, batch_status, completed_at)` | Latest completed batch |
+| `system_calculation_run` | INDEX `(scenario_id, run_status)` | **Phase 3.** A scenario's runs; finding a run left `RUNNING` |
 
 Forge SQL's tutorial handles `ER_DUP_ENTRY` errors on a unique key, which is the behaviour the
 patterns above rely on. Whether `INSERT … ON DUPLICATE KEY UPDATE` passes the Forge SQL query policy is

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DATA_DICTIONARY_VERSION, MIGRATIONS } from '../src/db/migrations';
+import { createsTable, DATA_DICTIONARY_VERSION, MIGRATIONS, TABLES, type Migration } from '../src/db/migrations';
 import { loadDataDictionary, type DictTable } from './support/data-dictionary';
 import { readFileSync } from 'node:fs';
 import { DATA_DICTIONARY_PATH } from './support/data-dictionary';
@@ -24,15 +24,39 @@ function parseCreateTable(statement: string): DictTable {
   return table;
 }
 
+/** Reads a `CREATE INDEX IF NOT EXISTS` statement: its table and columns. */
+function parseCreateIndex(statement: string): { name: string; table: string; columns: string[] } {
+  const m = /^CREATE INDEX IF NOT EXISTS (\w+) ON (\w+) \(([^)]+)\)$/.exec(statement);
+  if (!m) throw new Error(`Not a CREATE INDEX IF NOT EXISTS statement:\n${statement}`);
+  return { name: m[1], table: m[2], columns: m[3].split(',').map((c) => c.trim()) };
+}
+
+const tableMigrations = MIGRATIONS.filter(createsTable);
+const indexMigrations = MIGRATIONS.filter((m) => !createsTable(m));
+
+/** A table as the migrations leave it: its CREATE TABLE plus every index added after. */
+function tableAfterMigrations(migration: Migration): DictTable {
+  const table = parseCreateTable(migration.statement);
+  for (const m of indexMigrations) {
+    const index = parseCreateIndex(m.statement);
+    if (index.table === table.name) table.indexes.push(index.columns);
+  }
+  return table;
+}
+
 const dictionary = loadDataDictionary();
 const byName = new Map(dictionary.map((t) => [t.name, t]));
 const sortKeys = (keys: string[][]) => keys.map((k) => k.join(',')).sort();
 
 describe('schema migrations', () => {
-  it('create the 58 tables the data dictionary lists, one migration per table', () => {
+  it('create the 58 tables the data dictionary lists, one migration per table, then add indexes', () => {
     expect(dictionary).toHaveLength(58);
-    expect(MIGRATIONS).toHaveLength(58);
-    expect(MIGRATIONS.map((m) => m.table).sort()).toEqual(dictionary.map((t) => t.name).sort());
+    expect(tableMigrations).toHaveLength(58);
+    expect(TABLES).toEqual(tableMigrations.map((m) => m.table));
+    expect([...TABLES].sort()).toEqual(dictionary.map((t) => t.name).sort());
+    // Every table is created before any index is added.
+    expect(MIGRATIONS.slice(0, 58).every(createsTable)).toBe(true);
+    for (const m of indexMigrations) expect(TABLES).toContain(parseCreateIndex(m.statement).table);
   });
 
   it('follow the data dictionary version the code says it implements', () => {
@@ -42,28 +66,32 @@ describe('schema migrations', () => {
 
   it('have unique, numbered names in order', () => {
     MIGRATIONS.forEach((m, i) => {
-      expect(m.name).toBe(`v${String(i + 1).padStart(3, '0')}_create_${m.table}`);
+      expect(m.name).toBe(`v${String(i + 1).padStart(3, '0')}_${createsTable(m) ? 'create' : 'index'}_${m.table}`);
     });
   });
 
   it('are single, idempotent statements without foreign keys or AUTO_INCREMENT', () => {
     for (const m of MIGRATIONS) {
-      expect(m.statement.startsWith(`CREATE TABLE IF NOT EXISTS ${m.table} (`)).toBe(true);
+      if (createsTable(m)) expect(m.statement.startsWith(`CREATE TABLE IF NOT EXISTS ${m.table} (`)).toBe(true);
+      else expect(parseCreateIndex(m.statement).table).toBe(m.table);
       expect(m.statement).not.toContain(';');
       expect(m.statement).not.toMatch(/FOREIGN KEY|REFERENCES|AUTO_INCREMENT|\bJSON\b/i);
     }
   });
 
   it('keep index names within the 64-character MySQL limit and unique per table', () => {
-    for (const m of MIGRATIONS) {
-      const names = [...m.statement.matchAll(/\bKEY (\w+) \(/g)].map((x) => x[1]);
+    for (const m of tableMigrations) {
+      const names = [
+        ...[...m.statement.matchAll(/\bKEY (\w+) \(/g)].map((x) => x[1]),
+        ...indexMigrations.filter((i) => i.table === m.table).map((i) => parseCreateIndex(i.statement).name),
+      ];
       expect(new Set(names).size).toBe(names.length);
       for (const n of names) expect(n.length).toBeLessThanOrEqual(64);
     }
   });
 
-  describe.each(MIGRATIONS.map((m) => [m.table, m] as const))('%s', (table, migration) => {
-    const actual = parseCreateTable(migration.statement);
+  describe.each(tableMigrations.map((m) => [m.table, m] as const))('%s', (table, migration) => {
+    const actual = tableAfterMigrations(migration);
     const expected = byName.get(table)!;
 
     it('has exactly the columns, types and nullability in the data dictionary', () => {
