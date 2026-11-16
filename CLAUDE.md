@@ -123,10 +123,11 @@ forge lint          # after every manifest change; needs the signed-in CLI, so C
   issue panel; admin writes check the caller's Administer Jira permission.
 - `app/src/shared/`: types shared by resolvers and the UI Kit frontend. `shared/planning.ts` also holds
   `currentScenarioName` and `currentRecommendationText`, which show names stored before 0.4.1 ("Disrupted plan",
-  "B · …") as "Original plan" and "Option B · …". `app/src/frontend/`: the pages;
+  "B · …") as "Original plan" and "Option B · …", and the older "cannot run as it is: 1 error, 1 warning" in plain
+  words. `app/src/frontend/`: the pages; `components/table-head.tsx` gives every table head the same tinted band;
   `components/disruptions/` is the Disruptions tab (`DisruptionDetail.tsx` is one disruption: what happened, the
   recommended option, then tabs for affected orders, options, scenario analysis, similar decisions, related work, the
-  decision and the agent's work, with tooltips on the basis of risk, feasibility and ranking; `Decision.tsx`, `ActionsModal.tsx`, and `Context.tsx` for
+  agent's work and, last, final approval, with tooltips on the basis of risk, feasibility and ranking; `Decision.tsx`, `ActionsModal.tsx`, and `Context.tsx` for
   similar decisions, related work and "Ask Rovo", `Agent.tsx` for the agent's checked summary and steps, also
   on the issue panel, and `Working.tsx` with `working-text.ts` for "show the working": every figure and affected
   order opens the rows behind it), `components/admin/` the admin page's Jira and Confluence steps and the agent test set

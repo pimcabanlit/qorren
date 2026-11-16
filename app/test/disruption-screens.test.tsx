@@ -16,7 +16,7 @@ import type { AgentActivity, DisruptionDetail, DisruptionFormOptions, Disruption
 // a Button by its text and call its onClick. DynamicTable and SectionMessage also render what they
 // were given in props, so their text is searchable.
 const UI_KIT = [
-  'Box', 'Button', 'ButtonGroup', 'Checkbox', 'DatePicker', 'EmptyState', 'ErrorMessage', 'Heading', 'HelperMessage', 'Inline', 'Label', 'List',
+  'Bleed', 'Box', 'Button', 'ButtonGroup', 'Checkbox', 'DatePicker', 'EmptyState', 'ErrorMessage', 'Heading', 'HelperMessage', 'Inline', 'Label', 'List',
   'Link', 'ListItem', 'LoadingButton', 'Lozenge', 'Modal', 'ModalBody', 'ModalFooter', 'ModalHeader', 'ModalTitle', 'ModalTransition', 'Select',
   'Spinner', 'Stack', 'Tab', 'TabList', 'TabPanel', 'Tabs', 'Text', 'TextArea', 'Textfield', 'TimePicker', 'Tooltip', 'Icon', 'User', 'UserPicker',
 ];
@@ -36,7 +36,7 @@ vi.mock('@forge/react', () => {
       ...props.rows.map((r) => React.createElement('row', { key: r.key }, ...r.cells.map((c) => React.createElement('cell', { key: c.key }, c.content)))),
     );
   const SectionMessage = (props: { title?: string; children?: React.ReactNode }) => React.createElement('SectionMessage', props, props.title, props.children);
-  return { ...components, DynamicTable, SectionMessage, default: { render: () => {} } };
+  return { ...components, DynamicTable, SectionMessage, xcss: (style: unknown) => style, default: { render: () => {} } };
 });
 
 const calls: Array<{ name: string; payload: unknown }> = [];
@@ -307,7 +307,7 @@ describe('the Disruptions tab', () => {
     expect(text).toMatch(/What happened\s+POL-3001 \(HSG-200\) 1,080 minutes late/);
     expect(text).toMatch(/Options:\s+Computed/);
     const tabs = renderer.root.findAll((n) => is(n, 'Tab')).map((n) => textOf(n).trim());
-    expect(tabs).toEqual(['Affected orders (1)', 'Options', 'Scenario analysis (0)', 'Similar decisions', 'Related work', 'Decision', "Agent's work"]);
+    expect(tabs).toEqual(['Affected orders (1)', 'Options', 'Scenario analysis (0)', 'Similar decisions', 'Related work', "Agent's work", 'Final approval']);
     expect(renderer.root.find((n) => is(n, 'Tabs') && n.props.id === 'qorren-disruption-tabs').props.selected).toBe(0);
   });
 

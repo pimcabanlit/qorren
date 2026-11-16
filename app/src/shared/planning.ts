@@ -34,9 +34,23 @@ export function currentScenarioName(stored: string): string {
   return /^[A-D] · /.test(stored) ? `Option ${stored}` : stored;
 }
 
-/** A recommendation's text, with the names of older sets brought up to date (see currentScenarioName). */
+/**
+ * A recommendation's text, with the names of older sets brought up to date (see currentScenarioName).
+ * Sets computed before Nov 16 also ended "The original plan cannot run as it is: 1 error, 1 warning.";
+ * that is shown in plain words. The kinds of problem weren't stored with it, so they aren't named.
+ */
 export function currentRecommendationText(stored: string): string {
-  return stored.replace(/^([A-D]) · /, 'Option $1 · ').replace(/\bThe disrupted plan\b/g, 'The original plan');
+  return stored
+    .replace(/^([A-D]) · /, 'Option $1 · ')
+    .replace(/\bThe disrupted plan\b/g, 'The original plan')
+    .replace(/The original plan cannot run as it is: ([\d,]+) errors?(?:, ([\d,]+) warnings?)?\./, (_, errors: string, warnings?: string) => {
+      const n = (v: string, one: string, many: string) => `${v} ${v === '1' ? one : many}`;
+      return (
+        `Keeping the original plan is not an option: it breaks ${n(errors, 'rule', 'rules')}, so it can't run.` +
+        (warnings ? ` It also has ${n(warnings, 'smaller problem', 'smaller problems')}.` : '') +
+        ' The details are under the original plan on the Options tab.'
+      );
+    });
 }
 
 /** At most this many changes in one what-if, and what-ifs per disruption (data dictionary). */

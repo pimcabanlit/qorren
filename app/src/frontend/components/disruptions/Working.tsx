@@ -26,6 +26,7 @@ import { formatKpi, formatQty, kpiLabel } from '../../../shared/format';
 import type { FigureRows, FigureWorking, ImpactStock, OrderImpact } from '../../../shared/working';
 import { failed, invoke } from '../../invoke';
 import { at, checkText, deliveryText, isZero, minutes, n, qty, shiftText } from './working-text';
+import { tableHead } from '../table-head';
 
 /* One figure. */
 
@@ -105,7 +106,7 @@ const Source = ({ runId, tables }: { runId: string | null; tables: string[] }) =
   </Text>
 );
 
-const head = (cells: Array<[string, string]>) => ({ cells: cells.map(([key, content]) => ({ key, content })) });
+const head = (cells: Array<[string, string]>) => tableHead(cells.map(([key, content]) => ({ key, content })));
 
 /** The rows behind a figure, with the columns that figure needs. */
 export const FigureTable = ({ rows, kpi, zone }: { rows: FigureRows; kpi: string; zone: string }) => {

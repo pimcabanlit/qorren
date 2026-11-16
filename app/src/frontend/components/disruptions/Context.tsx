@@ -10,6 +10,7 @@ import { QORREN_AGENT as AGENT, type RelatedWork, type SimilarDecision } from '.
 import { formatKpi, formatPlantTime, kpiLabel } from '../../../shared/format';
 import { failed, invoke } from '../../invoke';
 import { ACTION_STATUS } from './Decision';
+import { tableHead } from '../table-head';
 
 /** KPIs shown for a past decision: the ones a planner compares first. */
 const SIMILAR_KPIS = ['LATE_ORDERS', 'TOTAL_LATENESS', 'SAFETY_BREACH_QTY'];
@@ -51,15 +52,13 @@ export const SimilarDecisions = ({ disruptionId, timeZone }: { disruptionId: str
       {items && items.length > 0 ? (
         <DynamicTable
           label="Similar past decisions"
-          head={{
-            cells: [
+          head={tableHead([
               { key: 'disruption', content: 'Disruption' },
               { key: 'chosen', content: 'Chosen option' },
               { key: 'figures', content: 'Figures then' },
               { key: 'reason', content: 'Reason' },
               { key: 'actions', content: 'Actions' },
-            ],
-          }}
+            ])}
           rows={items.map((s) => ({
             key: s.disruptionId,
             cells: [
@@ -166,13 +165,11 @@ export const RelatedWorkSection = ({ disruptionId }: { disruptionId: string }) =
       {work && work.items.length > 0 ? (
         <DynamicTable
           label="Related work"
-          head={{
-            cells: [
+          head={tableHead([
               { key: 'kind', content: 'Type' },
               { key: 'item', content: 'Issue or page' },
               { key: 'via', content: 'Found through' },
-            ],
-          }}
+            ])}
           rows={work.items.map((i) => ({
             key: `${i.kind}:${i.id}`,
             cells: [

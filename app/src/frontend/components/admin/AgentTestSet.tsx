@@ -11,6 +11,7 @@ import { ANSWER_KEPT, ANSWER_MAX } from '../../../shared/agent-test';
 import { QORREN_AGENT } from '../../../shared/planning';
 import type { AdminPageResolvers } from '../../../shared/setup';
 import { textValue } from '../disruptions/common';
+import { tableHead } from '../table-head';
 
 const invoke = makeInvoke<AdminPageResolvers>();
 
@@ -194,7 +195,7 @@ export const AgentTestSet = () => {
               </Inline>
               <DynamicTable
                 label="Checks"
-                head={{ cells: [{ key: 'check', content: 'Check' }, { key: 'result', content: '' }, { key: 'detail', content: 'Found' }] }}
+                head={tableHead([{ key: 'check', content: 'Check' }, { key: 'result', content: '' }, { key: 'detail', content: 'Found' }])}
                 rows={result.checks.map((c, i) => ({
                   key: String(i),
                   cells: [
@@ -213,15 +214,13 @@ export const AgentTestSet = () => {
       {run ? (
         <DynamicTable
           label="Questions"
-          head={{
-            cells: [
+          head={tableHead([
               { key: 'id', content: '' },
               { key: 'question', content: 'Question' },
               { key: 'result', content: 'Result' },
               { key: 'calls', content: 'Action calls' },
               { key: 'open', content: '' },
-            ],
-          }}
+            ])}
           rows={state.cases.map((q) => {
             const c = run.cases.find((x) => x.caseId === q.caseId);
             return {
@@ -251,7 +250,7 @@ export const AgentTestSet = () => {
       {state.earlier.length > 0 ? (
         <DynamicTable
           label="Earlier runs"
-          head={{ cells: [{ key: 'label', content: 'Earlier run' }, { key: 'started', content: 'Started (UTC)' }, { key: 'result', content: 'Result' }] }}
+          head={tableHead([{ key: 'label', content: 'Earlier run' }, { key: 'started', content: 'Started (UTC)' }, { key: 'result', content: 'Result' }])}
           rows={state.earlier.map((r) => ({
             key: r.runId,
             cells: [

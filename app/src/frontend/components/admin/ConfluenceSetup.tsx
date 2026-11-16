@@ -10,6 +10,7 @@ import { makeInvoke } from '@forge/bridge';
 import type { ConfluencePageList, ConfluenceSetupStatus, ConfluenceSpaceList, PolicyKind, PolicyTargets } from '../../../shared/integrations';
 import type { AdminPageResolvers } from '../../../shared/setup';
 import { selected, type Option } from '../disruptions/common';
+import { tableHead } from '../table-head';
 
 const invoke = makeInvoke<AdminPageResolvers>();
 
@@ -154,7 +155,7 @@ export const ConfluenceSetup = () => {
           {status.policies.length > 0 ? (
             <DynamicTable
               label="Linked policy pages"
-              head={{ cells: [{ key: 'page', content: 'Page' }, { key: 'rows', content: 'Documents' }, { key: 'version', content: 'Version' }, { key: 'remove', content: '' }] }}
+              head={tableHead([{ key: 'page', content: 'Page' }, { key: 'rows', content: 'Documents' }, { key: 'version', content: 'Version' }, { key: 'remove', content: '' }])}
               rows={status.policies.map((p) => ({
                 key: `${p.kind}-${p.pageId}-${p.target}`,
                 cells: [

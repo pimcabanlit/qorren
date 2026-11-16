@@ -43,6 +43,7 @@ import { AskRovo, RelatedWorkSection, SimilarDecisions } from './Context';
 import { DecisionSection } from './Decision';
 import { WhatIfModal } from './WhatIfModal';
 import { FigureWorkingModal, OrderImpactModal } from './Working';
+import { HeadText, tableHead } from '../table-head';
 
 /** The comparison's columns, in the order the ranking reads them. */
 const KPI_COLUMNS = ['LATE_ORDERS', 'TOTAL_LATENESS', 'SAFETY_BREACH_QTY', 'OPS_MOVED', 'START_SHIFT_MINUTES', 'ON_TIME_RATE', 'UTILIZATION', 'CHANGEOVER_TIME'];
@@ -78,7 +79,7 @@ export const RISK_HINT =
 const RISK: Record<string, LozengeAppearance> = { HIGH: 'removed', MEDIUM: 'moved', LOW: 'default', NONE: 'success' };
 
 /** The tabs, in order. */
-const TABS = ['AFFECTED', 'OPTIONS', 'SCENARIOS', 'SIMILAR', 'RELATED', 'DECISION', 'AGENT'] as const;
+const TABS = ['AFFECTED', 'OPTIONS', 'SCENARIOS', 'SIMILAR', 'RELATED', 'AGENT', 'APPROVAL'] as const;
 const tabIndex = (tab: (typeof TABS)[number]) => TABS.indexOf(tab);
 
 const isWhatIf = (s: ScenarioCard) => s.strategy === 'MANUAL';
@@ -256,8 +257,8 @@ export const DisruptionDetailView = ({ disruptionId, onBack }: Props) => {
           <SpacedTab>{`Scenario analysis (${whatIfs.length})`}</SpacedTab>
           <SpacedTab>Similar decisions</SpacedTab>
           <SpacedTab>Related work</SpacedTab>
-          <SpacedTab>Decision</SpacedTab>
           <SpacedTab>Agent&apos;s work</SpacedTab>
+          <SpacedTab>Final approval</SpacedTab>
         </TabList>
         <TabPanel>
           <Panel>
@@ -311,12 +312,12 @@ export const DisruptionDetailView = ({ disruptionId, onBack }: Props) => {
         </TabPanel>
         <TabPanel>
           <Panel>
-            <DecisionSection detail={detail} onChanged={reload} />
+            <AgentActivitySection disruptionId={disruptionId} timeZone={zone} />
           </Panel>
         </TabPanel>
         <TabPanel>
           <Panel>
-            <AgentActivitySection disruptionId={disruptionId} timeZone={zone} />
+            <DecisionSection detail={detail} onChanged={reload} />
           </Panel>
         </TabPanel>
       </Tabs>
@@ -365,10 +366,10 @@ const InfoTip = ({ text }: { text: string }) => (
 const Hint = ({ label, hint }: { label: string; hint?: string }) =>
   hint ? (
     <Tooltip content={hint}>
-      <Text>{label}</Text>
+      <HeadText>{label}</HeadText>
     </Tooltip>
   ) : (
-    label
+    <HeadText>{label}</HeadText>
   );
 
 export function riskHint(order: AffectedOrder): string {
@@ -394,16 +395,14 @@ const AffectedOrders = ({ detail, onShow }: { detail: DisruptionDetail; onShow: 
           <DynamicTable
             label="Affected orders"
             rowsPerPage={20}
-            head={{
-              cells: [
+            head={tableHead([
                 { key: 'order', content: 'Order' },
                 { key: 'item', content: 'Item' },
                 { key: 'due', content: 'Due' },
                 { key: 'priority', content: <Hint label="Priority" hint="1 is the most urgent." /> },
                 { key: 'problem', content: 'What breaks' },
                 { key: 'risk', content: <Hint label="Risk" hint={RISK_HINT} /> },
-              ],
-            }}
+              ])}
             rows={detail.affectedOrders.map((o) => ({
               key: o.orderNumber,
               cells: [
@@ -489,15 +488,13 @@ const kpiHead = (columns: string[]) => columns.map((name) => ({ key: name, conte
 const Comparison = ({ scenarios, onShow }: { scenarios: ScenarioCard[]; onShow: ShowFigure }) => (
   <DynamicTable
     label="Options side by side"
-    head={{
-      cells: [
+    head={tableHead([
         { key: 'option', content: 'Option' },
         { key: 'rank', content: <Hint label="Rank" hint={RANKING_HINT} /> },
         { key: 'feasible', content: <Hint label="Feasible" hint={FEASIBLE_HINT} /> },
         ...kpiHead(KPI_COLUMNS),
         { key: 'problems', content: 'Problems' },
-      ],
-    }}
+      ])}
     rows={scenarios.map((s) => ({
       key: s.scenarioId,
       cells: [
@@ -552,16 +549,14 @@ const ScenarioAnalysis = ({ whatIfs, used, canTry, newWhatIf, feasibleCount, onT
         <DynamicTable
           label="What-ifs, newest first"
           rowsPerPage={10}
-          head={{
-            cells: [
+          head={tableHead([
               { key: 'whatif', content: 'What-if' },
               { key: 'made', content: 'Made' },
               { key: 'rank', content: <Hint label="Rank" hint={RANKING_HINT} /> },
               { key: 'feasible', content: <Hint label="Feasible" hint={FEASIBLE_HINT} /> },
               ...kpiHead(WHAT_IF_KPI_COLUMNS),
               { key: 'problems', content: 'Problems' },
-            ],
-          }}
+            ])}
           rows={whatIfs.map((s) => ({
             key: s.scenarioId,
             cells: [
@@ -652,13 +647,11 @@ const Violations = ({ scenarios, initial }: { scenarios: ScenarioCard[]; initial
       <DynamicTable
         label={`Problems in ${scenario.name}`}
         rowsPerPage={20}
-        head={{
-          cells: [
+        head={tableHead([
             { key: 'severity', content: 'Severity' },
             { key: 'type', content: 'Rule' },
             { key: 'description', content: 'What is wrong' },
-          ],
-        }}
+          ])}
         rows={scenario.violations.map((v, i) => ({
           key: `${scenario.scenarioId}-${i}`,
           cells: [

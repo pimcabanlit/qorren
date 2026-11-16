@@ -21,7 +21,7 @@ import { DATA_DICTIONARY_VERSION } from '../db/migrations';
 import { computeScenario, ENGINE_VERSION, operationStatuses } from '../engine/engine';
 import { rank, recommend, type Rankable } from '../engine/ranking';
 import { sqlTime } from '../engine/time';
-import { AUTO_STRATEGIES, KPI_NAMES, KPI_UNITS, type AutoStrategy, type Change, type Effect, type Kpis, type ScenarioResult, type ScenarioSpec, type Strategy } from '../engine/types';
+import { AUTO_STRATEGIES, KPI_NAMES, KPI_UNITS, type AutoStrategy, type ConstraintType, type Change, type Effect, type Kpis, type ScenarioResult, type ScenarioSpec, type Severity, type Strategy } from '../engine/types';
 import { formatPlantTime } from '../shared/format';
 import { CHANGE_TYPES, currentScenarioName, STALLED_AFTER_MINUTES, WHAT_IF_LIMITS, type SaveResult, type WhatIfChangeInput } from '../shared/planning';
 import { readEffects } from './disruptions';
@@ -613,11 +613,11 @@ export async function refreshRecommendation(execute: Execute, disruptionId: stri
   if (best && parent) {
     const counts = await select<Row>(
       execute,
-      'SELECT severity, COUNT(*) AS n FROM schedule_constraint_violation WHERE scenario_id = ? GROUP BY severity ORDER BY severity',
+      'SELECT severity, constraint_type, COUNT(*) AS n FROM schedule_constraint_violation WHERE scenario_id = ? GROUP BY severity, constraint_type ORDER BY severity, constraint_type',
       [text(root.scenario_id)],
     );
-    const countOf = (severity: string) => Number(counts.find((c) => text(c.severity) === severity)?.n ?? 0);
-    const rec = recommend(ranked, { kpis: parent.kpis, errors: countOf('ERROR'), warnings: countOf('WARNING') })!;
+    const problems = counts.map((c) => ({ severity: text(c.severity) as Severity, constraintType: text(c.constraint_type) as ConstraintType, count: Number(c.n) }));
+    const rec = recommend(ranked, { kpis: parent.kpis, problems })!;
     keep = newId();
     const evidence = KPI_NAMES.map((k) => ({
       figure: k,

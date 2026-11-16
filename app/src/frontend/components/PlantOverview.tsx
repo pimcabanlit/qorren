@@ -6,6 +6,7 @@ import React from 'react';
 import { DynamicTable, EmptyState, Heading, Inline, Lozenge, SectionMessage, Stack, Text } from '@forge/react';
 import type { OverviewBatch, OverviewIssue, OverviewOrder, PlantOverview as Overview } from '../../shared/data';
 import { formatPlantTime, formatQty, tableLabel } from '../../shared/format';
+import { tableHead } from './table-head';
 
 const ROWS_PER_PAGE = 20;
 
@@ -30,8 +31,7 @@ function ordersTable(orders: OverviewOrder[], timeZone?: string) {
     <DynamicTable
       label="Production orders"
       rowsPerPage={ROWS_PER_PAGE}
-      head={{
-        cells: [
+      head={tableHead([
           { key: 'order', content: 'Order' },
           { key: 'item', content: 'Item' },
           { key: 'qty', content: 'Remaining' },
@@ -39,8 +39,7 @@ function ordersTable(orders: OverviewOrder[], timeZone?: string) {
           { key: 'priority', content: 'Priority' },
           { key: 'status', content: 'Status' },
           { key: 'feeds', content: 'Feeds' },
-        ],
-      }}
+        ])}
       rows={orders.map((o) => ({
         key: o.orderNumber,
         cells: [
@@ -62,8 +61,7 @@ function batchesTable(batches: OverviewBatch[], timeZone?: string) {
     <DynamicTable
       label="Import batches"
       rowsPerPage={ROWS_PER_PAGE}
-      head={{
-        cells: [
+      head={tableHead([
           { key: 'file', content: 'File' },
           { key: 'contents', content: 'Contents' },
           { key: 'source', content: 'Source' },
@@ -71,8 +69,7 @@ function batchesTable(batches: OverviewBatch[], timeZone?: string) {
           { key: 'rows', content: 'Rows accepted' },
           { key: 'rejected', content: 'Rejected' },
           { key: 'when', content: 'Imported' },
-        ],
-      }}
+        ])}
       rows={batches.map((b) => ({
         key: b.batchId,
         cells: [
@@ -94,15 +91,13 @@ function issuesTable(issues: OverviewIssue[]) {
     <DynamicTable
       label="Data quality issues"
       rowsPerPage={ROWS_PER_PAGE}
-      head={{
-        cells: [
+      head={tableHead([
           { key: 'severity', content: 'Severity' },
           { key: 'file', content: 'File' },
           { key: 'record', content: 'Record' },
           { key: 'type', content: 'Problem' },
           { key: 'description', content: 'What to fix' },
-        ],
-      }}
+        ])}
       rows={issues.map((i) => ({
         key: i.issueId,
         cells: [

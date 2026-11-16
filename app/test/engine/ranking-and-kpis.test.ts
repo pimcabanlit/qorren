@@ -39,7 +39,7 @@ describe('ranking', () => {
 
   it('writes the recommendation from the KPIs, against the original plan', () => {
     const best = option('b', 'EARLIEST_DUE_DATE', { LATE_ORDERS: 0, OPS_MOVED: 2 });
-    const rec = recommend([best, option('a', 'KEEP_SEQUENCE', { LATE_ORDERS: 1 })], { kpis: kpis({ LATE_ORDERS: 1 }), errors: 0, warnings: 1 })!;
+    const rec = recommend([best, option('a', 'KEEP_SEQUENCE', { LATE_ORDERS: 1 })], { kpis: kpis({ LATE_ORDERS: 1 }), problems: [{ severity: 'WARNING', constraintType: 'DUE_DATE', count: 1 }] })!;
     expect(rec.type).toBe('RESCHEDULE');
     expect(rec.description).toBe(
       'b is the best feasible option: 0 late orders, 0 minutes of total lateness, 0 below safety stock, 2 operations moved. It ranks first of 2 feasible options. ' +
@@ -47,14 +47,43 @@ describe('ranking', () => {
     );
     expect(rec.expectedImpact.LATE_ORDERS).toEqual({ value: '0', parent: '1', change: '-1' });
     expect(rec.expectedImpact.OPS_MOVED).toEqual({ value: '2', parent: '0', change: '+2' });
-    expect(recommend([option('d', 'REASSIGN_EQUIPMENT', {})], { kpis: kpis({}), errors: 0, warnings: 0 })!.type).toBe('REALLOCATE');
-    expect(recommend([], { kpis: kpis({}), errors: 0, warnings: 0 })).toBeNull();
+    expect(recommend([option('d', 'REASSIGN_EQUIPMENT', {})], { kpis: kpis({}), problems: [] })!.type).toBe('REALLOCATE');
+    expect(recommend([], { kpis: kpis({}), problems: [] })).toBeNull();
   });
 
-  it('says what breaks in an infeasible original plan, whose KPIs can look fine', () => {
-    const rec = recommend([option('b', 'EARLIEST_DUE_DATE', {})], { kpis: kpis({}), errors: 1, warnings: 1 })!;
-    expect(rec.description).toMatch(/It is the only feasible option\. The original plan cannot run as it is: 1 error, 1 warning\.$/);
-    expect(recommend([option('b', 'EARLIEST_DUE_DATE', {})], { kpis: kpis({}), errors: 2, warnings: 0 })!.description).toMatch(/: 2 errors\.$/);
+  it('says in plain words what stops an infeasible original plan, whose KPIs can look fine', () => {
+    const rec = recommend([option('b', 'EARLIEST_DUE_DATE', {})], {
+      kpis: kpis({}),
+      problems: [
+        { severity: 'ERROR', constraintType: 'MATERIAL', count: 1 },
+        { severity: 'WARNING', constraintType: 'SAFETY_STOCK', count: 1 },
+      ],
+    })!;
+    expect(rec.description).toMatch(
+      /It is the only feasible option\. Keeping the original plan is not an option: it can't run, because 1 material shortage stops work from starting\. It would also leave 1 component below safety stock\. The details are under the original plan on the Options tab\.$/,
+    );
+  });
+
+  it('names each kind of broken rule, and counts more than one in plural', () => {
+    const rec = recommend([option('b', 'EARLIEST_DUE_DATE', {})], {
+      kpis: kpis({}),
+      problems: [
+        { severity: 'ERROR', constraintType: 'DOWNTIME', count: 2 },
+        { severity: 'ERROR', constraintType: 'MATERIAL', count: 3 },
+        { severity: 'ERROR', constraintType: 'CAPACITY', count: 1 },
+        { severity: 'WARNING', constraintType: 'DUE_DATE', count: 4 },
+        { severity: 'WARNING', constraintType: 'EQUIPMENT', count: 1 },
+      ],
+    })!;
+    expect(rec.description).toContain(
+      "because 3 material shortages stop work from starting, 2 operations are planned while their machine is down and 1 operation doesn't fit the machine time available. " +
+        'It would also leave 4 orders late and 1 other problem.',
+    );
+  });
+
+  it('gives the figures, not the problems, of an original plan that can run', () => {
+    const rec = recommend([option('b', 'EARLIEST_DUE_DATE', {})], { kpis: kpis({}), problems: [{ severity: 'WARNING', constraintType: 'DUE_DATE', count: 1 }] })!;
+    expect(rec.description).toMatch(/The original plan has 0 late orders, /);
   });
 });
 

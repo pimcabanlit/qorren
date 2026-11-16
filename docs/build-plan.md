@@ -362,7 +362,7 @@ maintenance request to an approved decision, and ends back on that request.
 | 2:50–3:05 | Similar decisions: an earlier breakdown in the same work center (WC-ASM), approved on purpose before recording, with what was chosen, the figures then, the reason and its actions' status | Memory of past decisions, matched by code |
 | 3:05–3:20 | Related work, "From Teamwork Graph": the request and an older vibration report on ASM-02 linked to it | Teamwork Graph context at the moment of decision |
 | 3:20–3:50 | Ask Rovo: why the recommended option ranks above the runner-up, checked against the WC-ASM changeover policy (a Confluence excerpt) and the last decision. Then the Agent's work tab: "Every number checked" and "Where each number came from" | The agent explains and is checked |
-| 3:50–4:15 | Decision tab: approve; Qorren drafts the actions; owners and due dates; confirm; the Jira issues appear | Human approval before any Jira or Confluence write |
+| 3:50–4:15 | Final approval tab: approve; Qorren drafts the actions; owners and due dates; confirm; the Jira issues appear | Human approval before any Jira or Confluence write |
 | 4:15–4:35 | Back on the request: the action issues linked to it, then the decision record page in Confluence | The loop closes on the original request |
 | 4:35–4:50 | "Jira Service Management tells you a machine is down. Qorren tells you what that does to your orders, and what to do about it." Not an ERP or a scheduler | Positioning next to Atlassian's own manufacturing offer (`docs/concept.md`) |
 

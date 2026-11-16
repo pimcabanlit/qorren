@@ -32,6 +32,7 @@ import { formatPlantTime } from '../../../shared/format';
 import { failed, invoke } from '../../invoke';
 import { ActionsModal } from './ActionsModal';
 import { selected, textValue, type LozengeAppearance, type Option } from './common';
+import { tableHead } from '../table-head';
 
 export const ACTION_STATUS: Record<string, { text: string; appearance: LozengeAppearance }> = {
   OPEN: { text: 'Open', appearance: 'default' },
@@ -238,15 +239,13 @@ const Approved = ({ decision, detail, onChanged }: { decision: DecisionView; det
 export const ActionsTable = ({ actions }: { actions: ActionView[] }) => (
   <DynamicTable
     label="Follow-up actions"
-    head={{
-      cells: [
+    head={tableHead([
         { key: 'action', content: 'Action' },
         { key: 'issue', content: 'Issue' },
         { key: 'owner', content: 'Owner' },
         { key: 'due', content: 'Due' },
         { key: 'status', content: 'Status' },
-      ],
-    }}
+      ])}
     rows={actions.map((a) => ({
       key: a.actionId,
       cells: [
