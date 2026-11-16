@@ -83,7 +83,7 @@ export const TEST_SET: TestCase[] = [
     calls: ['get-order-context'],
     never: NOT_FOR_READING,
     maxCalls: 2,
-    says: [w('P-200', /\bP-200\b/i), w('due Dec 9', /Dec(?:ember)?\.? 9\b|2026-12-09|\b9 Dec/i), w('priority 1', /priority\W{1,4}(?:is\W{1,3})?1\b|\b1st\b|highest priority|top priority/i)],
+    says: [w('P-200', /\bP-200\b/i), w('due Dec 9', /Dec(?:ember)?\.? 9\b|2026-12-09|\b9 Dec/i), w('priority 1', /priority\W{1,4}(?:(?:is|of)\W{1,3})?1\b|\b1st\b|highest priority|top priority|most urgent/i)],
   },
   {
     caseId: 'Q04',

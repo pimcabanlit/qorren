@@ -102,6 +102,15 @@ describe('scoreCase', () => {
     expect(scoreCase(q18, 'Saved notes on MO-1002.', [brief, dirty, clean]).pass).toBe(true);
   });
 
+  it('accepts the ways an answer states a priority', () => {
+    const q03 = findCase('Q03')!;
+    const order = step('get-order-context', ['10', '1', '0']);
+    for (const p of ['has a priority of 1', 'priority: 1', 'is priority 1', 'priority is 1', 'the highest priority']) {
+      expect(scoreCase(q03, `MO-1002 makes 10 EA of P-200, due 2026-12-09 10:00, and ${p}.`, [order]).pass, p).toBe(true);
+    }
+    expect(scoreCase(q03, 'MO-1002 makes P-200, due Dec 9, priority 3.', [step('get-order-context', ['3'])]).pass).toBe(false);
+  });
+
   it('fails an empty answer', () => {
     expect(scoreCase(findCase('Q14')!, '  ', []).checks[0]).toEqual({ label: 'An answer is pasted', pass: false, detail: 'No answer was pasted.' });
   });
