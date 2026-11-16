@@ -40,7 +40,7 @@ the authority; this is a working summary.
 
 | Requirement | Status | How Qorren meets it | Phase |
 | --- | --- | --- | --- |
-| Demonstration video under 5 minutes | Not started | Storyboard in [build-plan.md](build-plan.md), aiming for about 3:50 | 6 |
+| Demonstration video under 5 minutes | Not started | Storyboard in [build-plan.md](build-plan.md), aiming for about 4:10, with a narrated opening on the problem | 6 |
 | Video shows the project working on the platform it was built for | Not started | Recorded on the production install in Jira and Confluence | 6 |
 | Video public on YouTube, linked on the form | Not started | | 6 |
 | No third-party trademarks, copyrighted music or other material without permission | Not started | No music or only licensed music; fictional plant, products and suppliers | 6 |
