@@ -2,6 +2,7 @@
 // both the backend (src/resolvers.ts, src/planning) and the UI Kit frontend, so a mismatch fails the
 // type check. Quantities travel as DECIMAL strings and times as UTC `YYYY-MM-DD HH:MM:SS` text.
 
+import type { FigureWorking, OrderImpact } from './working';
 import type { ActionProposals, ConfirmActionsRequest, ConfirmActionsResult, DecideRequest, DecisionView } from './integrations';
 
 export const DISRUPTION_TYPES = ['MATERIAL_DELAY', 'EQUIPMENT_FAILURE', 'QUALITY_HOLD', 'PRIORITY_CHANGE'] as const;
@@ -131,6 +132,8 @@ export interface ScenarioCard {
 export const VIOLATIONS_SHOWN = 20;
 
 export interface AffectedOrder {
+  /** For "show the working" (getOrderImpact). */
+  productionOrderId: string;
   orderNumber: string;
   itemCode: string;
   due: string;
@@ -325,6 +328,10 @@ export type PlanningResolvers = {
   getRelatedWork: (request: { disruptionId: string }) => RelatedWork;
   /** The agent's checked summary and its steps on this disruption (Phase 4, task 8). */
   getAgentActivity: (request: { disruptionId: string }) => AgentActivity;
+  /** Show the working: the rows behind one figure of a computed option or what-if, and the figure added up again. */
+  getFigureWorking: (request: { scenarioId: string; kpi: string }) => FigureWorking | null;
+  /** Show the working: an affected order's rows in the original plan of the current set. */
+  getOrderImpact: (request: { disruptionId: string; orderId: string }) => OrderImpact | null;
 };
 
 /**

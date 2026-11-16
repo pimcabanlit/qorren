@@ -523,6 +523,16 @@ async function writeScenario(execute: Execute, s: ScenarioToCompute, plantId: st
   await execute("UPDATE system_calculation_run SET run_status = 'COMPLETED', completed_at = ? WHERE calculation_run_id = ?", [nowText(now), runId]);
 }
 
+/** The latest completed calculation run of a scenario: the run its stored figures come from; null when none. */
+export async function latestRun(execute: Execute, scenarioId: string): Promise<string | null> {
+  const [run] = await select<Row>(
+    execute,
+    "SELECT calculation_run_id FROM system_calculation_run WHERE scenario_id = ? AND run_status = 'COMPLETED' ORDER BY completed_at DESC, calculation_run_id LIMIT 1",
+    [scenarioId],
+  );
+  return run ? text(run.calculation_run_id) : null;
+}
+
 /** KPIs of computed scenarios, by scenario. */
 export async function readKpis(execute: Execute, scenarioIds: string[]): Promise<Map<string, { kpis: Kpis; ids: Map<string, string> }>> {
   const result = new Map<string, { kpis: Kpis; ids: Map<string, string> }>();
