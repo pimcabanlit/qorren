@@ -1,7 +1,7 @@
 // The Qorren admin page (Jira settings > Apps > Qorren admin): setup status (and running setup again)
 // on top, then, once setup is done, one tab per job so nothing needs a long scroll: plant data (the
-// sample plant and CSV imports), Jira and Confluence (the project Qorren writes to and the space for
-// decision records), and the Rovo agent (whether Rovo is on, and the agent test set).
+// sample plant and CSV imports), Jira (the project Qorren writes to), Confluence (the space for
+// decision records and the policy pages), and the Rovo agent (whether Rovo is on, and the agent test set).
 
 import React, { useState } from 'react';
 import ForgeReconciler, {
@@ -84,7 +84,8 @@ const App = () => {
         <Tabs id="qorren-admin-tabs" selected={tab} onChange={(index: number) => setTab(index)}>
           <TabList>
             <Tab>Plant data</Tab>
-            <Tab>Jira and Confluence</Tab>
+            <Tab>Jira</Tab>
+            <Tab>Confluence</Tab>
             <Tab>Rovo agent</Tab>
           </TabList>
           <TabPanel>
@@ -94,10 +95,12 @@ const App = () => {
           </TabPanel>
           <TabPanel>
             <Box paddingBlock="space.200">
-              <Stack space="space.300">
-                <JiraSetup />
-                <ConfluenceSetup />
-              </Stack>
+              <JiraSetup />
+            </Box>
+          </TabPanel>
+          <TabPanel>
+            <Box paddingBlock="space.200">
+              <ConfluenceSetup />
             </Box>
           </TabPanel>
           <TabPanel>
