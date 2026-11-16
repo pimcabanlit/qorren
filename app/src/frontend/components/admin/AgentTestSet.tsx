@@ -153,39 +153,13 @@ export const AgentTestSet = () => {
         <Text>No run yet.</Text>
       )}
 
-      {run ? (
-        <DynamicTable
-          label="Questions"
-          head={{
-            cells: [
-              { key: 'id', content: '' },
-              { key: 'question', content: 'Question' },
-              { key: 'result', content: 'Result' },
-              { key: 'calls', content: 'Action calls' },
-              { key: 'open', content: '' },
-            ],
-          }}
-          rows={state.cases.map((q) => {
-            const c = run.cases.find((x) => x.caseId === q.caseId);
-            return {
-              key: q.caseId,
-              cells: [
-                { key: 'id', content: q.caseId },
-                { key: 'question', content: q.question },
-                { key: 'result', content: c ? <ResultLozenge c={c} /> : '' },
-                { key: 'calls', content: c && c.pass !== null ? String(c.calls.length) : '' },
-                { key: 'open', content: <Button onClick={() => open(q.caseId)}>{q.caseId === openId ? 'Open now' : 'Open'}</Button> },
-              ],
-            };
-          })}
-        />
-      ) : null}
-
+      {run && !question ? <Text>Click Open on a question below to ask it. The question then shows here, with its Ask in Rovo button.</Text> : null}
       {run && question && result ? (
         <Stack space="space.100">
           <Heading as="h3" size="small">
             {`${question.caseId}: ${question.question}`}
           </Heading>
+          <Text>{`Question ${index + 1} of ${state.cases.length}. The list of all questions is below.`}</Text>
           <Text>It passes when:</Text>
           <List type="unordered">
             {question.expects.map((e) => (
@@ -231,6 +205,34 @@ export const AgentTestSet = () => {
             </Stack>
           ) : null}
         </Stack>
+      ) : null}
+
+      {run ? (
+        <DynamicTable
+          label="Questions"
+          head={{
+            cells: [
+              { key: 'id', content: '' },
+              { key: 'question', content: 'Question' },
+              { key: 'result', content: 'Result' },
+              { key: 'calls', content: 'Action calls' },
+              { key: 'open', content: '' },
+            ],
+          }}
+          rows={state.cases.map((q) => {
+            const c = run.cases.find((x) => x.caseId === q.caseId);
+            return {
+              key: q.caseId,
+              cells: [
+                { key: 'id', content: q.caseId },
+                { key: 'question', content: q.question },
+                { key: 'result', content: c ? <ResultLozenge c={c} /> : '' },
+                { key: 'calls', content: c && c.pass !== null ? String(c.calls.length) : '' },
+                { key: 'open', content: <Button onClick={() => open(q.caseId)}>{q.caseId === openId ? 'Open now' : 'Open'}</Button> },
+              ],
+            };
+          })}
+        />
       ) : null}
 
       <Stack space="space.050">
