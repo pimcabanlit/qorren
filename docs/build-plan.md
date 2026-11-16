@@ -349,7 +349,8 @@ should not):
 
 The traced chain in the opening is the sample plant's own: MO-1002 needs HSG-200, which waits on POL-3001
 from SUP-CAST. The walkthrough then takes the machine that went down, ASM-02 (Assembly cell 2), from the
-maintenance request to an approved decision, and ends back on that request.
+maintenance request to an approved decision, back to that request, and closes on what the planner knew
+when they approved: the context, not the ranking alone, is why they can approve with confidence.
 
 | Time | Shot | What it proves |
 | --- | --- | --- |
@@ -361,15 +362,20 @@ maintenance request to an approved decision, and ends back on that request.
 | 2:25–2:50 | Scenario analysis › Try a change: an operation moved onto ASM-02 during the breakdown comes back infeasible with the validator's reason; moved to ASM-01 it comes back feasible, ranked and marked New | The planner explores; only the validator calls a schedule feasible |
 | 2:50–3:05 | Similar decisions: an earlier breakdown in the same work center (WC-ASM), approved on purpose before recording, with what was chosen, the figures then, the reason and its actions' status | Memory of past decisions, matched by code |
 | 3:05–3:20 | Related work, "From Teamwork Graph": the request and an older vibration report on ASM-02 linked to it | Teamwork Graph context at the moment of decision |
-| 3:20–3:50 | Ask Rovo: why the recommended option ranks above the runner-up, checked against the WC-ASM changeover policy (a Confluence excerpt) and the last decision. Then the Agent's work tab: "Every number checked" and "Where each number came from" | The agent explains and is checked |
-| 3:50–4:15 | Final approval tab: approve; Qorren drafts the actions; owners and due dates; confirm; the Jira issues appear | Human approval before any Jira or Confluence write |
-| 4:15–4:35 | Back on the request: the action issues linked to it, then the decision record page in Confluence | The loop closes on the original request |
-| 4:35–4:50 | "Jira Service Management tells you a machine is down. Qorren tells you what that does to your orders, and what to do about it." Not an ERP or a scheduler | Positioning next to Atlassian's own manufacturing offer (`docs/concept.md`) |
+| 3:20–3:50 | Ask Rovo: why the recommended option ranks above the runner-up, checked against the WC-ASM changeover policy (a Confluence excerpt) and the last decision. Then Agent's work: "Every number checked" and "Where each number came from" | The agent explains and is checked |
+| 3:50–4:15 | Final approval, the last section of the side menu: approve; Qorren drafts the actions; owners and due dates; confirm; the Jira issues appear | Human approval before any Jira or Confluence write |
+| 4:15–4:25 | Back on the request: the action issues linked to it, then a quick cut to the decision record page in Confluence | The loop closes on the original request |
+| 4:25–4:45 | What the planner knew: a recap built from the walkthrough's own screens, five cards gathering around the Approve button. Orders at stake (the engine), Last time (Similar decisions), The warning signs (Teamwork Graph), The rules (Confluence), The reasoning, checked (Agent's work). Narration: "Look at what the planner had when they clicked Approve. Not just an answer: the orders at stake, what happened last time, the warning signs nobody connected, the rules that apply, and reasoning they could check. That's the difference between a guess and a decision you can stand behind." | Build with context, ship with confidence: the confidence comes from connected context at the moment of decision, answering the opening's "It's all there, just not connected" |
+| 4:45–4:50 | End card: "Qorren. Context in, confidence out." | |
 
 Before recording (the script's checklist has the rest): a pre-approved earlier breakdown in WC-ASM, an older
 request linked to the walkthrough's request, the WC-ASM changeover rules linked to a Confluence page, and the
 agent named "Qorren planner" in the request's Agents list (on Nov 16 it still showed its Phase 1 name,
-"Qorren (spike)").
+"Qorren (spike)"), and a still of each recap screen captured during the take for the closing cards.
+
+The positioning line "Jira Service Management tells you a machine is down. Qorren tells you what that does
+to your orders, and what to do about it" left the video on Nov 16 to make room for the recap. It stays in
+the written submission, next to Atlassian's own manufacturing offer (`docs/concept.md`).
 
 Rules for the video: no copyrighted music, no real company names or logos, fictional plant data only,
 readable text at 1080p, captions on.
