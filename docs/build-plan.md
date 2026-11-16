@@ -326,9 +326,11 @@ Only after the core demo works end to end, in this order:
 
 ## Video storyboard
 
-Under 5 minutes; aim for about 4:45. Recorded on the production install with the sample plant, and a
-Jira Service Management space, Plant maintenance (key PM), holding the request PM-1 "ASM-02 down: spindle
-fault" (back by Dec 8, 18:00 plant time).
+Under 5 minutes; aim for about 4:50. Recorded on the production install with the sample plant. The full
+script, with the narration for every scene and the checklist before recording, is the Claude doc
+[Qorren demo video script](https://claude.ai/artifact/BBiwN732TNGz3ucf3faQaR); this table is its shot list.
+Decided with Pim on Nov 16: the narrated opening stays as written, and the walkthrough follows one machine
+breakdown that starts as a Jira Service Management request.
 
 The opening is narrated, about 140 words in 50 seconds, in this spirit (the words can change; the order
 should not):
@@ -345,28 +347,29 @@ should not):
 > What if those connections were already traced? The options worked out, checked, and laid out one step
 > at a time, with the decision still yours. Let me show you how.
 
-The traced example is the demo's own: MO-1002 needs HSG-200, which waits on POL-3001 from SUP-CAST.
-Each link in the chain comes back later in the video, in Qorren: the order and its shortage (Affected
-orders), the supplier issue and the procedure (Related work, and the agent's policy excerpt), the last
-decision (Similar decisions), and the people (the owners of the confirmed Jira actions).
+The traced chain in the opening is the sample plant's own: MO-1002 needs HSG-200, which waits on POL-3001
+from SUP-CAST. The walkthrough then takes the machine that went down, ASM-02 (Assembly cell 2), from the
+maintenance request to an approved decision, and ends back on that request.
 
 | Time | Shot | What it proves |
 | --- | --- | --- |
-| 0:00–0:20 | The first paragraph over the plant overview (30 orders, two lines, the delivery due tomorrow), with quick cuts of the four disruptions arriving as Jira issues: a late delivery, a machine down (PM-1 in the Plant maintenance queue of Jira Service Management), stock on quality hold, a priority change | A real, everyday planning problem, with a cost to operations and profit |
-| 0:20–0:50 | The second paragraph as a chain drawn link by link across separate windows: MO-1002 in the schedule, HSG-200 in the stock list, POL-3001 and the SUP-CAST issue in Jira, the supplier-delay procedure in Confluence, the last decision on this supplier, the buyer and the line lead. Then the third paragraph: the windows close into one, "Let me show you how", and the Qorren title | Solving the problem needs connected context; scattered, it overwhelms. Sets up the solution |
-| 0:50–1:10 | A fresh site: install from the link, setup creates the tables and Jira project, sample plant loads through the import | It installs and runs on an empty site; no hard-coded demo |
-| 1:10–1:50 | A supplier delay arrives as a Jira issue. In Rovo: "POL-3001 is 18 hours late. Which orders are affected and what are our options?" The agent lists MO-1002 short 7 units with evidence links, and adds that the last delay from this supplier was handled by swapping orders (a decision made earlier in the app, not seeded) | Rovo agent with actions and memory; numbers come from SQL |
-| 1:50–2:25 | The same disruption in Qorren. The top reads "What happened: POL-3001 (HSG-200) 1,080 minutes late" and "Recommended option: Option B · Earliest due date first". Then the tabs, one at a time: Affected orders (MO-1002 at high risk; the tooltip shows the basis: material high, the reason), Options (the original plan infeasible, options A to D with on-time rate, lateness and operations moved, B ranked first; the tooltips on Feasible and Rank say why), Similar decisions (the earlier delay from the same supplier) | The deterministic engine decides feasibility and every label shows its basis; Atlassian context at the moment of decision, without a crowded screen |
-| 2:25–3:05 | In Rovo, the planner asks "what if we move MO-1001 to the second assembly machine?" The engine says infeasible and why; the agent revises the idea once and the engine checks it again. Back in Qorren, the Scenario analysis tab lists both what-ifs newest first, the latest marked New, each with its result and the validator's errors | The agent explores; only the engine decides what is feasible, and the planner sees each try |
-| 3:05–3:20 | The Agent's work tab (the same on the Jira issue panel): the agent's saved summary, "Every number checked", and each step it took | Transparency: you can see what the agent did |
-| 3:20–3:50 | On the Decision tab the planner approves Option B; Qorren lists the Jira actions; the planner confirms, each with its owner and due date; issues appear for procurement and production, linked to the disruption | Human approval before any Jira change |
-| 3:50–4:10 | The decision record page in Confluence (the memory for next time), then the Related work tab: issues and pages from Teamwork Graph | Confluence and Teamwork Graph integration |
-| 4:10–4:35 | The next disruption comes from the maintenance desk: PM-1 "ASM-02 down: spindle fault" in Jira Service Management. On PM-1, the planner opens Agents, picks the Qorren planner and asks "Record this disruption in Qorren". The agent reads the request and returns Qorren's form filled in (machine ASM-02, back Dec 8 18:00, Jira issue PM-1) and saves nothing. The planner checks it and clicks Record and work out options; the Qorren button on PM-1 then shows the disruption and its options inside the service request | Qorren starts where a disruption is reported, Jira Service Management included; the agent proposes, the planner records |
-| 4:35–4:45 | Closing line: "Jira Service Management tells you a machine is down. Qorren tells you what that does to your orders, and what to do about it." Then what Qorren is not (not an ERP or APS) | Positioning next to Atlassian's own manufacturing offer (`docs/concept.md`) |
+| 0:00–0:50 | The narrated opening. The "machine goes down" cut is the maintenance request arriving in the Plant maintenance queue of Jira Service Management. Graphics to be worked out | A real, everyday planning problem that needs connected context |
+| 0:50–1:10 | The maintenance portal's "Report a maintenance issue": ASM-02 down with a spindle fault, back by Dec 8, 18:00. It becomes a request (PM-1 on the demo site) | Qorren meets disruptions where they are reported |
+| 1:10–1:35 | On the request, Agents › Qorren planner: "Record this disruption in Qorren." The agent reads the request and returns Qorren's form filled in (ASM-02, back Dec 8 18:00, the request's key); it saves nothing. The planner checks it and clicks Record and work out options | A Rovo agent with actions; the agent proposes, the planner records |
+| 1:35–1:55 | The disruption's "What happened", then Affected orders with the high-risk order and its risk tooltip | From a machine to the orders that depend on it |
+| 1:55–2:25 | Options: the original plan infeasible, options A to D, the recommended option ranked first; the Feasible and Rank tooltips | The deterministic engine and its validator decide feasibility and rank |
+| 2:25–2:50 | Scenario analysis › Try a change: an operation moved onto ASM-02 during the breakdown comes back infeasible with the validator's reason; moved to ASM-01 it comes back feasible, ranked and marked New | The planner explores; only the validator calls a schedule feasible |
+| 2:50–3:05 | Similar decisions: an earlier breakdown in the same work center (WC-ASM), approved on purpose before recording, with what was chosen, the figures then, the reason and its actions' status | Memory of past decisions, matched by code |
+| 3:05–3:20 | Related work, "From Teamwork Graph": the request and an older vibration report on ASM-02 linked to it | Teamwork Graph context at the moment of decision |
+| 3:20–3:50 | Ask Rovo: why the recommended option ranks above the runner-up, checked against the WC-ASM changeover policy (a Confluence excerpt) and the last decision. Then the Agent's work tab: "Every number checked" and "Where each number came from" | The agent explains and is checked |
+| 3:50–4:15 | Decision tab: approve; Qorren drafts the actions; owners and due dates; confirm; the Jira issues appear | Human approval before any Jira or Confluence write |
+| 4:15–4:35 | Back on the request: the action issues linked to it, then the decision record page in Confluence | The loop closes on the original request |
+| 4:35–4:50 | "Jira Service Management tells you a machine is down. Qorren tells you what that does to your orders, and what to do about it." Not an ERP or a scheduler | Positioning next to Atlassian's own manufacturing offer (`docs/concept.md`) |
 
-Before recording the 4:10 shot: the agent must show as "Qorren planner" in the Jira Service Management
-agents list (on Nov 16 it still showed its Phase 1 name, "Qorren (spike)"), and the panel on PM-1 must be
-checked end to end on the demo site.
+Before recording (the script's checklist has the rest): a pre-approved earlier breakdown in WC-ASM, an older
+request linked to the walkthrough's request, the WC-ASM changeover rules linked to a Confluence page, and the
+agent named "Qorren planner" in the request's Agents list (on Nov 16 it still showed its Phase 1 name,
+"Qorren (spike)").
 
 Rules for the video: no copyrighted music, no real company names or logos, fictional plant data only,
 readable text at 1080p, captions on.
