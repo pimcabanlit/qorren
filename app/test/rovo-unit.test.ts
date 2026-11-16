@@ -278,3 +278,20 @@ describe('response helpers and the step log', () => {
     expect(JSON.parse(json).length).toBeGreaterThan(0);
   });
 });
+
+describe('what-if changes in the step log', async () => {
+  const { changesInWords, describeChange } = await import('../src/rovo/changes');
+
+  it('writes each change in the words the agent passes', () => {
+    expect(describeChange({ kind: 'MOVE', order: 'MO-1001', seq: null, machine: 'ASM-02' })).toBe('move MO-1001 to ASM-02');
+    expect(describeChange({ kind: 'NOT_BEFORE', order: 'MO-1002', seq: 10, date: '2026-12-09', time: '12:00' })).toBe('start MO-1002 op 10 not before 2026-12-09 12:00');
+    expect(describeChange({ kind: 'BEFORE', order: 'MO-1002', seq: 10, beforeOrder: 'MO-1001', beforeSeq: null })).toBe('run MO-1002 op 10 before MO-1001');
+  });
+
+  it('reads the JSON of steps logged before 4.7.0 back as words, and leaves anything else', () => {
+    expect(changesInWords('changes={"kind":"MOVE","order":"MO-1001","seq":null,"machine":"ASM-02"} {"kind":"NOT_BEFORE","order":"MO-1002","seq":10,"date":"2026-12-09","time":"12:00"}')).toBe(
+      'changes=move MO-1001 to ASM-02; start MO-1002 op 10 not before 2026-12-09 12:00',
+    );
+    expect(changesInWords('order=MO-1002')).toBe('order=MO-1002');
+  });
+});

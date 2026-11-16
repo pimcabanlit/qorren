@@ -10,6 +10,7 @@ import { newId } from '../data/ids';
 import { nowText, optText, text, timeText, type Row } from '../planning/values';
 import type { AgentActivity } from '../shared/planning';
 import { AllowedNumbers, checkNumbers, numberValues, type CheckedText } from './numbers';
+import { changesInWords } from './changes';
 import type { Figure } from './respond';
 
 export const STEP_RETENTION_DAYS = 90;
@@ -197,7 +198,7 @@ export async function readAgentActivity(execute: Execute, disruptionId: string):
       actionKey: s.actionKey,
       accountId: s.accountId,
       // The disruption is the one on screen; its ID adds nothing there.
-      input: s.inputSummary ? s.inputSummary.replace(/\bdisruption=\S+\s*/g, '').trim() || null : null,
+      input: s.inputSummary ? changesInWords(s.inputSummary.replace(/\bdisruption=\S+\s*/g, '')).trim() || null : null,
       result: s.resultSummary,
       status: s.status,
       createdAt: s.createdAt,

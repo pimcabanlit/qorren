@@ -20,12 +20,10 @@ import { text, type Row } from '../planning/values';
 import { plantTimeToUtc } from '../shared/format';
 import { WHAT_IF_LIMITS, type WhatIfChangeInput } from '../shared/planning';
 import { comparisonFigures, disruptionOf, notComputed, ok, optionItem, pointer, rejected, type AgentDeps, type Inputs, type Outcome } from './agent';
+import { describeChange, type ParsedChange } from './changes';
 import type { Figure } from './respond';
 
-export type ParsedChange =
-  | { kind: 'MOVE'; order: string; seq: number | null; machine: string }
-  | { kind: 'NOT_BEFORE'; order: string; seq: number | null; date: string; time: string }
-  | { kind: 'BEFORE'; order: string; seq: number | null; beforeOrder: string; beforeSeq: number | null };
+export type { ParsedChange } from './changes';
 
 const CODE = '([A-Za-z0-9][A-Za-z0-9._/-]{0,63})';
 const OP = '(?:\\s+(?:op(?:eration)?\\s*)?(\\d{1,4}))?';
@@ -147,7 +145,7 @@ export async function testWhatIf(deps: AgentDeps, input: Inputs): Promise<Outcom
   if (waiting) return rejected(waiting, summaryBase, d);
   if (before.decided) return rejected('An option of this disruption is already approved, so it takes no more what-ifs. Use run-scenarios to start a new set of options.', summaryBase, d);
   const changes = await toWhatIfChanges(deps.execute, d.plantId, d.timezone, parsed.changes);
-  const summaryInput = `${summaryBase} changes=${parsed.changes.map((c) => JSON.stringify(c)).join(' ')}`.slice(0, 1_000);
+  const summaryInput = `${summaryBase} changes=${parsed.changes.map(describeChange).join('; ')}`.slice(0, 1_000);
   if (!changes.ok) return rejected(changes.message, summaryInput, d);
 
   // Compute here only when nothing else is reading or changing the plant data.
