@@ -161,7 +161,7 @@ export class FakeAtlassian implements Atlassian {
       const keys = (body!.issueIdsOrKeys as string[]) ?? [];
       const issues = this.issues.filter((i) => keys.includes(i.key));
       return respond(200, {
-        issues: issues.map((i) => ({ key: i.key, fields: { status: { statusCategory: { key: i.status.category } }, resolution: i.status.resolution ? { name: i.status.resolution } : null } })),
+        issues: issues.map((i) => ({ id: i.id, key: i.key, fields: { summary: i.fields.summary, status: { statusCategory: { key: i.status.category } }, resolution: i.status.resolution ? { name: i.status.resolution } : null } })),
         issueErrors: [],
       });
     }

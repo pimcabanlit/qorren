@@ -33,7 +33,7 @@ import { failed, invoke } from '../../invoke';
 import { ActionsModal } from './ActionsModal';
 import { selected, textValue, type LozengeAppearance, type Option } from './common';
 
-const ACTION_STATUS: Record<string, { text: string; appearance: LozengeAppearance }> = {
+export const ACTION_STATUS: Record<string, { text: string; appearance: LozengeAppearance }> = {
   OPEN: { text: 'Open', appearance: 'default' },
   IN_PROGRESS: { text: 'In progress', appearance: 'inprogress' },
   COMPLETED: { text: 'Done', appearance: 'success' },

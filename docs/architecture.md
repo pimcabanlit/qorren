@@ -260,10 +260,10 @@ cost and new ways to fail without changing what the planner or a judge sees.
 | `get-disruption-brief` | GET | The agent's starting point: one short package built by code (see Context engineering below). Also shown to the planner as the "Brief" on the disruption screen |
 | `find-affected-orders` | GET | For a disruption, item, purchase order line or machine: the affected orders, shortages and lateness, with evidence |
 | `get-scenario-comparison` | GET | The disruption scenario and its alternatives: feasibility, KPIs, violations, ranking, run status |
-| `get-order-context` | GET | One order: due date, priority, risk, its customer line, parent or child orders, linked issues and pages |
-| `get-relevant-policies` | GET | Confluence pages linked to the items, work centers or rules involved, plus a search of the Qorren space |
+| `get-order-context` | GET | One order: due date, priority, risk, its customer line, parent or child orders, its operations, and the machines at its work centers (so "the second assembly machine" becomes ASM-02) |
+| `get-relevant-policies` | GET | Excerpts of the Confluence pages linked to the items, work centers or changeover rules involved (no free search of the space: only pages an admin linked to rows) |
 | `propose-disruption` | GET | Reads a Jira issue and returns a pre-filled disruption form link for the planner to check and save. Writes nothing |
-| `run-scenarios` | TRIGGER | Queues an engine run for a saved disruption and returns the run ID. Writes Qorren scenario rows only |
+| `run-scenarios` | TRIGGER | Queues a fresh set of options for a saved disruption. Writes Qorren scenario rows only |
 | `find-similar-decisions` | GET | Up to 5 past disruptions like this one, scored in code: what was chosen, its KPIs then, the rationale, its follow-up actions and status, the Confluence decision record |
 | `test-what-if` | TRIGGER | Builds a `MANUAL` scenario from up to 3 changes (assign a machine, start no earlier than, run before another operation), computes and validates it, and returns feasibility, violations and KPIs. Writes Qorren scenario rows only |
 | `save-investigation-summary` | CREATE | Saves the agent's summary for a disruption; Qorren checks its numbers before showing it. Writes Qorren SQL only, never Jira or Confluence |
@@ -276,6 +276,33 @@ most 55 seconds and handle at most 5 MB, so `run-scenarios` only queues. `test-w
 scenario inline if it fits well inside that limit (on qorren-dev in Phase 3, one what-if's engine run took
 1.8 seconds and a set of five 5.5 seconds); otherwise it queues too and the agent reads the result with `get-scenario-comparison`. Rovo must be activated on the site;
 screens check `rovo.isEnabled()` before offering "Ask Rovo".
+
+**As built (Phase 4, `app/src/rovo/`).**
+
+- The prompt is a resource file, `src/rovo/prompt/qorren-planner.txt` (role, rules, how to work, glossary,
+  the worked example). Action descriptions are at most 255 characters (a manifest limit), so each says
+  what it returns and when to use it; the detail sits in the input descriptions and the prompt.
+- `handlers.ts` wraps every action: the account from `context.principal.accountId` (a call without one
+  is refused), Qorren's tables ready, the inputs without the Forge context, the run, then one step in
+  `system_agent_step`. A failure becomes one plain sentence and an `ERROR` step; Forge's consent error is
+  rethrown so Rovo can ask the user.
+- The planner names a disruption in their own words: `resolve.ts` accepts a disruption ID, a Jira key
+  (the disruption issue or one of its action issues), a purchase order line, machine, item or order code
+  (the newest disruption on it, open ones first), or nothing, when the planner is viewing a disruption
+  issue (the issue key from the action's context, checked against the key pattern).
+- `test-what-if` reads up to 3 changes in plain words ("move MO-1001 to ASM-02", "start MO-1001 op 20
+  not before 2026-12-09 06:00", "run MO-1002 op 20 before MO-1001 op 20"), resolves them to rows of the
+  plant, and creates the `MANUAL` scenario with `trigger_type` `AGENT`. It computes it inline only when
+  no plant data job is queued or running and the set is computed and not decided; otherwise, or if the
+  inline run fails, it queues the run. A change the validator could not apply (a machine that cannot run
+  that operation) comes back as a warning, and the summary says so.
+- `propose-disruption` reads the Jira issue as the user, quotes it, finds the plant codes it names (codes
+  the agent passed win), and returns a link to the global page with the draft in a `qorrenDraft` query
+  parameter. The page opens "Record a disruption" filled in from it (`draftFromUrl` keeps only known
+  fields as short strings) and says it was filled in from a link; nothing is recorded until the planner
+  saves. The link's site comes from Jira's `serverInfo`, never from the browser's page URL.
+- The disruption screen has "Ask Rovo" (shown only when `rovo.isEnabled()`), which opens the Qorren
+  planner on that disruption with `rovo.open`.
 
 ### Context engineering
 
@@ -372,10 +399,26 @@ without a space, these options are hidden.
 
 ### Teamwork Graph
 
-Read only in the MVP, through the Teamwork Graph API (Preview) with curated or persisted queries: for a
-disruption or affected order, find related issues, pages and people. It needs an org admin to allow it,
-so every screen works without it and falls back to the links in `system_integration_mapping`. Pushing
-manufacturing objects into the graph with a `graph:connector` is a stretch goal.
+Read only, as the signed-in user (`app/src/graph/related.ts`). No curated query returns a work item's
+related issues, so Qorren uses a persisted Cypher query, `qorren-related-work`, registered by Pim in
+Teamwork Graph Labs on Nov 16, with the disruption's issue as `$id` (a required ARI):
+
+```
+MATCH (item:JiraWorkItem {ari: $id})-[:jira_work_item_links_jira_work_item]->(item_1:JiraWorkItem) RETURN item_1
+```
+
+On the demo site it returned QRN-2 and QRN-3 for QRN-1. A broader query (several relationship types,
+either direction, linked Confluence pages) failed in Labs with a generic error, so pages linked through
+the graph are a follow-up.
+
+The disruption screen's "Related work" and section 7 of the agent's brief list the links Qorren keeps
+first (the disruption issue, the action issues and the decision record page, from
+`operational_disruption`, `system_integration_mapping` and `action_record`), then what only the graph
+knows, each item once, at most 20. The graph is asked from up to 4 of those issues, in parallel (about
+2.5 seconds a call on the demo site); its answers are already filtered to what the user may see. When it
+cannot help, the screen says so in one line and still shows the stored links: no Jira issue yet, the
+user cannot see the issues, or the graph did not answer. Pushing manufacturing objects into the graph with a `graph:connector` is a stretch
+goal.
 
 ### Background jobs
 

@@ -2,9 +2,9 @@
 // their scenarios. From here the planner records a disruption or opens one to compare the options.
 // The list reads itself again while any disruption is still computing.
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Button, DynamicTable, EmptyState, Inline, SectionMessage, Spinner, Stack, Text } from '@forge/react';
-import { DISRUPTION_TYPE_LABELS, type DisruptionList } from '../../../shared/planning';
+import { DISRUPTION_TYPE_LABELS, type DisruptionDraft, type DisruptionList } from '../../../shared/planning';
 import { formatPlantTime } from '../../../shared/format';
 import { failed, invoke } from '../../invoke';
 import { DisruptionDetailView } from './DisruptionDetail';
@@ -13,12 +13,33 @@ import { POLL_MS, StateLozenge } from './common';
 
 type View = { kind: 'list' } | { kind: 'record' } | { kind: 'detail'; disruptionId: string };
 
-export const Disruptions = () => {
-  const [view, setView] = useState<View>({ kind: 'list' });
-  const back = useCallback(() => setView({ kind: 'list' }), []);
+export const Disruptions = ({ draft = null }: { draft?: DisruptionDraft | null }) => {
+  const [view, setView] = useState<View>(draft ? { kind: 'record' } : { kind: 'list' });
+  // The agent's draft fills the form once; cancelling or saving it clears it.
+  const [formDraft, setFormDraft] = useState<DisruptionDraft | null>(draft);
+  const seen = useRef<DisruptionDraft | null>(draft);
+  useEffect(() => {
+    if (!draft || seen.current === draft) return;
+    seen.current = draft;
+    setFormDraft(draft);
+    setView({ kind: 'record' });
+  }, [draft]);
+  const back = useCallback(() => {
+    setFormDraft(null);
+    setView({ kind: 'list' });
+  }, []);
 
   if (view.kind === 'record') {
-    return <RecordDisruption onCancel={back} onRecorded={(disruptionId) => setView({ kind: 'detail', disruptionId })} />;
+    return (
+      <RecordDisruption
+        draft={formDraft}
+        onCancel={back}
+        onRecorded={(disruptionId) => {
+          setFormDraft(null);
+          setView({ kind: 'detail', disruptionId });
+        }}
+      />
+    );
   }
   if (view.kind === 'detail') return <DisruptionDetailView disruptionId={view.disruptionId} onBack={back} />;
   return <DisruptionsList onRecord={() => setView({ kind: 'record' })} onOpen={(disruptionId) => setView({ kind: 'detail', disruptionId })} />;

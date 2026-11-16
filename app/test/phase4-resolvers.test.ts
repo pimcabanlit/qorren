@@ -11,9 +11,11 @@ const confirmActions = vi.fn();
 const runJiraSetup = vi.fn();
 const hasScopes = vi.fn();
 const isJiraAdmin = vi.fn();
+const readRelatedWork = vi.fn();
 vi.mock('../src/setup/record', () => ({ readSetupRecord }));
 vi.mock('../src/db/migrate', () => ({ LATEST_MIGRATION: 'v069', listExistingTables: vi.fn() }));
 vi.mock('../src/planning/issue-panel', () => ({ readIssuePanel }));
+vi.mock('../src/graph/related', async (original) => ({ ...(await original<typeof import('../src/graph/related')>()), readRelatedWork }));
 vi.mock('../src/planning/decisions', async (original) => ({ ...(await original<typeof import('../src/planning/decisions')>()), decide }));
 vi.mock('../src/planning/confirm-actions', async (original) => ({ ...(await original<typeof import('../src/planning/confirm-actions')>()), confirmActions }));
 vi.mock('../src/jira/setup', async (original) => ({ ...(await original<typeof import('../src/jira/setup')>()), runJiraSetup }));
@@ -29,7 +31,7 @@ describe('Phase 4 resolvers', () => {
     readSetupRecord.mockResolvedValue({ schemaVersion: 'v069' });
     hasScopes.mockReturnValue(true);
     isJiraAdmin.mockResolvedValue(true);
-    for (const f of [readIssuePanel, decide, confirmActions, runJiraSetup]) f.mockReset();
+    for (const f of [readIssuePanel, decide, confirmActions, runJiraSetup, readRelatedWork]) f.mockReset();
   });
 
   it('reads the issue from the panel context, not the payload', async () => {
@@ -77,5 +79,16 @@ describe('Phase 4 resolvers', () => {
     runJiraSetup.mockResolvedValue({ ok: true, message: 'done' });
     await adminPageHandler({ call: { functionKey: 'runJiraSetup', payload: { projectKey: 'QRN', projectName: 'Qorren' } }, context: { accountId: 'spoofed' } }, runtime);
     expect(runJiraSetup).toHaveBeenCalledWith(expect.anything(), expect.anything(), { projectKey: 'QRN', projectName: 'Qorren' }, 'acc-1', expect.any(Date));
+  });
+
+  it('reads related work with the cloud ID from the context, not the payload, and not before Jira access is granted', async () => {
+    readRelatedWork.mockResolvedValue({ source: 'STORED', message: null, items: [] });
+    await globalPageHandler({ call: { functionKey: 'getRelatedWork', payload: { disruptionId: 'd-1', cloudId: 'evil' } }, context: { cloudId: 'cloud-1' } }, runtime);
+    expect(readRelatedWork).toHaveBeenCalledWith(expect.any(Function), expect.anything(), expect.any(Function), 'd-1', expect.objectContaining({ cloudId: 'cloud-1' }));
+    readRelatedWork.mockClear();
+    hasScopes.mockReturnValue(false);
+    const out = await globalPageHandler({ call: { functionKey: 'getRelatedWork', payload: { disruptionId: 'd-1' } }, context: {} }, runtime);
+    expect(out).toMatchObject({ source: 'STORED', items: [] });
+    expect(readRelatedWork).not.toHaveBeenCalled();
   });
 });

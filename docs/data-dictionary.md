@@ -1066,7 +1066,11 @@ source_system, external_id)`.
 **system_agent_step** **New (v1.2).** One row per Rovo action call, so Qorren can show what the agent
 did ("found 2 affected orders, ran 4 options, read the Safety Stock Policy") and check the numbers in
 its summary. Only Qorren's own action calls are logged: the agent's reasoning and chat stay in Rovo,
-except the summary it saves through `save-investigation-summary`. Rows are small and kept 90 days.
+except the summary it saves through `save-investigation-summary`. Rows are small and kept 90 days:
+writing a step also deletes up to 100 steps older than that (no scheduled trigger). The account comes
+from the action's Forge context; a call without one is refused and not logged. A step is written after
+the action runs, whether it answered (`OK`), refused its inputs (`REJECTED`) or failed (`ERROR`)
+(`app/src/rovo/handlers.ts`, `steps.ts`).
 
 | Column | SQL type | Null? | Key | Description |
 | --- | --- | --- | --- | --- |
@@ -1248,19 +1252,23 @@ stored KPIs, so it is not a column. `objective_weights_json` can replace this wi
 weighted scores; the weights used are stored with the scenario.
 
 **Similar past decisions (v1.2).** Code, not the model, decides which past decisions are similar to an
-open disruption. Candidates are decided disruptions in the same plant, scored and listed highest first,
-then newest first, at most 5:
+open disruption (`app/src/planning/similar.ts`). Candidates are the other disruptions of the same plant
+with an approved option (`decision_status` `APPROVED` or `MODIFIED`), each by its newest approval, from
+the 200 newest approvals. Each effect of the open disruption is compared with each active effect of the
+candidate, and the best match counts. They are listed highest score first, then newest decision first,
+at most 5:
 
-| Match | Score |
-| --- | --- |
-| Same effect type on the same target (the same purchase order line's supplier, machine, item or order) | 3 |
-| Same effect type, and the target shares the supplier (for receipts), the work center (for machines) or the item | 2 |
-| Same `disruption_type` only | 1 |
+| Match | Score | Shown as |
+| --- | --- | --- |
+| Same effect type on the same target row: the same purchase order line, machine, item or order | 3 | "Same purchase order line (POL-3001)" |
+| Same effect type, and the targets share the supplier or else the item (receipts), the work center (machines) or the item (priority changes) | 2 | "Same supplier (SUP-CAST)", "Same work center (WC-ASM)" |
+| Same `disruption_type` only | 1 | "Same kind of disruption" |
 
-Each result carries the decision's status, the chosen scenario's strategy and KPIs as they were when it
-was decided, the planner's rationale, its follow-up actions and their status, and the Confluence
-decision record page if one was written. No outcome is invented: if the actions are still open, the
-result says so.
+A quality hold's target is its item, so two holds score 3 on the same item and 1 otherwise. Each result
+carries the decision's status, the chosen scenario's name and strategy, its KPIs as they were when it
+was decided (with each `schedule_kpi` row ID as evidence), the planner's rationale, its follow-up
+actions with their last known status, and the Confluence decision record page if one was written. No
+outcome is invented: while actions are still open, the result says how many.
 
 **Risk levels** (`fact_order_delivery_risk`). Rules in code; the thresholds are app settings with these
 defaults.
@@ -1286,8 +1294,11 @@ reference to the row it came from, so the agent can only repeat numbers that exi
 }
 ```
 
-Values travel as decimal strings, not floats. Every figure an action returns is also logged in
-`system_agent_step.figures_json`.
+Values travel as decimal strings, not floats. A count names the table it counts, the scenario it
+counts for and the column it counts by (for example `error_count` is
+`{ "table": "schedule_constraint_violation", "id": "<scenario_id>", "column": "severity" }`). Every figure
+an action returns is also logged in `system_agent_step.figures_json`, whole figures only: if the JSON
+would pass 60,000 bytes, figures are dropped from the end.
 
 **Where the number check runs.** Qorren cannot read or change what Rovo writes in its chat, so in the
 chat the agent is held to the evidence by its prompt and by actions that return only engine figures.

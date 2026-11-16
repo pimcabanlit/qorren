@@ -3,6 +3,7 @@
 // this screen only shows what it found. While the options are computing the screen reads them again
 // every few seconds; a set that failed or stalled can be computed again. "Try a change" opens the
 // what-if form. Below the comparison, the planner decides, then confirms the Jira actions (Phase 4).
+// Beside them: similar past decisions, related work from Teamwork Graph, and "Ask Rovo" (Context.tsx).
 
 import React, { useCallback, useEffect, useState } from 'react';
 import {
@@ -25,6 +26,7 @@ import { DISRUPTION_TYPE_LABELS, WHAT_IF_LIMITS, type DisruptionDetail, type Sce
 import { formatKpi, formatPlantTime, kpiLabel } from '../../../shared/format';
 import { failed, invoke } from '../../invoke';
 import { POLL_MS, selected, StateLozenge, type LozengeAppearance, type Option } from './common';
+import { AskRovo, RelatedWorkSection, SimilarDecisions } from './Context';
 import { DecisionSection } from './Decision';
 import { WhatIfModal } from './WhatIfModal';
 
@@ -86,10 +88,11 @@ export const DisruptionDetailView = ({ disruptionId, onBack }: Props) => {
   };
 
   const backButton = (
-    <Inline>
+    <Inline spread="space-between">
       <Button appearance="subtle" onClick={onBack}>
         Back to disruptions
       </Button>
+      {detail ? <AskRovo disruptionId={detail.disruptionId} title={detail.title} /> : null}
     </Inline>
   );
 
@@ -228,7 +231,11 @@ export const DisruptionDetailView = ({ disruptionId, onBack }: Props) => {
         <Text>Ranked by late orders, then total lateness, stock below safety level, operations moved and changeover time. Only feasible options are ranked.</Text>
       </Stack>
 
+      <SimilarDecisions disruptionId={disruptionId} timeZone={zone} />
+
       <DecisionSection detail={detail} onChanged={reload} />
+
+      <RelatedWorkSection disruptionId={disruptionId} />
 
       <Violations scenarios={detail.scenarios} />
 

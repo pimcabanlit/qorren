@@ -7,6 +7,7 @@ import type { ActionProposals, ConfirmActionsRequest } from '../shared/integrati
 import {
   WHAT_IF_LIMITS,
   type ChangeType,
+  type DisruptionDraft,
   type DisruptionType,
   type RecordDisruptionRequest,
   type WhatIfChangeInput,
@@ -40,6 +41,15 @@ export const EMPTY_DISRUPTION_FORM: DisruptionForm = {
   jiraIssueKey: '',
   description: '',
 };
+
+/** The form with the Rovo agent's draft filled in; the plant is chosen separately, and the resolver
+ * checks every value again on save. */
+export function formFromDraft(draft: DisruptionDraft | null | undefined): DisruptionForm {
+  if (!draft) return EMPTY_DISRUPTION_FORM;
+  const fields: Partial<DisruptionDraft> = { ...draft };
+  delete fields.plantId;
+  return { ...EMPTY_DISRUPTION_FORM, ...fields };
+}
 
 export type Checked<T> = { ok: true; value: T } | { ok: false; message: string };
 

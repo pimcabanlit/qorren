@@ -8,7 +8,7 @@ import React from 'react';
 import TestRenderer, { act, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ActionProposals, DecisionView, IssuePanelData } from '../src/shared/integrations';
-import type { DisruptionDetail, DisruptionFormOptions, DisruptionList, ScenarioCard, WhatIfOptions } from '../src/shared/planning';
+import type { DisruptionDetail, DisruptionFormOptions, DisruptionList, ScenarioCard, SimilarDecision, WhatIfOptions } from '../src/shared/planning';
 
 // Every UI Kit component becomes an element of the same name, with its props, so the tests can find
 // a Button by its text and call its onClick. DynamicTable and SectionMessage also render what they
@@ -47,7 +47,10 @@ vi.mock('@forge/bridge', () => ({
     return handler(payload as never);
   },
   router: { navigate: async () => {} },
+  rovo: { isEnabled: async () => rovoEnabled, open: async (payload: unknown) => void rovoOpened.push(payload) },
 }));
+let rovoEnabled = false;
+const rovoOpened: unknown[] = [];
 
 const { Disruptions } = await import('../src/frontend/components/disruptions/Disruptions');
 const { Panel } = await import('../src/frontend/issue-panel');
@@ -144,7 +147,11 @@ beforeEach(() => {
     getWhatIfOptions: () => WHAT_IF,
     createWhatIf: () => ({ ok: true, id: 's-w1' }),
     recomputeDisruption: () => ({ ok: true, id: 'd-new' }),
+    getSimilarDecisions: () => [],
+    getRelatedWork: () => ({ source: 'STORED', message: "Teamwork Graph isn't set up for Qorren yet, so these are only the links Qorren keeps itself.", items: [] }),
   };
+  rovoEnabled = false;
+  rovoOpened.length = 0;
 });
 afterEach(() => {
   act(() => renderer?.unmount());
@@ -308,6 +315,94 @@ const PROPOSALS: ActionProposals = {
     { key: 'UPDATE_SCHEDULE:asm-01', type: 'UPDATE_SCHEDULE', summary: 'Resequence ASM-01: 8 operations change order', description: 'Run ASM-01 as planned.', dueDate: '2026-12-08', ownerId: null, jiraIssueKey: null },
   ],
 };
+
+describe('what surrounds a disruption: similar decisions, related work and Rovo', () => {
+  const PAST: SimilarDecision = {
+    disruptionId: 'd-past',
+    type: 'MATERIAL_DELAY',
+    title: 'POL-3001 (HSG-200) 1,080 minutes late',
+    jiraIssueKey: 'QRN-1',
+    score: 2,
+    match: 'Same supplier (SUP-CAST)',
+    strategy: 'KEEP_SEQUENCE',
+    kpis: [
+      { name: 'LATE_ORDERS', value: '1.0000', unit: 'COUNT', kpiId: 'k-1' },
+      { name: 'TOTAL_LATENESS', value: '120.0000', unit: 'MINUTES', kpiId: 'k-2' },
+      { name: 'UTILIZATION', value: '41.2500', unit: 'PERCENT', kpiId: 'k-3' },
+    ],
+    openActions: 1,
+    decision: {
+      decisionId: 'dec-1',
+      scenarioId: 'sA',
+      scenarioName: 'A · Keep the sequence',
+      status: 'MODIFIED',
+      rationale: 'The customer accepts MO-1002 two hours late.',
+      decidedBy: 'planner-1',
+      decidedAt: '2026-11-10 09:00:00',
+      actions: [
+        { actionId: 'a-1', type: 'CONTACT_SUPPLIER', summary: 'Confirm', description: '', ownerId: null, dueDate: null, jiraIssueKey: 'QRN-2', status: 'COMPLETED' },
+        { actionId: 'a-2', type: 'UPDATE_SCHEDULE', summary: 'Resequence', description: '', ownerId: null, dueDate: null, jiraIssueKey: 'QRN-3', status: 'OPEN' },
+      ],
+      page: null,
+    },
+  };
+
+  it('shows an empty state when nothing similar was decided, and says plainly that the graph is not set up', async () => {
+    await open(COMPUTED);
+    expect(calls.find((c) => c.name === 'getSimilarDecisions')?.payload).toEqual({ disruptionId: 'd-old' });
+    expect(renderer.root.find((n) => is(n, 'EmptyState')).props.header).toBe('No similar past decisions yet');
+    expect(all(renderer)).toContain("Teamwork Graph isn't set up for Qorren yet");
+    expect(all(renderer)).toContain("Qorren's own links");
+  });
+
+  it('lists a past decision with how it matched, the option chosen, its reason, figures and action status', async () => {
+    handlers.getSimilarDecisions = () => [PAST];
+    await open(COMPUTED);
+    const text = all(renderer);
+    for (const expected of ['Close match', 'Same supplier (SUP-CAST)', 'A · Keep the sequence', 'Chosen over the recommendation', 'The customer accepts MO-1002 two hours late.', 'Late orders', 'Done', 'Open', '1 still open']) {
+      expect(text).toContain(expected);
+    }
+    expect(text).not.toContain('Utilization');
+  });
+
+  it('lists related issues and pages from Teamwork Graph', async () => {
+    handlers.getRelatedWork = () => ({
+      source: 'GRAPH',
+      message: null,
+      items: [
+        { kind: 'ISSUE', id: 'QRN-1', title: 'POL-3001 late', href: '/browse/QRN-1', via: 'Qorren disruption issue' },
+        { kind: 'PAGE', id: '777', title: 'Supplier SUP-CAST', href: 'https://x.atlassian.net/wiki/p/777', via: 'Teamwork Graph, linked to QRN-1' },
+      ],
+    });
+    await open(COMPUTED);
+    const text = all(renderer);
+    expect(text).toContain('From Teamwork Graph');
+    expect(text).toContain('QRN-1: POL-3001 late');
+    expect(text).toContain('Supplier SUP-CAST');
+    expect(text).toContain('Teamwork Graph, linked to QRN-1');
+  });
+
+  it('offers "Ask Rovo" only when Rovo is on, and opens the Qorren planner on this disruption', async () => {
+    await open(COMPUTED);
+    expect(renderer.root.findAll((n) => is(n, 'Button') && textOf(n).trim() === 'Ask Rovo')).toHaveLength(0);
+    act(() => renderer.unmount());
+    rovoEnabled = true;
+    await open(COMPUTED);
+    await act(async () => button(renderer, 'Ask Rovo').props.onClick());
+    expect(rovoOpened).toEqual([expect.objectContaining({ type: 'forge', agentKey: 'qorren-agent', agentName: 'Qorren planner', prompt: expect.stringContaining(`Qorren disruption ${COMPUTED.disruptionId}`) })]);
+  });
+
+  it("opens the form filled in from the agent's draft, says it came from a link, and records only when the planner saves", async () => {
+    await act(async () => {
+      renderer = TestRenderer.create(<Disruptions draft={{ plantId: PLANT, type: 'MATERIAL_DELAY', purchaseOrderLineId: 'pol-3001', deltaMinutes: '1080', jiraIssueKey: 'QRN-9' }} />);
+    });
+    await flush();
+    expect(all(renderer)).toContain('Filled in from a link');
+    expect(calls.some((c) => c.name === 'recordDisruption')).toBe(false);
+    await act(async () => button(renderer, 'Record and work out options').props.onClick());
+    expect(calls.find((c) => c.name === 'recordDisruption')?.payload).toMatchObject({ plantId: PLANT, type: 'MATERIAL_DELAY', purchaseOrderLineId: 'pol-3001', deltaMinutes: 1_080, jiraIssueKey: 'QRN-9' });
+  });
+});
 
 describe('the decision and its Jira actions', () => {
   it('approves the recommended option, saying the decision is recorded in Qorren only', async () => {

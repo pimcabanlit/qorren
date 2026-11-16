@@ -352,7 +352,7 @@ async function decisionPageBody(
 }
 
 /** Policy pages linked to the delayed or held items and to the work centers whose operations change. */
-async function policyPagesFor(execute: Execute, disruptionId: string, scenarioId: string): Promise<Array<{ label: string; pageId: string; version: number | null }>> {
+export async function policyPagesFor(execute: Execute, disruptionId: string, scenarioId: string): Promise<Array<{ label: string; pageId: string; version: number | null }>> {
   const items = await select<Row>(
     execute,
     'SELECT DISTINCT i.item_code, i.safety_stock_page_id, i.safety_stock_page_version FROM disruption_effect e ' +

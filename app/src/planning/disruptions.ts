@@ -142,7 +142,7 @@ const DISRUPTION_COLUMNS = [
   'affected_entity_id', 'start_time', 'expected_resolution', 'description', 'status', 'created_by', 'created_at',
 ] as const;
 
-function effectTarget(effect: Effect): string {
+export function effectTarget(effect: Effect): string {
   switch (effect.type) {
     case 'DELAY_RECEIPT':
       return effect.purchaseOrderLineId;
