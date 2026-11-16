@@ -254,9 +254,11 @@ Checked in the developer console at the end of each phase from Phase 2 on.
 - [x] Run the Phase 1 spikes above
 - [x] First deploy and install on qorren-dev (needs Pim's go-ahead)
 - [ ] Delete the two test items on the demo site (DESIGN-8 and the Marketing page "Qorren test: Teamwork Graph check") once they are no longer useful
-- [ ] Register the persisted Cypher query for related work in TWG Labs (Pim, signed in; lesson 17): the query is
-      `RELATED_WORK_QUERY_TEXT` in `app/src/graph/related.ts`, with `$id` a required ARI. Its key then goes in
-      `RELATED_WORK_QUERY_KEY`. Until then the disruption screen says Teamwork Graph isn't set up
+- [x] Register the persisted Cypher query for related work in TWG Labs (Pim, Nov 16; lesson 17): `qorren-related-work`,
+      key in `RELATED_WORK_QUERY_KEY` (`app/src/graph/related.ts`). It returned QRN-2 and QRN-3 for QRN-1 in Labs
+- [ ] Linked Confluence pages and links in either direction through the graph: a query with several relationship
+      types (`jira_work_item_links_jira_work_item|content_entity_links_entity`, undirected) failed in TWG Labs with
+      "There was an issue running this query"; try one relationship per query, or ask on the developer community
 - [ ] Phase 4 tasks 5 to 7 on the demo site (needs Pim's go-ahead to deploy): the two Done-when questions in Rovo
       chat, related work from the graph, and a second SUP-CAST delay listing the first decision. Check on the site:
       `asUser()` and `requestTeamworkGraph` inside Rovo actions, and that the page link keeps `qorrenDraft`

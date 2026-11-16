@@ -400,13 +400,16 @@ without a space, these options are hidden.
 ### Teamwork Graph
 
 Read only, as the signed-in user (`app/src/graph/related.ts`). No curated query returns a work item's
-related issues and pages, so Qorren uses a persisted Cypher query, registered once in Teamwork Graph
-Labs, with the disruption's issue as `$id`:
+related issues, so Qorren uses a persisted Cypher query, `qorren-related-work`, registered by Pim in
+Teamwork Graph Labs on Nov 16, with the disruption's issue as `$id` (a required ARI):
 
 ```
-MATCH (item:JiraWorkItem {ari: $id})-[:jira_work_item_links_jira_work_item|jira_work_item_blocks_jira_work_item|
-  jira_work_item_has_child_jira_work_item|content_entity_links_entity]-(related) RETURN related LIMIT 25
+MATCH (item:JiraWorkItem {ari: $id})-[:jira_work_item_links_jira_work_item]->(item_1:JiraWorkItem) RETURN item_1
 ```
+
+On the demo site it returned QRN-2 and QRN-3 for QRN-1. A broader query (several relationship types,
+either direction, linked Confluence pages) failed in Labs with a generic error, so pages linked through
+the graph are a follow-up.
 
 The disruption screen's "Related work" and section 7 of the agent's brief list the links Qorren keeps
 first (the disruption issue, the action issues and the decision record page, from
@@ -414,8 +417,7 @@ first (the disruption issue, the action issues and the decision record page, fro
 knows, each item once, at most 20. The graph is asked from up to 4 of those issues, in parallel (about
 2.5 seconds a call on the demo site); its answers are already filtered to what the user may see. When it
 cannot help, the screen says so in one line and still shows the stored links: no Jira issue yet, the
-query not registered yet (`RELATED_WORK_QUERY_KEY` is empty), the user cannot see the issues, or the
-graph did not answer. Pushing manufacturing objects into the graph with a `graph:connector` is a stretch
+user cannot see the issues, or the graph did not answer. Pushing manufacturing objects into the graph with a `graph:connector` is a stretch
 goal.
 
 ### Background jobs

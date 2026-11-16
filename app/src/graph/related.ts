@@ -21,18 +21,19 @@ import { optText, text, type Row } from '../planning/values';
 import type { RelatedItem, RelatedWork } from '../shared/planning';
 
 /**
- * The key TWG Labs gave the registered query, or null until Pim registers it. A query key belongs to
- * the app, not to a site, so one key serves every installation.
+ * The key TWG Labs gave the registered query ("qorren-related-work", registered by Pim on Nov 16 for
+ * the qorren app). A query key belongs to the app, not to a site, so one key serves every installation.
  */
-export const RELATED_WORK_QUERY_KEY: string | null = null;
+export const RELATED_WORK_QUERY_KEY: string | null = 'f6974a4f-2984-400d-9847-bbe0ab4b2bfa';
 
 /**
- * The Cypher registered under RELATED_WORK_QUERY_KEY, kept here so the code says what it asks: issues
- * linked to, blocked by or under the work item, and pages or other items that link to it or that it
- * links to. `$id` is declared as a required ARI.
+ * The Cypher registered under RELATED_WORK_QUERY_KEY, kept here so the code says what it asks: the
+ * Jira work items the issue links to. `$id` is declared as a required ARI. TWG Labs refused a broader
+ * query (several relationship types, either direction, linked pages) with a generic error on Nov 16,
+ * so pages linked through the graph are a follow-up (docs/forge-setup.md).
  */
 export const RELATED_WORK_QUERY_TEXT =
-  'MATCH (item:JiraWorkItem {ari: $id})-[:jira_work_item_links_jira_work_item|jira_work_item_blocks_jira_work_item|jira_work_item_has_child_jira_work_item|content_entity_links_entity]-(related) RETURN related LIMIT 25';
+  'MATCH (item:JiraWorkItem {ari: $id})-[:jira_work_item_links_jira_work_item]->(item_1:JiraWorkItem) RETURN item_1';
 
 /** How the persisted query is called. Only Jira work items and Confluence pages are selected (the read:graph scopes). */
 export const RELATED_WORK_GRAPHQL = `query qorren_relatedWork($queryKey: String!, $queryParams: CypherRequestParams) {
