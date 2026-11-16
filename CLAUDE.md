@@ -132,7 +132,7 @@ forge lint          # after every manifest change; needs the signed-in CLI, so C
   step log), `agent.ts` (the read actions, run-scenarios, the summary), `brief.ts` (the disruption brief within its
   budget), `what-if.ts`, `propose.ts`, `policies.ts` (Confluence excerpts), `resolve.ts` (a disruption from the
   planner's words), `respond.ts` (the response shape and figures), `steps.ts` (`system_agent_step`, the checked
-  summary and the step list), `numbers.ts` (the number check), `test-set.ts` and `test-runs.ts` (the agent test
+  summary and the step list), `numbers.ts` (the number check), `trace.ts` (where each number in a summary came from), `test-set.ts` and `test-runs.ts` (the agent test
   set's questions and scoring, and its runs in KVS), and `prompt/qorren-planner.txt` (the agent's prompt, a
   manifest resource).
 - `app/src/graph/related.ts`: related Jira issues and Confluence pages through Teamwork Graph, after Qorren's own links.
@@ -142,7 +142,7 @@ forge lint          # after every manifest change; needs the signed-in CLI, so C
   `test/disruption-screens.test.tsx` renders the Disruptions tab, the decision and actions screens and the issue
   panel and the admin page's agent test set with UI Kit stand-ins. `test/support/fake-atlassian.ts` is an in-memory Jira and Confluence for
   `test/jira-setup.test.ts`, `test/phase4-resolvers.test.ts` and `test/integration/decisions.test.ts`. The agent:
-  `test/rovo-unit.test.ts`, `test/rovo-handlers.test.ts`, `test/numbers.test.ts` (the number check),
+  `test/rovo-unit.test.ts`, `test/rovo-handlers.test.ts`, `test/numbers.test.ts` (the number check), `test/trace.test.ts` (where each number came from),
   `test/agent-test-set.test.ts` (scoring and runs), `test/integration/agent.test.ts` (its actions on the sample
   plant) and `test/integration/agent-test-set.test.ts` (every test-set question answerable from the actions, and
   the brief with a policy excerpt). `test/integration/` runs only with `QORREN_TIDB_URL` set (locally, or in CI's TiDB job).

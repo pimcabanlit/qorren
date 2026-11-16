@@ -310,7 +310,9 @@ screens check `rovo.isEnabled()` before offering "Ask Rovo".
   panel show the agent's latest saved summary and its newest 25 steps (when, which action in plain words,
   what it was asked with, Qorren's one-line answer, status and for whom). The summary is checked by
   `numbers.ts` as the data dictionary describes (Evidence references, Where the number check runs): it says
-  how many numbers matched, and each number that did not is shown in bold red with "(not checked)". The
+  how many numbers matched, and each number that did not is shown in bold red with "(not checked)".
+  "Where each number came from" lists every number with the step that returned it and, for a figure,
+  which one (`trace.ts`; data dictionary, Where each number came from). The
   summary is the agent's text, so it is shown as plain text, never as markup. Every step also logs the
   numbers in its answer (`numbers_json`), because the agent may repeat a number from a validator message
   or a policy excerpt as well as from a figure.

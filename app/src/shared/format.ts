@@ -112,6 +112,25 @@ export function kpiLabel(name: string): string {
   return KPI_LABELS[name] ?? name;
 }
 
+const FIGURE_LABELS: Record<string, string> = {
+  priority: 'Priority',
+  customer_priority: 'Customer priority',
+  lateness_minutes: 'Lateness',
+  short_qty: 'Short',
+  remaining_qty: 'Quantity to make',
+  rank: 'Rank',
+  error_count: 'Errors',
+  warning_count: 'Warnings',
+};
+
+/** The name of a figure an agent action returned, in words: `LATE_ORDERS` → `Late orders`, `short_qty` → `Short`. */
+export function figureLabel(name: string): string {
+  const known = KPI_LABELS[name] ?? FIGURE_LABELS[name];
+  if (known) return known;
+  const words = name.replace(/_/g, ' ').trim().toLowerCase();
+  return words === '' ? name : `${words.charAt(0).toUpperCase()}${words.slice(1)}`;
+}
+
 /** A KPI value for the screen: `50%`, `96.7%`, `1,920 min`, `2`. Percentages round to one decimal place. */
 export function formatKpi(value: string, unit: string): string {
   let qty = formatQty(value);

@@ -76,3 +76,19 @@ tasks for procurement and production.
 APS products such as SkyPlanner and PlanetTogether already do sophisticated
 scheduling. Qorren complements them as the intelligence and coordination layer
 around production decisions, rather than another scheduler.
+
+### Where Qorren sits next to Jira Service Management
+
+Atlassian already offers Jira Service Management for manufacturers: a request portal, incidents and
+changes, preventive maintenance, asset tracking and SLAs. It handles the service side of a plant: a
+ticket says a machine is down or a delivery is late, and it reaches the right person in time.
+
+It stops before the planning question that follows: what the disruption does to the orders, who is
+hurt, and how to reschedule. That is Qorren's part. A disruption can be recorded against the Jira issue
+that reported it. Qorren accepts any issue the planner can see, so a Jira Service Management request
+can be that starting point. Qorren
+then works out the options, the planner decides, and the follow-up actions go back to Jira as issues
+linked to that issue, with the decision record in Confluence.
+
+> Jira Service Management tells you a machine is down. Qorren tells you what that does to your
+> orders, and what to do about it.

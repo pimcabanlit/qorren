@@ -259,6 +259,27 @@ export interface AgentStepView {
   createdAt: string;
 }
 
+/** Where one number in the agent's saved summary came from (src/rovo/trace.ts). */
+export interface AgentNumberSource {
+  /** The number as written, with the words just before and after it in the summary. */
+  before: string;
+  number: string;
+  after: string;
+  /** The step that returned it; null when no action did (the number is marked "not checked"). */
+  source: {
+    stepId: string;
+    actionKey: string;
+    createdAt: string;
+    /**
+     * How the step returned it: as one of its figures; in its one-line answer (shown in the step list);
+     * elsewhere in its full answer; or in what the agent asked it with.
+     */
+    via: 'FIGURE' | 'SUMMARY' | 'ANSWER' | 'INPUT';
+    /** For `FIGURE`: the figure, as the action returned it. */
+    figure: { name: string; value: string; unit: string; about: string | null; table: string; runId: string | null } | null;
+  } | null;
+}
+
 /** The agent's latest saved summary, split at its numbers; `unchecked` marks a number no action returned. */
 export interface AgentSummaryView {
   segments: Array<{ text: string; unchecked?: true }>;
@@ -266,6 +287,10 @@ export interface AgentSummaryView {
   unchecked: string[];
   savedBy: string;
   savedAt: string;
+  /** Each number in the summary, in order, with where it came from (at most SOURCES_MAX). */
+  sources: AgentNumberSource[];
+  /** Numbers past SOURCES_MAX, left out of `sources`. */
+  sourcesLeftOut: number;
 }
 
 export interface AgentActivity {

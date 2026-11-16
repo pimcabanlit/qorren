@@ -1327,6 +1327,21 @@ in it with the numbers the agent was given and marks any that is not among them 
   rounding of a decimal to fewer places (96.7 or 97 for 96.6667), or hours, days or weeks whose minutes
   are allowed ("18 hours" for 1,080).
 
+**Where each number came from** (`app/src/rovo/trace.ts`). Under the checked summary, on request, each
+number is listed in order with the step that returned it, read from the same steps the check counted, so
+a number has a step exactly when it checked:
+
+- **A figure first.** Among the steps' figures that match the number (as above), the one shown is the
+  best by the words of the number's clause (the text between commas, colons or brackets around it, up
+  to 4 words each side) against the figure's name and label ("priority 1" → `priority`, "0 late orders"
+  → `LATE_ORDERS`), then by the words of its sentence against what the figure is about ("Option B
+  (Earliest due date first) ... 0 late orders" → option B's), then the newest step. The figure is shown
+  with its value, what it is about, its table and its calculation run.
+- **Else the newest step** whose one-line answer (`result_summary`), full answer (`numbers_json`) or
+  input holds the number, in that order.
+- **A pointer, not a proof.** A number is matched by value, so the screen says to check the figure
+  against the step. At most 60 numbers are listed; the rest are counted.
+
 The agent test set (architecture.md, Agent test set) runs the same check on the answers it scores.
 
 ## The CSV import
