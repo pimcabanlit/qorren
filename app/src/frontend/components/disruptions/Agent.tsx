@@ -1,12 +1,13 @@
 // What the Qorren planner agent did on a disruption (Phase 4, task 8): its latest saved summary, with
 // every number checked against what Qorren's actions returned and the ones that are not marked, and
 // the steps it took, one per action call. Shown on the disruption screen and the Jira issue panel.
-// The summary is the agent's text: untrusted, shown as plain text, never as markup.
+// The summary is the agent's text: untrusted, shown as plain text, never as markup. Under it, on
+// request, where each of its numbers came from: the step that returned it and, for a figure, which one.
 
 import React, { useEffect, useState } from 'react';
-import { DynamicTable, Heading, Inline, Lozenge, SectionMessage, Spinner, Stack, Text, User } from '@forge/react';
-import { formatPlantTime } from '../../../shared/format';
-import { AGENT_ACTION_LABELS, type AgentActivity, type AgentStepView, type AgentSummaryView } from '../../../shared/planning';
+import { Button, DynamicTable, Heading, Inline, Lozenge, SectionMessage, Spinner, Stack, Text, User } from '@forge/react';
+import { figureLabel, formatKpi, formatPlantTime } from '../../../shared/format';
+import { AGENT_ACTION_LABELS, type AgentActivity, type AgentNumberSource, type AgentStepView, type AgentSummaryView } from '../../../shared/planning';
 import { failed, invoke } from '../../invoke';
 
 const STATUS = {
@@ -30,7 +31,67 @@ export function summaryLines(segments: Segment[]): Segment[][] {
   return lines.filter((l) => l.length > 0);
 }
 
+type Source = NonNullable<AgentNumberSource['source']>;
+
+/** How a step returned a number, in words, for the "As" column. */
+export function sourceText(source: Source): string {
+  if (source.via === 'FIGURE' && source.figure) {
+    const f = source.figure;
+    const where = [f.table, f.runId ? `run ${f.runId.slice(0, 8)}…` : null].filter((x): x is string => !!x).join(', ');
+    return `${figureLabel(f.name)}: ${formatKpi(f.value, f.unit)}${f.about ? ` · ${f.about}` : ''}${where ? ` (${where})` : ''}`;
+  }
+  if (source.via === 'SUMMARY') return "In the step's one-line answer";
+  if (source.via === 'ANSWER') return "In the step's full answer to the agent";
+  return 'In what the agent asked the step with';
+}
+
+const Sources = ({ summary, timeZone }: { summary: AgentSummaryView; timeZone: string }) => (
+  <Stack space="space.100">
+    <Text>
+      {
+        'Each number in the summary, in order, with the step that returned it to the agent. A number is matched by its value; when it could be more than one figure, the one shown is the closest by the words around it, so check it against the step.'
+      }
+    </Text>
+    <DynamicTable
+      label="Where each number came from"
+      head={{
+        cells: [
+          { key: 'number', content: 'In the summary' },
+          { key: 'step', content: 'Returned by' },
+          { key: 'as', content: 'As' },
+        ],
+      }}
+      rows={summary.sources.map((n, i) => ({
+        key: String(i),
+        cells: [
+          {
+            key: 'number',
+            content: (
+              <Text>
+                {n.before}
+                <Text as="strong">{n.number}</Text>
+                {n.after}
+              </Text>
+            ),
+          },
+          {
+            key: 'step',
+            content: n.source ? (
+              `${AGENT_ACTION_LABELS[n.source.actionKey] ?? n.source.actionKey}, ${formatPlantTime(n.source.createdAt, timeZone)}`
+            ) : (
+              <Text color="color.text.danger">No action returned it</Text>
+            ),
+          },
+          { key: 'as', content: n.source ? sourceText(n.source) : '' },
+        ],
+      }))}
+    />
+    {summary.sourcesLeftOut > 0 ? <Text>{`${summary.sourcesLeftOut} more number${summary.sourcesLeftOut === 1 ? '' : 's'} not listed.`}</Text> : null}
+  </Stack>
+);
+
 const Summary = ({ summary, timeZone }: { summary: AgentSummaryView; timeZone: string }) => {
+  const [showSources, setShowSources] = useState(false);
   const total = summary.checked + summary.unchecked.length;
   return (
     <Stack space="space.100">
@@ -69,6 +130,12 @@ const Summary = ({ summary, timeZone }: { summary: AgentSummaryView; timeZone: s
           </Text>
         ))}
       </Stack>
+      {summary.sources.length > 0 ? (
+        <Inline>
+          <Button onClick={() => setShowSources(!showSources)}>{showSources ? 'Hide where each number came from' : `Where each number came from (${total})`}</Button>
+        </Inline>
+      ) : null}
+      {showSources ? <Sources summary={summary} timeZone={timeZone} /> : null}
     </Stack>
   );
 };

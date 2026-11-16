@@ -12,6 +12,7 @@ import type { AgentActivity } from '../shared/planning';
 import { AllowedNumbers, checkNumbers, numberValues, type CheckedText } from './numbers';
 import { changesInWords } from './changes';
 import type { Figure } from './respond';
+import { traceNumbers, type EvidenceStep } from './trace';
 
 export const STEP_RETENTION_DAYS = 90;
 const CLEANUP_BATCH = 100;
@@ -164,35 +165,78 @@ function parseList(value: unknown): unknown[] {
 }
 
 /**
- * The numbers the agent had been given on a disruption up to a moment: every step on that disruption,
- * and the same planner's steps that were about no disruption (such as an order's context) in the
- * LOOSE_STEP_WINDOW_MS before.
+ * The steps whose numbers the agent had been given on a disruption up to a moment, newest first: every
+ * step on that disruption, and the same planner's steps that were about no disruption (such as an
+ * order's context) in the LOOSE_STEP_WINDOW_MS before.
  */
-export async function allowedNumbers(execute: Execute, disruptionId: string, accountId: string, until: string): Promise<AllowedNumbers> {
+async function evidenceRows(execute: Execute, disruptionId: string, accountId: string, until: string): Promise<Row[]> {
   const from = nowText(new Date(Date.parse(`${until.replace(' ', 'T')}Z`) - LOOSE_STEP_WINDOW_MS));
-  const rows = await select<Row>(
+  return select<Row>(
     execute,
     // A saved summary's own step is left out: its answer repeats the numbers that did not check.
-    "SELECT figures_json, numbers_json, result_summary, input_summary FROM system_agent_step WHERE step_status = 'OK' AND action_key <> 'save-investigation-summary' AND created_at <= ? " +
-      'AND (disruption_id = ? OR (disruption_id IS NULL AND account_id = ? AND created_at >= ?)) ORDER BY created_at DESC LIMIT 500',
+    "SELECT agent_step_id, action_key, created_at, figures_json, numbers_json, result_summary, input_summary FROM system_agent_step WHERE step_status = 'OK' " +
+      "AND action_key <> 'save-investigation-summary' AND created_at <= ? AND (disruption_id = ? OR (disruption_id IS NULL AND account_id = ? AND created_at >= ?)) " +
+      'ORDER BY created_at DESC, agent_step_id DESC LIMIT 500',
     [until, disruptionId, accountId, from],
   );
-  return allowedFromRows(rows);
 }
 
-/** The latest saved summary on a disruption, with every number in it checked. */
-export async function checkedNote(execute: Execute, disruptionId: string): Promise<CheckedNote | null> {
+/** The numbers the agent had been given on a disruption up to a moment (evidenceRows). */
+export async function allowedNumbers(execute: Execute, disruptionId: string, accountId: string, until: string): Promise<AllowedNumbers> {
+  return allowedFromRows(await evidenceRows(execute, disruptionId, accountId, until));
+}
+
+/** A step row as the trace reads it: the same numbers allowedValuesFromRows counts. */
+export const evidenceStep = (r: Row): EvidenceStep => ({
+  stepId: text(r.agent_step_id),
+  actionKey: text(r.action_key),
+  createdAt: timeText(r.created_at),
+  figures: parseList(r.figures_json).flatMap((f) => (f && typeof f === 'object' && 'value' in f ? [asFigure(f as Record<string, unknown>)] : [])),
+  numbers: parseList(r.numbers_json).filter((v): v is string => typeof v === 'string'),
+  resultSummary: text(r.result_summary),
+  inputSummary: optText(r.input_summary),
+});
+
+/** A logged figure, read defensively: the same value allowedValuesFromRows counts, whatever else is missing. */
+function asFigure(f: Record<string, unknown>): Figure {
+  const ref = f.ref && typeof f.ref === 'object' ? (f.ref as Record<string, unknown>) : {};
+  const str = (v: unknown) => (typeof v === 'string' ? v : '');
+  return {
+    figure: str(f.figure),
+    value: String(f.value),
+    unit: str(f.unit),
+    ref: { table: str(ref.table), id: typeof ref.id === 'string' ? ref.id : null, column: str(ref.column) },
+    calculation_run_id: typeof f.calculation_run_id === 'string' ? f.calculation_run_id : null,
+    ...(typeof f.about === 'string' ? { about: f.about } : {}),
+  };
+}
+
+/** The latest saved summary on a disruption, with every number in it checked, and the steps it was checked against. */
+export async function checkedNote(execute: Execute, disruptionId: string): Promise<(CheckedNote & { evidence: Row[] }) | null> {
   const note = await latestNote(execute, disruptionId);
   if (!note) return null;
-  const allowed = await allowedNumbers(execute, disruptionId, note.accountId, note.createdAt);
-  return { ...note, ...checkNumbers(note.text, allowed) };
+  const evidence = await evidenceRows(execute, disruptionId, note.accountId, note.createdAt);
+  return { ...note, ...checkNumbers(note.text, allowedFromRows(evidence)), evidence };
+}
+
+function summaryView(note: CheckedNote & { evidence: Row[] }): NonNullable<AgentActivity['summary']> {
+  const traced = traceNumbers(note.text, note.evidence.map(evidenceStep));
+  return {
+    segments: note.segments,
+    checked: note.checked,
+    unchecked: note.unchecked,
+    savedBy: note.accountId,
+    savedAt: note.createdAt,
+    sources: traced.sources,
+    sourcesLeftOut: traced.leftOut,
+  };
 }
 
 /** What the disruption screen and the Jira issue panel show of the agent: its checked summary and steps. */
 export async function readAgentActivity(execute: Execute, disruptionId: string): Promise<AgentActivity> {
   const [note, steps] = await Promise.all([checkedNote(execute, disruptionId), recentSteps(execute, disruptionId)]);
   return {
-    summary: note ? { segments: note.segments, checked: note.checked, unchecked: note.unchecked, savedBy: note.accountId, savedAt: note.createdAt } : null,
+    summary: note ? summaryView(note) : null,
     steps: steps.map((s) => ({
       stepId: s.stepId,
       actionKey: s.actionKey,

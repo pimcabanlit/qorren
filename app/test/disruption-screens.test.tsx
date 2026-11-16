@@ -655,6 +655,21 @@ describe('the Jira issue panel', () => {
     expect(rows[1]).toContain('changes=move MO-1001 to ASM-02');
     expect(rows[1]).toContain('Answered');
     expect(rows[2]).toContain('Refused');
+
+    // Where each number came from: hidden until asked for, then one row per number, in order.
+    expect(text).not.toContain('Returned by');
+    await act(async () => button(renderer, 'Where each number came from (4)').props.onClick());
+    const table = renderer.root.find((n) => is(n, 'DynamicTable') && n.props.label === 'Where each number came from');
+    const sources = table.findAll((n) => is(n, 'row')).map((r) => textOf(r).replace(/\s+/g, ' ').trim());
+    expect(sources).toEqual([
+      'MO-1002 is short 7 of HSG-200; B leaves 0… Read the brief, Nov 16, 2026, 09:57 Short: 7 · MO-1002 (schedule_constraint_violation, run 5c19bb90…)',
+      '…HSG-200; B leaves 0 orders late and moves 8… Read the brief, Nov 16, 2026, 09:57 Late orders: 0 · Option B · Earliest due date first (schedule_kpi, run 367b9f90…)',
+      "…orders late and moves 8 operations, A leaves… Tested a what-if, Nov 16, 2026, 09:59 In the step's full answer to the agent",
+      '…, A leaves MO-1002 999 minutes late. No action returned it',
+    ]);
+    expect(table.findAll((n) => is(n, 'Text') && n.props.as === 'strong').map((n) => textOf(n))).toEqual(['7', '0', '8', '999']);
+    await act(async () => button(renderer, 'Hide where each number came from').props.onClick());
+    expect(all(renderer)).not.toContain('Returned by');
   });
 });
 
@@ -665,6 +680,13 @@ const AGENT_ACTIVITY: AgentActivity = {
     unchecked: ['999'],
     savedBy: 'acc-1',
     savedAt: '2026-11-16 02:00:00',
+    sources: [
+      { before: 'MO-1002 is short ', number: '7', after: ' of HSG-200; B leaves 0…', source: { stepId: 's0', actionKey: 'get-disruption-brief', createdAt: '2026-11-16 01:57:00', via: 'FIGURE', figure: { name: 'short_qty', value: '7', unit: 'QUANTITY', about: 'MO-1002', table: 'schedule_constraint_violation', runId: '5c19bb90-1111-2222' } } },
+      { before: '…HSG-200; B leaves ', number: '0', after: ' orders late and moves 8…', source: { stepId: 's0', actionKey: 'get-disruption-brief', createdAt: '2026-11-16 01:57:00', via: 'FIGURE', figure: { name: 'LATE_ORDERS', value: '0', unit: 'COUNT', about: 'Option B · Earliest due date first', table: 'schedule_kpi', runId: '367b9f90-1111-2222' } } },
+      { before: '…orders late and moves ', number: '8', after: ' operations, A leaves…', source: { stepId: 's2', actionKey: 'test-what-if', createdAt: '2026-11-16 01:59:00', via: 'ANSWER', figure: null } },
+      { before: '…, A leaves MO-1002 ', number: '999', after: ' minutes late.', source: null },
+    ],
+    sourcesLeftOut: 0,
   },
   steps: [
     { stepId: 's3', actionKey: 'save-investigation-summary', accountId: 'acc-1', input: null, result: 'Saved.', status: 'OK', createdAt: '2026-11-16 02:00:00' },

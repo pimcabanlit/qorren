@@ -193,6 +193,18 @@ describe.skipIf(!TIDB_URL)('the Rovo actions against TiDB', () => {
     expect(activity.summary).toMatchObject({ unchecked: ['999'], checked: 4, savedBy: 'planner-1' });
     expect(activity.summary!.segments.filter((x) => x.unchecked).map((x) => x.text)).toEqual(['999']);
     expect(activity.summary!.segments.map((x) => x.text).join('')).toContain('my own estimate was 999.');
+    // Where each number came from: the step and, for a figure, which one; 999 from none.
+    expect(activity.summary!.sources.map((x) => [x.number, x.source?.actionKey ?? null, x.source?.via ?? null, x.source?.figure?.name ?? null, x.source?.figure?.about ?? null])).toEqual([
+      ['7', 'get-disruption-brief', 'FIGURE', 'short_qty', 'MO-1002'],
+      // "18 hours": the brief's one-line answer says 1,080 minutes.
+      ['18', 'get-disruption-brief', 'SUMMARY', null, null],
+      ['120', 'get-disruption-brief', 'FIGURE', 'TOTAL_LATENESS', 'Option A · Keep the sequence'],
+      ['999', null, null, null, null],
+      ['4,780', 'test-what-if', 'FIGURE', 'TOTAL_LATENESS', 'What-if 1 · MO-1001 op 10 (ASM) on ASM-02'],
+    ]);
+    expect(activity.summary!.sourcesLeftOut).toBe(0);
+    // Every source is a step the number check counted, so the checked numbers and the traced ones agree.
+    expect(activity.summary!.sources.filter((x) => x.source !== null)).toHaveLength(activity.summary!.checked);
     const onDisruption = (await steps()).filter((x) => x.disruption_id === first).map((x) => x.action_key).reverse();
     expect(activity.steps.map((x) => x.actionKey)).toEqual(onDisruption);
     expect(activity.steps[0]).toMatchObject({ actionKey: 'save-investigation-summary', status: 'OK', accountId: 'planner-1' });
