@@ -6,6 +6,8 @@ import { inList, select, type Execute } from '../data/db';
 import { formatDecimal } from '../data/decimal';
 import { KPI_NAMES, KPI_UNITS } from '../engine/types';
 import {
+  currentRecommendationText,
+  currentScenarioName,
   STALLED_AFTER_MINUTES,
   VIOLATIONS_SHOWN,
   WHAT_IF_LIMITS,
@@ -154,7 +156,7 @@ export async function getDisruption(execute: Execute, disruptionId: unknown, now
     const count = (sev: string) => Number(counts.find((c) => text(c.scenario_id) === sid && text(c.severity) === sev)?.n ?? 0);
     return {
       scenarioId: sid,
-      name: text(s.scenario_name),
+      name: currentScenarioName(text(s.scenario_name)),
       type: text(s.scenario_type),
       strategy: optText(s.strategy),
       state,
@@ -198,7 +200,7 @@ export async function getDisruption(execute: Execute, disruptionId: unknown, now
     state: setState(cards.filter((c) => c.strategy !== 'MANUAL').map((c) => c.state)),
     scenarios: cards,
     affectedOrders: root && rootCard?.state === 'COMPUTED' ? await affectedOrders(execute, text(root.scenario_id)) : [],
-    recommendation: rec ? { scenarioId: text(rec.scenario_id), description: text(rec.description) } : null,
+    recommendation: rec ? { scenarioId: text(rec.scenario_id), description: currentRecommendationText(text(rec.description)) } : null,
     whatIfsUsed: Math.min(Number(whatIfs?.n ?? 0), WHAT_IF_LIMITS.perDisruption),
     decided: cards.some((c) => c.decision === 'APPROVED'),
     decisions: await readDecisions(execute, id, timezone),
@@ -256,7 +258,7 @@ export async function affectedOrders(execute: Execute, disruptionScenarioId: str
   const risks = run
     ? await select<Row>(
         execute,
-        `SELECT production_order_id, material_risk, capacity_risk, delivery_risk FROM fact_order_delivery_risk WHERE calculation_run_id = ? AND production_order_id IN (${inList(ids.length)}) ORDER BY production_order_id`,
+        `SELECT production_order_id, material_risk, capacity_risk, delivery_risk, risk_reason FROM fact_order_delivery_risk WHERE calculation_run_id = ? AND production_order_id IN (${inList(ids.length)}) ORDER BY production_order_id`,
         [text(run.calculation_run_id), ...ids],
       )
     : [];
@@ -271,6 +273,7 @@ export async function affectedOrders(execute: Execute, disruptionScenarioId: str
         priority: Number(o.priority),
         problem: problem.get(oid)!,
         risk: worstRisk(risks.find((r) => text(r.production_order_id) === oid)),
+        riskBasis: riskBasis(risks.find((r) => text(r.production_order_id) === oid)),
       };
     })
     .sort((a, b) => a.due.localeCompare(b.due) || a.orderNumber.localeCompare(b.orderNumber));
@@ -363,6 +366,11 @@ export async function getWhatIfOptions(execute: Execute, disruptionId: unknown):
 const RISK_ORDER = ['NONE', 'LOW', 'MEDIUM', 'HIGH'];
 
 /** The worst of an order's material, capacity and delivery risk. */
+function riskBasis(row: Row | undefined): AffectedOrder['riskBasis'] {
+  if (!row) return null;
+  return { material: text(row.material_risk), capacity: text(row.capacity_risk), delivery: text(row.delivery_risk), reason: optText(row.risk_reason) ?? '' };
+}
+
 function worstRisk(row: Row | undefined): string | null {
   if (!row) return null;
   return [row.material_risk, row.capacity_risk, row.delivery_risk].map(text).reduce((a, b) => (RISK_ORDER.indexOf(b) > RISK_ORDER.indexOf(a) ? b : a), 'NONE');

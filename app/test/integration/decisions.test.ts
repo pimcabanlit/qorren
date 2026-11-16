@@ -64,7 +64,7 @@ describe.skipIf(!TIDB_URL)('decisions, Jira actions and Confluence against TiDB'
   it('refuses a decision without a person, a reason where one is needed, or on a scenario outside the set', async () => {
     const d = (await getDisruption(db.execute, disruptionId, now))!;
     const b = d.recommendation!.scenarioId;
-    const c = await scenarioNamed(disruptionId, 'C · Highest priority first');
+    const c = await scenarioNamed(disruptionId, 'Option C · Highest priority first');
     const disrupted = d.scenarios.find((s) => s.type === 'DISRUPTION')!.scenarioId;
     expect(await decide(db.execute, { disruptionId, scenarioId: b, verdict: 'APPROVE' }, null, now)).toMatchObject({ ok: false });
     expect(await decide(db.execute, { disruptionId, scenarioId: c, verdict: 'APPROVE' }, 'planner-1', now)).toMatchObject({ ok: false });
@@ -77,7 +77,7 @@ describe.skipIf(!TIDB_URL)('decisions, Jira actions and Confluence against TiDB'
   it('approves B: an APPROVED decision from the context account, the scenario and recommendation approved', async () => {
     const d = (await getDisruption(db.execute, disruptionId, now))!;
     const b = d.recommendation!.scenarioId;
-    expect(d.scenarios.find((s) => s.scenarioId === b)!.name).toBe('B · Earliest due date first');
+    expect(d.scenarios.find((s) => s.scenarioId === b)!.name).toBe('Option B · Earliest due date first');
     const result = await decide(db.execute, { disruptionId, scenarioId: b, verdict: 'APPROVE' }, 'planner-1', now);
     expect(result.ok).toBe(true);
     decisionId = (result as { id: string }).id;
@@ -87,10 +87,10 @@ describe.skipIf(!TIDB_URL)('decisions, Jira actions and Confluence against TiDB'
     expect(await count('schedule_recommendation', "scenario_id = ? AND status = 'APPROVED'", [b])).toBe(1);
     const after = (await getDisruption(db.execute, disruptionId, now))!;
     expect(after.decided).toBe(true);
-    expect(after.decisions.map((x) => [x.status, x.scenarioName])).toEqual([['APPROVED', 'B · Earliest due date first']]);
+    expect(after.decisions.map((x) => [x.status, x.scenarioName])).toEqual([['APPROVED', 'Option B · Earliest due date first']]);
     // Repeating it finds the same decision; another option can't be approved; no more what-ifs.
     expect(await decide(db.execute, { disruptionId, scenarioId: b, verdict: 'APPROVE' }, 'planner-1', now)).toEqual({ ok: true, id: decisionId });
-    const a = await scenarioNamed(disruptionId, 'A · Keep the sequence');
+    const a = await scenarioNamed(disruptionId, 'Option A · Keep the sequence');
     expect(await decide(db.execute, { disruptionId, scenarioId: a, verdict: 'APPROVE', rationale: 'x' }, 'planner-1', now)).toMatchObject({ ok: false });
     const op = (await db.rows<{ id: string }>('SELECT order_operation_id AS id FROM core_production_order_operation ORDER BY order_operation_id LIMIT 1'))[0].id;
     expect(await createWhatIf(db.execute, { disruptionId, changes: [{ type: 'NOT_BEFORE', operationId: op, notBefore: '2026-12-09 06:00' }] }, 'planner-1', 'QORREN_UI', now, push)).toMatchObject({ ok: false });
@@ -105,7 +105,7 @@ describe.skipIf(!TIDB_URL)('decisions, Jira actions and Confluence against TiDB'
       ['CONTACT_SUPPLIER', 'Confirm the new arrival of POL-3001 (HSG-200) with SUP-CAST'],
       ['UPDATE_SCHEDULE', 'Resequence ASM-01: 8 operations change order'],
     ]);
-    expect(proposals.actions[1].description).toMatch(/^Run ASM-01 as planned in B · Earliest due date first: MO-1002/);
+    expect(proposals.actions[1].description).toMatch(/^Run ASM-01 as planned in Option B · Earliest due date first: MO-1002/);
     expect(proposals.actions.every((a) => a.dueDate && /^\d{4}-\d{2}-\d{2}$/.test(a.dueDate))).toBe(true);
     // The same list every time it is read.
     expect((await getActionProposals(db.execute, store, decisionId))!.actions).toEqual(proposals.actions);
@@ -183,8 +183,8 @@ describe.skipIf(!TIDB_URL)('decisions, Jira actions and Confluence against TiDB'
     expect(onAction).toMatchObject({ state: 'LINKED', role: 'ACTION', disruption: { title: 'POL-3001 (HSG-200) 1,080 minutes late', issueKey: 'QRN-1' } });
     if (onAction.state !== 'LINKED') throw new Error('expected linked');
     expect(onAction.action?.type).toBe('CONTACT_SUPPLIER');
-    expect(onAction.decision).toMatchObject({ status: 'APPROVED', scenarioName: 'B · Earliest due date first', decidedBy: 'planner-1' });
-    expect(onAction.scenario?.name).toBe('B · Earliest due date first');
+    expect(onAction.decision).toMatchObject({ status: 'APPROVED', scenarioName: 'Option B · Earliest due date first', decidedBy: 'planner-1' });
+    expect(onAction.scenario?.name).toBe('Option B · Earliest due date first');
     expect(onAction.scenario?.kpis.find((k) => k.name === 'LATE_ORDERS')?.value).toBe('0.0000');
     expect(onAction.affectedOrders.map((o) => o.orderNumber)).toEqual(['MO-1002']);
     const onDisruption = await readIssuePanel(db.execute, 'QRN-1', now);
@@ -234,7 +234,7 @@ describe.skipIf(!TIDB_URL)('decisions, Jira actions and Confluence against TiDB'
     expect(written.ok).toBe(true);
     const page = atl.pages[atl.pages.length - 1];
     expect(page.title).toMatch(/^Qorren decision 2026-11-16 · POL-3001 \(HSG-200\) 1,080 minutes late \([0-9a-f]{8}\)$/);
-    expect(page.body).toContain('<strong>B · Earliest due date first</strong>');
+    expect(page.body).toContain('<strong>Option B · Earliest due date first</strong>');
     expect(page.body).toContain('ri:account-id="planner-1"');
     expect(page.body).toContain('<a href="/browse/QRN-2">QRN-2</a>');
     expect(page.body).toContain('MO-1002');
@@ -263,7 +263,7 @@ describe.skipIf(!TIDB_URL)('decisions, Jira actions and Confluence against TiDB'
     const after = (await getDisruption(db.execute, second, now))!;
     expect(after.scenarios.find((s) => s.scenarioId === b)).toMatchObject({ decision: 'REJECTED', rank: null });
     expect(after.recommendation?.scenarioId).not.toBe(b);
-    expect(after.scenarios.find((s) => s.scenarioId === after.recommendation?.scenarioId)?.name).toBe('C · Highest priority first');
+    expect(after.scenarios.find((s) => s.scenarioId === after.recommendation?.scenarioId)?.name).toBe('Option C · Highest priority first');
     expect(after.decided).toBe(false);
     expect(await getActionProposals(db.execute, store, id)).toBeNull();
     expect(await confirmActions(db.execute, atl, store, { decisionId: id, actions: [{ key: 'CONTACT_SUPPLIER:x', ownerId: null, dueDate: null }] }, 'planner-2', now, fast)).toMatchObject({ ok: false });
@@ -272,7 +272,7 @@ describe.skipIf(!TIDB_URL)('decisions, Jira actions and Confluence against TiDB'
     expect(await count('action_record', 'decision_id = ?', [id])).toBe(0);
 
     // Approving another option after the rejection needs a reason and is MODIFIED.
-    const a = await scenarioNamed(second, 'A · Keep the sequence');
+    const a = await scenarioNamed(second, 'Option A · Keep the sequence');
     const modified = await decide(db.execute, { disruptionId: second, scenarioId: a, verdict: 'APPROVE', rationale: 'Keep the floor stable this week.' }, 'planner-2', now);
     expect(modified.ok).toBe(true);
     expect((await readDecisions(db.execute, second, 'UTC')).map((x) => x.status)).toEqual(expect.arrayContaining(['MODIFIED', 'REJECTED']));

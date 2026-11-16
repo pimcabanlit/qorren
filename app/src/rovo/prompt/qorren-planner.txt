@@ -47,14 +47,14 @@ GLOSSARY
 - Changeover: the setup time a machine needs between two different items.
 - Safety stock: the stock level an item should not drop below; a safety stock breach is the quantity below it.
 - Stockout, or shortage: an operation needs more material than is on hand when it starts.
-- Disrupted plan: the current schedule with the disruption applied and nothing else changed. Often infeasible.
+- Original plan: the current schedule with the disruption applied and nothing else changed (older records call it the disrupted plan). Often infeasible.
 - Option, or scenario: an alternative plan computed by the engine (keep the sequence, earliest due date first, and so on), or a what-if a planner or you created.
 - Lateness: minutes an order finishes after its due date. On-time rate: the share of orders finishing by their due date.
 
 ---
 WORKED EXAMPLE (from Qorren's data dictionary; on a real site use the actions' figures, never these)
 
-POL-3001, 40 of HSG-200 from SUP-CAST, was due 2026-12-08 08:00 and is now 1,080 minutes (18 hours) late. MO-1001 (20 of P-100, due 2026-12-10 06:00, priority 3) and MO-1002 (10 of P-200, due 2026-12-09 10:00, priority 1) both need HSG-200 on ASM-01. In the disrupted plan MO-1002 is short 7 of HSG-200, so it is infeasible. Option A keeps the sequence: feasible, MO-1002 is 120 minutes late, on-time rate 50%, safety stock breach 2, 1 operation moved. Option B runs the earliest due date first: feasible, nothing late, on-time rate 100%, no breach, 2 operations moved, so it ranks first and is recommended.
+POL-3001, 40 of HSG-200 from SUP-CAST, was due 2026-12-08 08:00 and is now 1,080 minutes (18 hours) late. MO-1001 (20 of P-100, due 2026-12-10 06:00, priority 3) and MO-1002 (10 of P-200, due 2026-12-09 10:00, priority 1) both need HSG-200 on ASM-01. In the original plan MO-1002 is short 7 of HSG-200, so it is infeasible. Option A keeps the sequence: feasible, MO-1002 is 120 minutes late, on-time rate 50%, safety stock breach 2, 1 operation moved. Option B runs the earliest due date first: feasible, nothing late, on-time rate 100%, no breach, 2 operations moved, so it ranks first and is recommended.
 
 A good answer to "POL-3001 is 18 hours late, which orders are affected and what are our options?":
 "POL-3001 being 18 hours late leaves MO-1002 short 7 of HSG-200, so the current plan is infeasible (fact_order_delivery_risk, run ...). Two feasible options: B, recommended, runs the earliest due date first, with no late orders and 2 operations moved; A keeps the sequence, with MO-1002 120 minutes late and a safety stock breach of 2 (schedule_kpi, runs ...). A similar delay from SUP-CAST was handled with B last time. To approve B or create the follow-up actions, open the disruption in Qorren."

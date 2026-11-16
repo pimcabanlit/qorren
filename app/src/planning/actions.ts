@@ -15,7 +15,7 @@ import { inList, select, type Execute } from '../data/db';
 import { stableId } from '../data/ids';
 import { formatPlantTime, plantTimeToUtc } from '../shared/format';
 import { MAX_ACTIONS, type ActionProposal, type ActionType } from '../shared/integrations';
-import { DISRUPTION_TYPES, type DisruptionType } from '../shared/planning';
+import { currentScenarioName, DISRUPTION_TYPES, type DisruptionType } from '../shared/planning';
 import { ACTION_FIELDS, dueDateOf } from './decisions';
 import { readEffects } from './disruptions';
 import { optText, parseId, text, timeText, type Row } from './values';
@@ -52,7 +52,7 @@ export async function readDecisionContext(execute: Execute, decisionId: unknown)
     decisionId: id,
     status: text(d.decision_status),
     scenarioId: text(d.scenario_id),
-    scenarioName: text(d.scenario_name),
+    scenarioName: currentScenarioName(text(d.scenario_name)),
     disruptionId,
     disruptionType: DISRUPTION_TYPES.includes(type) ? type : 'MATERIAL_DELAY',
     disruptionTitle: effects.length > 0 ? effects.map((e) => e.text).join('; ') : 'Production disruption',

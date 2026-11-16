@@ -219,8 +219,8 @@ export async function findAffectedOrders(deps: AgentDeps, input: Inputs): Promis
     {
       summary:
         items.length === 0
-          ? `No order breaks in the disrupted plan for ${detail.title}.`
-          : `${items.length} order${items.length === 1 ? '' : 's'} affected by ${detail.title} in the disrupted plan: ${late} late, ${short} short of material.`,
+          ? `No order breaks in the original plan for ${detail.title}.`
+          : `${items.length} order${items.length === 1 ? '' : 's'} affected by ${detail.title} in the original plan: ${late} late, ${short} short of material.`,
       items: shown,
       total: items.length,
       figures: shown.flatMap((i) => figures.get(i.order) ?? []),
@@ -295,7 +295,7 @@ export async function getScenarioComparison(deps: AgentDeps, input: Inputs): Pro
   if (detail.scenarios.length === 0) return ok(plain(`${detail.title} has no options yet. Use run-scenarios to compute them.`), d, summaryInput);
   const { kpiIds, runs } = await comparisonFigures(deps.execute, detail);
   const recommendedId = detail.recommendation?.scenarioId ?? null;
-  const shown = detail.scenarios.slice(0, limit + 1); // the disrupted plan plus `limit` options
+  const shown = detail.scenarios.slice(0, limit + 1); // the original plan plus `limit` options
   const built = shown.map((c) => optionItem(c, recommendedId, kpiIds.get(c.scenarioId), runs.get(c.scenarioId) ?? null));
   const options = detail.scenarios.filter((s) => s.type !== 'DISRUPTION');
   const feasible = options.filter((s) => s.feasible === true).length;
@@ -387,7 +387,7 @@ export async function getOrderContext(deps: AgentDeps, input: Inputs): Promise<O
     figures.push(figure('customer_priority', Number(line.priority), 'RANK', 'core_customer_order_line', text(line.order_line_id), 'priority', null, number));
   }
   if (risk) {
-    figures.push(figure('lateness_minutes', Number(risk.lateness_minutes), 'MINUTES', 'fact_order_delivery_risk', text(risk.delivery_risk_id), 'lateness_minutes', text(risk.calculation_run_id), `${number} in the disrupted plan`));
+    figures.push(figure('lateness_minutes', Number(risk.lateness_minutes), 'MINUTES', 'fact_order_delivery_risk', text(risk.delivery_risk_id), 'lateness_minutes', text(risk.calculation_run_id), `${number} in the original plan`));
   }
   const item = {
     order: number,
@@ -409,7 +409,7 @@ export async function getOrderContext(deps: AgentDeps, input: Inputs): Promise<O
   };
   return ok(
     {
-      summary: `${number} makes ${text(o.item_code)}, due ${item.due}, priority ${item.priority}${risk ? `; ${Number(risk.lateness_minutes) > 0 ? `${Number(risk.lateness_minutes).toLocaleString('en-US')} minutes late` : 'on time'} in the newest disrupted plan that includes it` : ''}.`,
+      summary: `${number} makes ${text(o.item_code)}, due ${item.due}, priority ${item.priority}${risk ? `; ${Number(risk.lateness_minutes) > 0 ? `${Number(risk.lateness_minutes).toLocaleString('en-US')} minutes late` : 'on time'} in the newest original plan that includes it` : ''}.`,
       items: [item],
       total: 1,
       figures,
@@ -504,7 +504,7 @@ export async function runScenarios(deps: AgentDeps, input: Inputs): Promise<Outc
   );
   return ok(
     {
-      summary: 'A new set of options is queued: the disrupted plan and alternatives A to D. Earlier options of this disruption, what-ifs included, are replaced. It usually takes under a minute.',
+      summary: 'A new set of options is queued: the original plan and options A to D. Earlier options of this disruption, what-ifs included, are replaced. It usually takes under a minute.',
       items: [{ disruptionId: d.disruptionId, disruptedPlanScenarioId: optText(root[0]?.scenario_id) }],
       total: 1,
       figures: [],

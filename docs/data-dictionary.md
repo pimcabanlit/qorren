@@ -745,7 +745,7 @@ machines, so capacity is checked at machine level, not only per work center.
 | `material_risk` | VARCHAR(16) | No | | `NONE`, `LOW`, `MEDIUM`, `HIGH` (rules below) |
 | `capacity_risk` | VARCHAR(16) | No | | Same values |
 | `delivery_risk` | VARCHAR(16) | No | | Same values |
-| `risk_reason` | TEXT | Yes | | Which rule fired, written by code from a template |
+| `risk_reason` | TEXT | Yes | | Which rule fired, written by code from a template. The Disruptions tab shows it, with the three risks, in the tooltip on an order's risk label |
 
 ## Planning tables
 
@@ -814,9 +814,12 @@ for the next try. UK: `(scenario_id, order_operation_id, change_type)`.
 | `created_at` | DATETIME | No | | Created |
 
 **Scenario sets (Phase 3).** Recording a disruption creates a set of five scenarios in one statement,
-all `COMPUTING`: the disrupted plan (`DISRUPTION`, named "Disrupted plan") and one `ALTERNATIVE` per
-strategy, named "A · Keep the sequence", "B · Earliest due date first", "C · Highest priority first" and
-"D · Move to other machines". Each alternative's `parent_scenario_id` is the disrupted plan. A what-if is
+all `COMPUTING`: the disrupted plan (`DISRUPTION`, named "Original plan") and one `ALTERNATIVE` per
+strategy, named "Option A · Keep the sequence", "Option B · Earliest due date first", "Option C · Highest
+priority first" and "Option D · Move to other machines". Sets created before version 0.4.1 stored
+"Disrupted plan" and "A · Keep the sequence" and so on; reads show them under the current names, and
+`schedule_recommendation.description` the same way. Each alternative's `parent_scenario_id` is the
+disrupted plan. A what-if is
 an `ALTERNATIVE` with strategy `MANUAL`, the same parent, and the name "What-if N · " followed by its
 changes. The **current set** of a disruption is its newest disrupted plan that is not `SUPERSEDED`, with
 that plan's children. "Compute again" creates a new set and marks the earlier sets, and their
@@ -892,7 +895,9 @@ A set keeps at most one `PROPOSED` recommendation: the best-ranked feasible opti
 Each time a scenario of the set finishes computing (a what-if too), the recommendation is worked out
 again; if a different option now ranks first, the old one is marked `SUPERSEDED` and a new one is
 written. Its type is `REALLOCATE` for `REASSIGN_EQUIPMENT` and `RESCHEDULE` otherwise. `evidence_json`
-references the `schedule_kpi` rows behind its figures.
+references the `schedule_kpi` rows behind its figures. The description names the option, gives its late orders, total
+lateness, orders below safety stock and operations moved, its rank, and the same figures for the original
+plan (or, when the original plan is infeasible, its error and warning counts).
 
 ## Decision tables
 

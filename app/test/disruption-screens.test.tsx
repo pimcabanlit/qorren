@@ -17,7 +17,7 @@ import type { AgentActivity, DisruptionDetail, DisruptionFormOptions, Disruption
 const UI_KIT = [
   'Box', 'Button', 'ButtonGroup', 'Checkbox', 'DatePicker', 'EmptyState', 'ErrorMessage', 'Heading', 'HelperMessage', 'Inline', 'Label', 'List',
   'Link', 'ListItem', 'LoadingButton', 'Lozenge', 'Modal', 'ModalBody', 'ModalFooter', 'ModalHeader', 'ModalTitle', 'ModalTransition', 'Select',
-  'Spinner', 'Stack', 'Tab', 'TabList', 'TabPanel', 'Tabs', 'Text', 'TextArea', 'Textfield', 'TimePicker', 'User', 'UserPicker',
+  'Spinner', 'Stack', 'Tab', 'TabList', 'TabPanel', 'Tabs', 'Text', 'TextArea', 'Textfield', 'TimePicker', 'Tooltip', 'Icon', 'User', 'UserPicker',
 ];
 vi.mock('@forge/react', () => {
   const stub = (name: string) => {
@@ -87,7 +87,7 @@ const card = (patch: Partial<ScenarioCard> & Pick<ScenarioCard, 'scenarioId' | '
 const COMPUTING: DisruptionDetail = {
   disruptionId: 'd-new', plantId: PLANT, timezone: 'Asia/Manila', type: 'MATERIAL_DELAY', title: 'POL-3001 (HSG-200) 1,080 minutes late',
   effects: ['POL-3001 (HSG-200) 1,080 minutes late'], description: null, jiraIssueKey: 'QOR-7', status: 'OPEN', createdAt: '2026-11-15 09:00:00', state: 'COMPUTING',
-  scenarios: [card({ scenarioId: 's0', name: 'Disrupted plan', type: 'DISRUPTION', state: 'COMPUTING', feasible: null })],
+  scenarios: [card({ scenarioId: 's0', name: 'Original plan', type: 'DISRUPTION', state: 'COMPUTING', feasible: null })],
   affectedOrders: [], recommendation: null, whatIfsUsed: 0, decided: false, decisions: [], confluence: false,
 };
 const COMPUTED: DisruptionDetail = {
@@ -95,17 +95,17 @@ const COMPUTED: DisruptionDetail = {
   state: 'COMPUTED',
   scenarios: [
     card({
-      scenarioId: 's0', name: 'Disrupted plan', type: 'DISRUPTION', feasible: false, kpis: kpis('1.0000', '120.0000', '7.0000', '0.0000', '0.0000', '50.0000'), errorCount: 1, warningCount: 1,
+      scenarioId: 's0', name: 'Original plan', type: 'DISRUPTION', feasible: false, kpis: kpis('1.0000', '120.0000', '7.0000', '0.0000', '0.0000', '50.0000'), errorCount: 1, warningCount: 1,
       violations: [
         { severity: 'ERROR', constraintType: 'MATERIAL', description: 'MO-1002 op 10 needs 7 HSG-200 that is not there until Dec 9, 2026, 02:00.' },
         { severity: 'WARNING', constraintType: 'SAFETY_STOCK', description: 'HSG-200 is 2 below safety stock.' },
       ],
     }),
-    card({ scenarioId: 'sB', name: 'B · Earliest due date first', strategy: 'EDD', rank: 1, kpis: kpis('0.0000', '0.0000', '0.0000', '2.0000', '1920.0000', '100.0000') }),
-    card({ scenarioId: 'sA', name: 'A · Keep the sequence', strategy: 'KEEP', rank: 2, kpis: kpis('1.0000', '120.0000', '2.0000', '1.0000', '960.0000', '50.0000') }),
+    card({ scenarioId: 'sB', name: 'Option B · Earliest due date first', strategy: 'EDD', rank: 1, kpis: kpis('0.0000', '0.0000', '0.0000', '2.0000', '1920.0000', '100.0000') }),
+    card({ scenarioId: 'sA', name: 'Option A · Keep the sequence', strategy: 'KEEP', rank: 2, kpis: kpis('1.0000', '120.0000', '2.0000', '1.0000', '960.0000', '50.0000') }),
   ],
-  affectedOrders: [{ orderNumber: 'MO-1002', itemCode: 'PMP-200', due: '2026-12-09 08:00:00', priority: 1, problem: 'Short of HSG-200', risk: 'HIGH' }],
-  recommendation: { scenarioId: 'sB', description: 'B · Earliest due date first is the best feasible option: 0 late orders.' },
+  affectedOrders: [{ orderNumber: 'MO-1002', itemCode: 'PMP-200', due: '2026-12-09 08:00:00', priority: 1, problem: 'Short of HSG-200', risk: 'HIGH', riskBasis: { material: 'HIGH', capacity: 'NONE', delivery: 'HIGH', reason: 'Short 7 of HSG-200; 1,080 minutes late.' } }],
+  recommendation: { scenarioId: 'sB', description: 'Option B · Earliest due date first is the best feasible option: 0 late orders.' },
 };
 const WHAT_IF: WhatIfOptions = {
   operations: [
@@ -210,15 +210,15 @@ describe('the Disruptions tab', () => {
     });
     await flush();
     const text = all(renderer);
-    expect(text).toContain('Recommended: B · Earliest due date first');
+    expect(text).toContain('Recommended option: Option B · Earliest due date first');
     expect(text).not.toContain('Working out the options');
     // B's row: rank 1, feasible, 100% on time, 0 lateness, 2 moved, 1,920 minutes shifted.
-    const rowB = renderer.root.find((n) => is(n, 'row') && textOf(n).includes('B · Earliest due date first'));
-    expect(textOf(rowB).replace(/\s+/g, ' ')).toBe('B · Earliest due date first 1 Feasible 0 0 min 0 2 1,920 min 100% 41.3% 0 min None');
-    const rowA = renderer.root.find((n) => is(n, 'row') && textOf(n).includes('A · Keep the sequence'));
+    const rowB = renderer.root.find((n) => is(n, 'row') && textOf(n).includes('Option B · Earliest due date first'));
+    expect(textOf(rowB).replace(/\s+/g, ' ')).toBe('Option B · Earliest due date first 1 Feasible 0 0 min 0 2 1,920 min 100% 41.3% 0 min None');
+    const rowA = renderer.root.find((n) => is(n, 'row') && textOf(n).includes('Option A · Keep the sequence'));
     expect(textOf(rowA)).toContain('960 min');
     expect(textOf(rowA)).toContain('50%');
-    // The disrupted plan is not ranked and its problems are listed, errors first.
+    // The original plan is not ranked and its problems are listed, errors first.
     expect(text).toContain('Infeasible');
     expect(text).toContain('1 error, 1 warning');
     expect(text).toContain('MO-1002 op 10 needs 7 HSG-200');
@@ -288,7 +288,7 @@ describe('the Disruptions tab', () => {
   });
 
   it('computes a stalled set again', async () => {
-    await open({ ...COMPUTING, state: 'STALLED', scenarios: [card({ scenarioId: 's0', name: 'Disrupted plan', type: 'DISRUPTION', state: 'STALLED', feasible: null })] });
+    await open({ ...COMPUTING, state: 'STALLED', scenarios: [card({ scenarioId: 's0', name: 'Original plan', type: 'DISRUPTION', state: 'STALLED', feasible: null })] });
     expect(all(renderer)).toContain('This is taking too long');
     await act(async () => button(renderer, 'Compute again').props.onClick());
     await flush();
@@ -299,10 +299,108 @@ describe('the Disruptions tab', () => {
     await open({ ...COMPUTED, recommendation: null, scenarios: COMPUTED.scenarios.map((s) => ({ ...s, feasible: false, rank: null })) });
     expect(all(renderer)).toContain('No feasible option');
   });
+
+  it('labels what happened and the state of the options, and splits the rest into tabs', async () => {
+    await open(COMPUTED);
+    const text = all(renderer);
+    expect(text).toMatch(/What happened\s+POL-3001 \(HSG-200\) 1,080 minutes late/);
+    expect(text).toMatch(/Options:\s+Computed/);
+    const tabs = renderer.root.findAll((n) => is(n, 'Tab')).map((n) => textOf(n).trim());
+    expect(tabs).toEqual(['Affected orders (1)', 'Options', 'Scenario analysis (0)', 'Similar decisions', 'Related work', 'Decision', "Agent's work"]);
+    expect(renderer.root.find((n) => is(n, 'Tabs') && n.props.id === 'qorren-disruption-tabs').props.selected).toBe(0);
+  });
+
+  it('explains a risk level on hover from its three checks and the reason, and what risk means on its column', async () => {
+    await open(COMPUTED);
+    const tips = renderer.root.findAll((n) => is(n, 'Tooltip'));
+    const onLabel = tips.find((t) => textOf(t).trim() === 'high');
+    expect(onLabel?.props.content).toBe('High risk, the worst of material (high), capacity (none) and delivery (high). Short 7 of HSG-200; 1,080 minutes late.');
+    expect(tips.find((t) => textOf(t).trim() === 'Risk')?.props.content).toMatch(/^Risk is the worst of three checks on the original plan\. Material: high when the order runs short/);
+  });
+
+  it('explains feasibility and the ranking on hover, and says the same in words', async () => {
+    await open(COMPUTED);
+    const tips = renderer.root.findAll((n) => is(n, 'Tooltip'));
+    const feasible = tips.find((t) => textOf(t).trim() === 'Feasible' && t.findAll((n) => is(n, 'Lozenge')).length > 0);
+    expect(feasible?.props.content).toMatch(/^Feasible: the validator checked every operation/);
+    const infeasible = tips.find((t) => textOf(t).trim() === 'Infeasible');
+    expect(infeasible?.props.content).toMatch(/^Infeasible: the validator found 1 error,/);
+    const info = renderer.root.find((n) => is(n, 'Icon') && n.props.glyph === 'info');
+    expect(info.props.label).toMatch(/^Only feasible options are ranked\. Fewest late orders first/);
+    expect(all(renderer)).toContain('Only feasible options are ranked. Fewest late orders first');
+    // Every figure's column explains itself.
+    expect(tips.find((t) => textOf(t).trim() === 'Late orders')?.props.content).toBe('How many production orders finish after their due date.');
+  });
+
+  const WHAT_IF_1 = card({
+    scenarioId: 's-w1', name: 'What-if 1 · MO-1001 op 10 (ASM) on ASM-02', strategy: 'MANUAL', rank: 3, changes: ['MO-1001 op 10 (ASM) on ASM-02'], createdAt: '2026-11-15 10:00:00',
+    kpis: kpis('2.0000', '4780.0000', '0.0000', '57.0000', '0.0000', '93.3000'),
+  });
+  const WHAT_IF_2 = card({
+    scenarioId: 's-w2', name: 'What-if 2 · MO-1002 op 10 (ASM) on CNC-01', strategy: 'MANUAL', feasible: false, errorCount: 1, changes: ['MO-1002 op 10 (ASM) on CNC-01'], createdAt: '2026-11-15 11:00:00',
+    violations: [{ severity: 'ERROR', constraintType: 'EQUIPMENT', description: 'CNC-01 cannot run MO-1002 op 10: it is not in work center ASM.' }],
+  });
+  const WITH_WHAT_IFS: DisruptionDetail = { ...COMPUTED, scenarios: [...COMPUTED.scenarios, WHAT_IF_1, WHAT_IF_2], whatIfsUsed: 2 };
+  const rowsOf = (label: string) => renderer.root.find((n) => is(n, 'DynamicTable') && n.props.label === label).findAll((n) => is(n, 'row')).map((r) => textOf(r).replace(/\s+/g, ' ').trim());
+
+  it('keeps what-ifs off the options table and lists them newest first under Scenario analysis, each change written once', async () => {
+    await open(WITH_WHAT_IFS);
+    expect(rowsOf('Options side by side').map((r) => r.split(' ')[0])).toEqual(['Original', 'Option', 'Option']);
+    const whatIfs = rowsOf('What-ifs, newest first');
+    expect(whatIfs).toHaveLength(2);
+    expect(whatIfs[0]).toBe('What-if 2 MO-1002 op 10 (ASM) on CNC-01 Nov 15, 2026, 19:00 Infeasible 1 error');
+    expect(whatIfs[1]).toMatch(/^What-if 1 MO-1001 op 10 \(ASM\) on ASM-02 Nov 15, 2026, 18:00 3 Feasible 2 4,780 min 0 57 None$/);
+    expect(renderer.root.findAll((n) => is(n, 'Tab')).map((n) => textOf(n).trim())).toContain('Scenario analysis (2)');
+    // Nothing is new until the planner makes a what-if on this screen.
+    expect(renderer.root.findAll((n) => is(n, 'Lozenge') && textOf(n).trim() === 'New')).toHaveLength(0);
+    expect(all(renderer)).toContain('2 of 20 what-ifs used');
+  });
+
+  it('marks the what-if just made, opens Scenario analysis on it, and says it is infeasible with its problem shown', async () => {
+    await open(COMPUTED);
+    handlers.createWhatIf = () => ({ ok: true, id: 's-w2' });
+    let computed = false;
+    handlers.getDisruption = () => ({ ...WITH_WHAT_IFS, scenarios: [...COMPUTED.scenarios, WHAT_IF_1, computed ? WHAT_IF_2 : { ...WHAT_IF_2, state: 'COMPUTING', feasible: null, errorCount: 0, violations: [] }] });
+    await act(async () => button(renderer, 'Try a change').props.onClick());
+    await flush();
+    await choose(renderer, 'qorren-change-0-type', 'ASSIGN_EQUIPMENT');
+    await choose(renderer, 'qorren-change-0-op', 'op-2');
+    await choose(renderer, 'qorren-change-0-machine', 'cnc-01');
+    await act(async () => button(renderer, 'Work it out').props.onClick());
+    await flush();
+    expect(renderer.root.find((n) => is(n, 'Tabs') && n.props.id === 'qorren-disruption-tabs').props.selected).toBe(2);
+    expect(all(renderer)).toContain('Working out What-if 2');
+
+    computed = true;
+    await act(async () => {
+      vi.advanceTimersByTime(5_000);
+    });
+    await flush();
+    const text = all(renderer);
+    expect(text).toContain('What-if 2 is infeasible');
+    expect(text).toContain('The validator found 1 error.');
+    expect(rowsOf('What-ifs, newest first')[0]).toMatch(/^What-if 2 New MO-1002/);
+    expect(select(renderer, 'qorren-violations-whatifs').props.value).toEqual({ value: 's-w2', label: 'What-if 2' });
+    expect(text).toContain('CNC-01 cannot run MO-1002 op 10');
+  });
+
+  it('says where a feasible new what-if ranks, and that it is now recommended when it ranks first', async () => {
+    await open(COMPUTED);
+    handlers.createWhatIf = () => ({ ok: true, id: 's-w1' });
+    handlers.getDisruption = () => ({ ...COMPUTED, scenarios: [...COMPUTED.scenarios, { ...WHAT_IF_1, rank: 1 }], recommendation: { scenarioId: 's-w1', description: 'What-if 1 is the best feasible option.' } });
+    await act(async () => button(renderer, 'Try a change').props.onClick());
+    await flush();
+    await choose(renderer, 'qorren-change-0-type', 'ASSIGN_EQUIPMENT');
+    await choose(renderer, 'qorren-change-0-op', 'op-1');
+    await choose(renderer, 'qorren-change-0-machine', 'asm-02');
+    await act(async () => button(renderer, 'Work it out').props.onClick());
+    await flush();
+    expect(all(renderer)).toContain('It ranks 1 of 3 feasible options, so it is now the recommended option.');
+  });
 });
 
 const DECISION: DecisionView = {
-  decisionId: 'dec-1', scenarioId: 'sB', scenarioName: 'B · Earliest due date first', status: 'APPROVED', rationale: null, decidedBy: 'planner-1', decidedAt: '2026-11-15 10:00:00',
+  decisionId: 'dec-1', scenarioId: 'sB', scenarioName: 'Option B · Earliest due date first', status: 'APPROVED', rationale: null, decidedBy: 'planner-1', decidedAt: '2026-11-15 10:00:00',
   actions: [], page: null,
 };
 const APPROVED: DisruptionDetail = {
@@ -337,7 +435,7 @@ describe('what surrounds a disruption: similar decisions, related work and Rovo'
     decision: {
       decisionId: 'dec-1',
       scenarioId: 'sA',
-      scenarioName: 'A · Keep the sequence',
+      scenarioName: 'Option A · Keep the sequence',
       status: 'MODIFIED',
       rationale: 'The customer accepts MO-1002 two hours late.',
       decidedBy: 'planner-1',
@@ -364,7 +462,7 @@ describe('what surrounds a disruption: similar decisions, related work and Rovo'
   it('shows an empty state when nothing similar was decided, and says plainly that the graph is not set up', async () => {
     await open(COMPUTED);
     expect(calls.find((c) => c.name === 'getSimilarDecisions')?.payload).toEqual({ disruptionId: 'd-old' });
-    expect(renderer.root.find((n) => is(n, 'EmptyState')).props.header).toBe('No similar past decisions yet');
+    expect(renderer.root.findAll((n) => is(n, 'EmptyState')).map((n) => n.props.header)).toContain('No similar past decisions yet');
     expect(all(renderer)).toContain("Teamwork Graph isn't set up for Qorren yet");
     expect(all(renderer)).toContain("Qorren's own links");
   });
@@ -373,7 +471,7 @@ describe('what surrounds a disruption: similar decisions, related work and Rovo'
     handlers.getSimilarDecisions = () => [PAST];
     await open(COMPUTED);
     const text = all(renderer);
-    for (const expected of ['Close match', 'Same supplier (SUP-CAST)', 'A · Keep the sequence', 'Chosen over the recommendation', 'The customer accepts MO-1002 two hours late.', 'Late orders', 'Done', 'Open', '1 still open']) {
+    for (const expected of ['Close match', 'Same supplier (SUP-CAST)', 'Option A · Keep the sequence', 'Chosen over the recommendation', 'The customer accepts MO-1002 two hours late.', 'Late orders', 'Done', 'Open', '1 still open']) {
       expect(text).toContain(expected);
     }
     expect(text).not.toContain('Utilization');
@@ -450,7 +548,7 @@ describe('the decision and its Jira actions', () => {
     handlers.getActionProposals = () => PROPOSALS;
     handlers.confirmActions = () => ({ ok: true, message: 'Created QRN-1, QRN-2.', created: ['QRN-1', 'QRN-2'] });
     await open(APPROVED);
-    expect(all(renderer)).toContain('Approved: B · Earliest due date first');
+    expect(all(renderer)).toContain('Approved: Option B · Earliest due date first');
     expect(renderer.root.findAll((n) => is(n, 'Select') && n.props.inputId === 'qorren-decide-option')).toHaveLength(0);
     expect(button(renderer, 'Try a change').props.isDisabled).toBe(true);
     await act(async () => button(renderer, 'Create Jira actions').props.onClick());
@@ -523,7 +621,7 @@ describe('the Jira issue panel', () => {
       disruption: { disruptionId: 'd-new', type: 'MATERIAL_DELAY', title: 'POL-3001 (HSG-200) 1,080 minutes late', status: 'OPEN', issueKey: 'QRN-1', createdAt: '2026-11-15 09:00:00' },
       action: { actionId: 'a1', type: 'CONTACT_SUPPLIER', summary: 'Confirm POL-3001', description: 'It was expected Dec 8.', ownerId: null, dueDate: null, jiraIssueKey: 'QRN-2', status: 'OPEN' },
       decision: DECISION,
-      scenario: { name: 'B · Earliest due date first', feasible: true, kpis: COMPUTED.scenarios[1].kpis, recommended: false },
+      scenario: { name: 'Option B · Earliest due date first', feasible: true, kpis: COMPUTED.scenarios[1].kpis, recommended: false },
       recommendation: null,
       affectedOrders: COMPUTED.affectedOrders,
       agent: { summary: null, steps: [] },
@@ -531,7 +629,7 @@ describe('the Jira issue panel', () => {
     const text = all(renderer);
     expect(text).toContain('POL-3001 (HSG-200) 1,080 minutes late');
     expect(text).toContain('Tracked in QRN-1');
-    expect(text).toContain('Approved: B · Earliest due date first');
+    expect(text).toContain('Approved: Option B · Earliest due date first');
     expect(text).toContain('MO-1002');
     expect(text).toContain('It was expected Dec 8.');
     expect(text).toContain('The Qorren planner agent has not worked on this disruption yet.');
