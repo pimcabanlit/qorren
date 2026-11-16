@@ -1,8 +1,9 @@
-// One disruption. The top always shows what happened, how far the options have got and the recommended
-// option; below it, tabs keep the rest to one part at a time:
-//   Affected orders · Options · Scenario analysis · Similar decisions · Related work · Decision · Agent's work.
+// One disruption. The top shows what happened, a message while the options are not ready, and the
+// recommended option; below it, a side menu keeps the rest to one part at a time: Affected orders · Options ·
+// Scenario analysis · Similar decisions · Related work · Agent's work · Final approval, with "Try a change"
+// under Scenario analysis.
 // "Options" compares the original plan (the plan as scheduled, checked against the disruption) with
-// options A to D; "Scenario analysis" holds the planner's own what-ifs, newest first, and "Try a change".
+// options A to D; "Scenario analysis" holds the planner's own what-ifs, newest first.
 // The engine's validator decides feasibility; this screen only shows what it found. While anything is
 // computing the screen reads the disruption again every few seconds; a set that failed or stalled can be
 // computed again. Tooltips explain the risk levels, feasibility and the ranking; the same facts are in
@@ -83,6 +84,9 @@ const isWhatIf = (s: ScenarioCard) => s.strategy === 'MANUAL';
 /** What "show the working" has open: one figure of one option, or one affected order. */
 type WorkingOpen = { kind: 'FIGURE'; scenarioId: string; kpi: string } | { kind: 'ORDER'; orderId: string; orderNumber: string };
 type ShowFigure = (scenarioId: string, kpi: string) => void;
+
+/** "Option B · Earliest due date first" → "B · Earliest due date first": the column is already called Option. */
+const optionName = (name: string) => name.replace(/^Option ([A-D]) · /, '$1 · ');
 
 /** "What-if 9 · MO-1002 op 10 (ASM) on CNC-01" → "What-if 9": its changes are listed under it. */
 const whatIfTitle = (s: ScenarioCard) => s.name.split(' · ')[0];
@@ -228,15 +232,18 @@ export const DisruptionDetailView = ({ disruptionId, onBack }: Props) => {
         {
           key: 'SCENARIOS',
           label: `Scenario analysis (${whatIfs.length})`,
+          action: (
+            <Button appearance="primary" spacing="compact" isDisabled={!canTry} onClick={() => setWhatIfOpen(true)}>
+              Try a change
+            </Button>
+          ),
           content: (
             <Panel>
               <ScenarioAnalysis
                 whatIfs={whatIfs}
                 used={detail.whatIfsUsed}
-                canTry={canTry}
                 newWhatIf={newWhatIf}
                 feasibleCount={feasibleCount}
-                onTry={() => setWhatIfOpen(true)}
                 onShow={showFigure}
                 zone={zone}
               />
@@ -317,10 +324,6 @@ export const DisruptionDetailView = ({ disruptionId, onBack }: Props) => {
           </List>
         ) : null}
         {detail.description ? <Text>{detail.description}</Text> : null}
-        <Inline space="space.100" alignBlock="center">
-          <Text weight="semibold">Options:</Text>
-          <StateLozenge state={detail.state} />
-        </Inline>
       </Stack>
 
       {detail.state === 'COMPUTING' ? (
@@ -528,7 +531,7 @@ const Comparison = ({ scenarios, onShow }: { scenarios: ScenarioCard[]; onShow: 
       rows={scenarios.map((s) => ({
         key: s.scenarioId,
         cells: [
-          { key: 'option', content: <Text weight={s.rank === 1 ? 'bold' : 'regular'}>{s.name}</Text> },
+          { key: 'option', content: <Text weight={s.rank === 1 ? 'bold' : 'regular'}>{optionName(s.name)}</Text> },
           { key: 'rank', content: s.rank === null ? '' : String(s.rank) },
           { key: 'feasible', content: feasibility(s) },
           ...kpiCells(s, KPI_COLUMNS, onShow),
@@ -542,15 +545,13 @@ const Comparison = ({ scenarios, onShow }: { scenarios: ScenarioCard[]; onShow: 
 interface ScenarioAnalysisProps {
   whatIfs: ScenarioCard[];
   used: number;
-  canTry: boolean;
   newWhatIf: string | undefined;
   feasibleCount: number;
-  onTry: () => void;
   onShow: ShowFigure;
   zone: string;
 }
 
-const ScenarioAnalysis = ({ whatIfs, used, canTry, newWhatIf, feasibleCount, onTry, onShow, zone }: ScenarioAnalysisProps) => {
+const ScenarioAnalysis = ({ whatIfs, used, newWhatIf, feasibleCount, onShow, zone }: ScenarioAnalysisProps) => {
   const fresh = whatIfs.find((s) => s.scenarioId === newWhatIf);
   return (
     <Stack space="space.200">
@@ -559,12 +560,7 @@ const ScenarioAnalysis = ({ whatIfs, used, canTry, newWhatIf, feasibleCount, onT
           <Heading as="h3" size="small">
             Scenario analysis
           </Heading>
-          <Inline space="space.100" alignBlock="center">
-            <Text>{`${used} of ${WHAT_IF_LIMITS.perDisruption} what-ifs used`}</Text>
-            <Button appearance="primary" isDisabled={!canTry} onClick={onTry}>
-              Try a change
-            </Button>
-          </Inline>
+          <Text>{`${used} of ${WHAT_IF_LIMITS.perDisruption} what-ifs used`}</Text>
         </Inline>
         <Text>
           Test an idea of your own on the original plan: run an operation on another machine, start it later, or run it before another one. Qorren

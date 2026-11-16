@@ -221,7 +221,6 @@ describe('the Disruptions tab', () => {
 
     expect(calls.find((c) => c.name === 'recordDisruption')?.payload).toEqual({ plantId: PLANT, type: 'MATERIAL_DELAY', purchaseOrderLineId: 'pol-3001', deltaMinutes: 1080, jiraIssueKey: 'QOR-7' });
     expect(all(renderer)).toContain('Working out the options');
-    expect(all(renderer)).toContain('Computing');
 
     computed = true;
     await act(async () => {
@@ -233,9 +232,9 @@ describe('the Disruptions tab', () => {
     expect(text).toContain('Recommended option: Option B · Earliest due date first');
     expect(text).not.toContain('Working out the options');
     // B's row: rank 1, feasible, 100% on time, 0 lateness, 2 moved, 1,920 minutes shifted.
-    const rowB = renderer.root.find((n) => is(n, 'row') && textOf(n).includes('Option B · Earliest due date first'));
-    expect(textOf(rowB).replace(/\s+/g, ' ')).toBe('Option B · Earliest due date first 1 Feasible 0 0 min 0 2 1,920 min 100% 41.3% 0 min None');
-    const rowA = renderer.root.find((n) => is(n, 'row') && textOf(n).includes('Option A · Keep the sequence'));
+    const rowB = renderer.root.find((n) => is(n, 'row') && textOf(n).includes('B · Earliest due date first'));
+    expect(textOf(rowB).replace(/\s+/g, ' ')).toBe('B · Earliest due date first 1 Feasible 0 0 min 0 2 1,920 min 100% 41.3% 0 min None');
+    const rowA = renderer.root.find((n) => is(n, 'row') && textOf(n).includes('A · Keep the sequence'));
     expect(textOf(rowA)).toContain('960 min');
     expect(textOf(rowA)).toContain('50%');
     // The original plan is not ranked and its problems are listed, errors first.
@@ -325,10 +324,10 @@ describe('the Disruptions tab', () => {
     await open(COMPUTED);
     const text = all(renderer);
     expect(text).toMatch(/What happened\s+POL-3001 \(HSG-200\) 1,080 minutes late/);
-    expect(text).toMatch(/Options:\s+Computed/);
+    expect(text).not.toContain('Options:');
     expect(menuLabels()).toEqual(['Affected orders (1)', 'Options', 'Scenario analysis (0)', 'Similar decisions', 'Related work', "Agent's work", 'Final approval']);
     for (const heading of ['What happened', 'Compare', 'Context', 'Decide']) {
-      expect(renderer.root.findAll((n) => is(n, 'Text') && n.props.color === 'color.text.subtlest' && textOf(n).trim() === heading)).toHaveLength(1);
+      expect(renderer.root.findAll((n) => is(n, 'Text') && n.props.size === 'large' && n.props.weight === 'bold' && textOf(n).trim() === heading)).toHaveLength(1);
     }
     expect(openedSection()).toBe('Affected orders (1)');
   });
@@ -389,7 +388,7 @@ describe('the Disruptions tab', () => {
 
   it('keeps what-ifs off the options table and lists them newest first under Scenario analysis, each change written once', async () => {
     await open(WITH_WHAT_IFS);
-    expect(rowsOf('Options side by side').map((r) => r.split(' ')[0])).toEqual(['Original', 'Option', 'Option']);
+    expect(rowsOf('Options side by side').map((r) => r.split(' · ')[0].split(' ')[0])).toEqual(['Original', 'B', 'A']);
     const whatIfs = rowsOf('What-ifs, newest first');
     expect(whatIfs).toHaveLength(2);
     expect(whatIfs[0]).toBe('What-if 2 MO-1002 op 10 (ASM) on CNC-01 Nov 15, 2026, 19:00 Infeasible 1 error');

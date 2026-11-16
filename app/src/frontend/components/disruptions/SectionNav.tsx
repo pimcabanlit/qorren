@@ -1,4 +1,4 @@
-// A side menu for the sections of one disruption: grouped rows under small headings, the open section
+// A side menu for the sections of one disruption: grouped rows under bold headings, the open section
 // highlighted, and a button that hides the menu so the tables get the whole width. UI Kit's Sidebar is
 // for an app's routed pages, so this is built from Pressable rows. A section is drawn once it has been
 // opened and is then only hidden, so it keeps its state and doesn't load again, as it did under Tabs.
@@ -10,6 +10,8 @@ export interface NavSection<K extends string> {
   key: K;
   label: string;
   content: React.ReactNode;
+  /** A control shown under the section's row, such as "Try a change", and next to "Show menu" when hidden. */
+  action?: React.ReactNode;
 }
 
 export interface NavGroup<K extends string> {
@@ -75,11 +77,12 @@ export function SectionNav<K extends string>({ groups, selected, onSelect }: Pro
   if (!open) {
     return (
       <Stack space="space.100">
-        <Box>
+        <Inline space="space.100" alignBlock="center">
           <Button appearance="subtle" spacing="compact" iconBefore="chevron-right" onClick={() => setOpen(true)}>
             {current ? `Show menu · ${current.label}` : 'Show menu'}
           </Button>
-        </Box>
+          {sections.map((s) => (s.action ? <React.Fragment key={s.key}>{s.action}</React.Fragment> : null))}
+        </Inline>
         {content}
       </Stack>
     );
@@ -92,16 +95,17 @@ export function SectionNav<K extends string>({ groups, selected, onSelect }: Pro
           {groups.map((group) => (
             <Stack key={group.heading} space="space.050">
               <Box paddingInline="space.100">
-                <Text size="small" weight="bold" color="color.text.subtlest">
+                <Text size="large" weight="bold">
                   {group.heading}
                 </Text>
               </Box>
               {group.sections.map((s) => (
-                <Pressable key={s.key} xcss={s.key === selected ? rowSelected : row} paddingInline="space.100" paddingBlock="space.075" onClick={() => onSelect(s.key)}>
-                  <Text weight={s.key === selected ? 'semibold' : 'regular'} color={s.key === selected ? 'color.text.selected' : 'color.text'}>
-                    {s.label}
-                  </Text>
-                </Pressable>
+                <React.Fragment key={s.key}>
+                  <Pressable xcss={s.key === selected ? rowSelected : row} paddingInline="space.100" paddingBlock="space.075" onClick={() => onSelect(s.key)}>
+                    <Text color={s.key === selected ? 'color.text.selected' : 'color.text'}>{s.label}</Text>
+                  </Pressable>
+                  {s.action ? <Box paddingInline="space.100">{s.action}</Box> : null}
+                </React.Fragment>
               ))}
             </Stack>
           ))}
