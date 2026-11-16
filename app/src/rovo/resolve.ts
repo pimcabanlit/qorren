@@ -73,7 +73,7 @@ export async function resolveDisruption(execute: Execute, input: unknown, contex
   const fromContext = typeof contextIssueKey === 'string' && ISSUE_KEY.test(contextIssueKey) ? contextIssueKey : null;
   const missing = (what: string): Resolved => ({
     ok: false,
-    message: `Qorren has no disruption for ${what}. Ask the planner which disruption they mean, or, if it isn't recorded yet, use propose-disruption to prepare the form.`,
+    message: `Qorren has no disruption for ${what}. Ask the planner which disruption they mean, or, if it isn't recorded yet, use propose-disruption to prepare the form. If you need to know how late it is, ask without suggesting a figure.`,
   });
   if (raw === '') {
     if (!fromContext) return { ok: false, message: 'Say which disruption: its Jira issue key, or the purchase order line, machine, item or order it is about.' };
