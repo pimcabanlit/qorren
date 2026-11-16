@@ -171,7 +171,7 @@ it is not connected). Choices made while building:
 - Confluence counts as connected when the app is installed on Confluence on the same site and a Qorren
   space is chosen. Policy page links survive a re-import of the plant data.
 
-**Tasks 5 to 7 (Nov 16): built, deployed to development (4.3.0), being tried on the demo site.** The agent, its ten actions, the related work and the
+**Tasks 5 to 7 (Nov 16): built, deployed to development (4.5.0), and tried on the demo site** (forge-setup.md, Verified: similar decisions, the two Done-when questions, related work without a Jira issue; graph results on screen still to see). The agent, its ten actions, the related work and the
 similar decisions are tested in `app/test/integration/agent.test.ts` on a local TiDB with the sample plant
 and a fake Jira: the brief for POL-3001 lists MO-1002 and options A and B with evidence on every figure;
 "move MO-1001 to ASM-02" runs as an agent what-if the validator judges; every call is a step from the
