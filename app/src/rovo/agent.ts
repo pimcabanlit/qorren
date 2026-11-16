@@ -462,7 +462,7 @@ export async function findSimilar(deps: AgentDeps, input: Inputs): Promise<Outco
   );
   return ok(
     {
-      summary: `${similar.length} similar past decision${similar.length === 1 ? '' : 's'}, closest first: ${similar[0].match.toLowerCase()} for the first.`,
+      summary: `${similar.length} similar past decision${similar.length === 1 ? '' : 's'}, closest first: ${similar[0].match.charAt(0).toLowerCase()}${similar[0].match.slice(1)} for the first.`,
       items: similar.map((s) => ({
         disruption: s.title,
         disruptionId: s.disruptionId,

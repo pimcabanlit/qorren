@@ -242,6 +242,7 @@ describe.skipIf(!TIDB_URL)('the Rovo actions against TiDB', () => {
     const answer = await call('find-similar-decisions', agent.findSimilar, { disruption: 'POL-3002' });
     expect(answer.total).toBe(1);
     expect(JSON.stringify(answer.items)).toContain('Same supplier (SUP-CAST)');
+    expect(answer.summary).toBe('1 similar past decision, closest first: same supplier (SUP-CAST) for the first.');
     expectEvidence(answer);
   }, 180_000);
 
