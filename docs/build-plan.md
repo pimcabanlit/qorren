@@ -326,34 +326,40 @@ Only after the core demo works end to end, in this order:
 
 ## Video storyboard
 
-Under 5 minutes; aim for about 4:10. Recorded on the production install with the sample plant.
+Under 5 minutes; aim for about 4:20. Recorded on the production install with the sample plant.
 
-The opening is narrated, about 110 words in 40 seconds, in this spirit (the words can change; the order
+The opening is narrated, about 140 words in 50 seconds, in this spirit (the words can change; the order
 should not):
 
 > Monday morning. The plan is set: 30 orders, two lines, a delivery due tomorrow. Then the day breaks
 > it. A supplier is 18 hours late. A machine goes down. Stock goes on quality hold. An order jumps the
-> queue.
+> queue. Each one ripples: orders slip, overtime and expediting costs climb, a customer waits.
 >
-> Each one ripples: orders slip, overtime and expediting costs climb, a customer waits. Deciding what
-> to do means pulling together the schedule, the stock, what was decided last time, the rules in
-> Confluence and the work in Jira. Under pressure, it's overwhelming.
+> Take one delayed order. To decide what to do, the planner has to trace its connections by hand: the
+> parts it needs, the late purchase order behind them, the open supplier issue in Jira, the procedure
+> for supplier delays in Confluence, what was decided the last time, and who owns each next step. It's
+> all there, just not connected. Under pressure, it's overwhelming.
 >
-> What if it were all connected? The options already worked out, checked, and laid out one step at a
-> time, with the decision still yours. Let me show you how.
+> What if those connections were already traced? The options worked out, checked, and laid out one step
+> at a time, with the decision still yours. Let me show you how.
+
+The traced example is the demo's own: MO-1002 needs HSG-200, which waits on POL-3001 from SUP-CAST.
+Each link in the chain comes back later in the video, in Qorren: the order and its shortage (Affected
+orders), the supplier issue and the procedure (Related work, and the agent's policy excerpt), the last
+decision (Similar decisions), and the people (the owners of the confirmed Jira actions).
 
 | Time | Shot | What it proves |
 | --- | --- | --- |
-| 0:00–0:20 | The first two paragraphs over the plant overview (30 orders, two lines, the delivery due tomorrow), with quick cuts of the four disruptions arriving as Jira issues: a late delivery, a machine down, stock on quality hold, a priority change | A real, everyday planning problem, with a cost to operations and profit |
-| 0:20–0:40 | The scattered context the planner would have to gather by hand (schedule, stock, past decisions, a Confluence SOP, Jira issues), then "What if…", "Let me show you how", and the Qorren title | Why connected context matters; sets up the solution |
-| 0:40–1:00 | A fresh site: install from the link, setup creates the tables and Jira project, sample plant loads through the import | It installs and runs on an empty site; no hard-coded demo |
-| 1:00–1:40 | A supplier delay arrives as a Jira issue. In Rovo: "POL-3001 is 18 hours late. Which orders are affected and what are our options?" The agent lists MO-1002 short 7 units with evidence links, and adds that the last delay from this supplier was handled by swapping orders (a decision made earlier in the app, not seeded) | Rovo agent with actions and memory; numbers come from SQL |
-| 1:40–2:15 | The same disruption in Qorren. The top reads "What happened: POL-3001 (HSG-200) 1,080 minutes late" and "Recommended option: Option B · Earliest due date first". Then the tabs, one at a time: Affected orders (MO-1002 at high risk; the tooltip shows the basis: material high, the reason), Options (the original plan infeasible, options A to D with on-time rate, lateness and operations moved, B ranked first; the tooltips on Feasible and Rank say why), Similar decisions (the earlier delay from the same supplier) | The deterministic engine decides feasibility and every label shows its basis; Atlassian context at the moment of decision, without a crowded screen |
-| 2:15–2:55 | In Rovo, the planner asks "what if we move MO-1001 to the second assembly machine?" The engine says infeasible and why; the agent revises the idea once and the engine checks it again. Back in Qorren, the Scenario analysis tab lists both what-ifs newest first, the latest marked New, each with its result and the validator's errors | The agent explores; only the engine decides what is feasible, and the planner sees each try |
-| 2:55–3:10 | The Agent's work tab (the same on the Jira issue panel): the agent's saved summary, "Every number checked", and each step it took | Transparency: you can see what the agent did |
-| 3:10–3:40 | On the Decision tab the planner approves Option B; Qorren lists the Jira actions; the planner confirms; issues appear for procurement and production, linked to the disruption | Human approval before any Jira change |
-| 3:40–4:00 | The decision record page in Confluence (the memory for next time), then the Related work tab: issues and pages from Teamwork Graph | Confluence and Teamwork Graph integration |
-| 4:00–4:10 | Closing line and what Qorren is not (not an ERP or APS) | Positioning |
+| 0:00–0:20 | The first paragraph over the plant overview (30 orders, two lines, the delivery due tomorrow), with quick cuts of the four disruptions arriving as Jira issues: a late delivery, a machine down, stock on quality hold, a priority change | A real, everyday planning problem, with a cost to operations and profit |
+| 0:20–0:50 | The second paragraph as a chain drawn link by link across separate windows: MO-1002 in the schedule, HSG-200 in the stock list, POL-3001 and the SUP-CAST issue in Jira, the supplier-delay procedure in Confluence, the last decision on this supplier, the buyer and the line lead. Then the third paragraph: the windows close into one, "Let me show you how", and the Qorren title | Solving the problem needs connected context; scattered, it overwhelms. Sets up the solution |
+| 0:50–1:10 | A fresh site: install from the link, setup creates the tables and Jira project, sample plant loads through the import | It installs and runs on an empty site; no hard-coded demo |
+| 1:10–1:50 | A supplier delay arrives as a Jira issue. In Rovo: "POL-3001 is 18 hours late. Which orders are affected and what are our options?" The agent lists MO-1002 short 7 units with evidence links, and adds that the last delay from this supplier was handled by swapping orders (a decision made earlier in the app, not seeded) | Rovo agent with actions and memory; numbers come from SQL |
+| 1:50–2:25 | The same disruption in Qorren. The top reads "What happened: POL-3001 (HSG-200) 1,080 minutes late" and "Recommended option: Option B · Earliest due date first". Then the tabs, one at a time: Affected orders (MO-1002 at high risk; the tooltip shows the basis: material high, the reason), Options (the original plan infeasible, options A to D with on-time rate, lateness and operations moved, B ranked first; the tooltips on Feasible and Rank say why), Similar decisions (the earlier delay from the same supplier) | The deterministic engine decides feasibility and every label shows its basis; Atlassian context at the moment of decision, without a crowded screen |
+| 2:25–3:05 | In Rovo, the planner asks "what if we move MO-1001 to the second assembly machine?" The engine says infeasible and why; the agent revises the idea once and the engine checks it again. Back in Qorren, the Scenario analysis tab lists both what-ifs newest first, the latest marked New, each with its result and the validator's errors | The agent explores; only the engine decides what is feasible, and the planner sees each try |
+| 3:05–3:20 | The Agent's work tab (the same on the Jira issue panel): the agent's saved summary, "Every number checked", and each step it took | Transparency: you can see what the agent did |
+| 3:20–3:50 | On the Decision tab the planner approves Option B; Qorren lists the Jira actions; the planner confirms, each with its owner and due date; issues appear for procurement and production, linked to the disruption | Human approval before any Jira change |
+| 3:50–4:10 | The decision record page in Confluence (the memory for next time), then the Related work tab: issues and pages from Teamwork Graph | Confluence and Teamwork Graph integration |
+| 4:10–4:20 | Closing line and what Qorren is not (not an ERP or APS) | Positioning |
 
 Rules for the video: no copyrighted music, no real company names or logos, fictional plant data only,
 readable text at 1080p, captions on.
