@@ -191,8 +191,10 @@ before. The screens are tested in `app/test/disruption-screens.test.tsx`. Choice
 - A past decision counts as similar by its best matching effect (3 same target, 2 same supplier, item or
   work center, 1 same kind), newest first among equals, at most 5.
 
-**Tasks 8 to 10 (Nov 16): built and tested locally; the site runs come next** (forge-setup.md,
-Follow-ups). Task 8 is tested in `app/test/integration/agent.test.ts` (a summary stating 999, which no
+**Tasks 8 to 10 (Nov 16): done.** On the demo site (forge-setup.md, Verified), the agent's work showed
+"Every number checked (15)" with the steps it made; the test set's baseline passed 16 of 18 (89%) with 23
+action calls, and Run 2, after the prompt changes, 17 of 18 (94%) with 22. The failures and their fixes are
+in PR #20. Task 8 is tested in `app/test/integration/agent.test.ts` (a summary stating 999, which no
 action returned, is saved, shown with 999 marked and flagged again in the next brief; the steps listed are
 the calls made, newest first) and on screen in `app/test/disruption-screens.test.tsx`. Task 9's 18
 questions are in `app/src/rovo/test-set.ts`; `app/test/integration/agent-test-set.test.ts` shows each one
