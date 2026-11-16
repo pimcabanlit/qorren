@@ -151,10 +151,12 @@ describe.skipIf(!TIDB_URL)('the Rovo actions against TiDB', () => {
   }, 120_000);
 
   it('saves a summary that the next brief carries as notes, and logs every call as a step from the context account', async () => {
-    const saved = await call('save-investigation-summary', agent.saveSummary, { disruption: 'POL-3001', summary: 'POL-3001 18 hours late; B recommended, no late orders.' });
+    const saved = await call('save-investigation-summary', agent.saveSummary, { disruption: 'POL-3001', summary: '`POL-3001 18 hours late; B recommended, no late orders.`' });
     expect(saved.summary).toMatch(/[Ss]aved/);
     const brief = await call('get-disruption-brief', getDisruptionBrief, { disruption: 'POL-3001' });
     expect(brief.quoted?.some((q) => q.source.startsWith('Agent notes') && q.text.includes('B recommended'))).toBe(true);
+    // The backticks the model wrapped it in are dropped.
+    expect(brief.quoted?.find((q) => q.source.startsWith('Agent notes'))?.text).toBe('POL-3001 18 hours late; B recommended, no late orders.');
 
     const logged = await steps();
     expect(logged.map((s) => s.action_key)).toEqual([

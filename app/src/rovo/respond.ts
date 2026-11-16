@@ -4,7 +4,10 @@
 // it, which keeps its context small.
 //
 // Figures are the only numbers the agent may state. Each one names the row it came from (data
-// dictionary, "Evidence references"); values travel as decimal strings, never floats.
+// dictionary, "Evidence references"); values travel as decimal strings, never floats, without the
+// trailing zeros of the DECIMAL columns (`7.0000` is `7`), so the agent repeats them as the screens show them.
+
+import { formatQty } from '../shared/format';
 
 /** A figure and the row behind it. */
 export interface Figure {
@@ -39,7 +42,7 @@ export function itemLimit(value: unknown): number {
 }
 
 export function figure(name: string, value: string | number, unit: string, table: string, id: string | null, column: string, runId: string | null, about?: string): Figure {
-  return { figure: name, value: String(value), unit, ref: { table, id, column }, calculation_run_id: runId, ...(about ? { about } : {}) };
+  return { figure: name, value: formatQty(String(value)), unit, ref: { table, id, column }, calculation_run_id: runId, ...(about ? { about } : {}) };
 }
 
 /** A refusal or plain answer with nothing to cite. */

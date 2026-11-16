@@ -20,7 +20,7 @@ import { getDisruption } from '../planning/read';
 import { rankableSet, recomputeDisruption, type PushScenarioRun } from '../planning/scenarios';
 import { findSimilarDecisions } from '../planning/similar';
 import { optText, text, timeText, type Row } from '../planning/values';
-import { formatPlantTime, kpiLabel } from '../shared/format';
+import { formatPlantTime, formatQty, kpiLabel } from '../shared/format';
 import type { DisruptionDetail, ScenarioCard } from '../shared/planning';
 import { readPolicyExcerpts } from './policies';
 import { resolveDisruption, type DisruptionRef } from './resolve';
@@ -179,7 +179,7 @@ export async function affectedOrderFigures(
       risk: o.risk,
       latenessMinutes: risk ? Number(risk.lateness_minutes) : null,
       expectedCompletion: risk && optText(risk.expected_completion) ? formatPlantTime(timeText(risk.expected_completion), detail.timezone) : null,
-      shortQty: short ? text(short.violation_qty) : null,
+      shortQty: short ? formatQty(text(short.violation_qty)) : null,
     });
   }
   items.sort((a, b) => (b.latenessMinutes ?? -1) - (a.latenessMinutes ?? -1) || a.priority - b.priority || a.order.localeCompare(b.order));
@@ -265,7 +265,7 @@ export function optionItem(card: ScenarioCard, recommendedId: string | null, kpi
       rank: card.rank,
       recommended: card.scenarioId === recommendedId,
       decision: card.decision,
-      kpis: Object.fromEntries(card.kpis.map((k) => [kpiLabel(k.name), `${k.value} ${k.unit}`])),
+      kpis: Object.fromEntries(card.kpis.map((k) => [kpiLabel(k.name), `${formatQty(k.value)} ${k.unit}`])),
       errors: card.errorCount,
       warnings: card.warningCount,
       topProblems: card.violations.slice(0, problems).map((v) => `${v.severity}: ${v.description}`),
@@ -390,7 +390,7 @@ export async function getOrderContext(deps: AgentDeps, input: Inputs): Promise<O
     order: number,
     item: `${text(o.item_code)} ${text(o.item_name)}`,
     status: text(o.status),
-    quantity: `${text(o.remaining_qty)} of ${text(o.order_qty)} ${text(o.base_uom)} still to make`,
+    quantity: `${formatQty(text(o.remaining_qty))} of ${formatQty(text(o.order_qty))} ${text(o.base_uom)} still to make`,
     due: formatPlantTime(timeText(o.due_date), zone),
     priority: Number(o.priority),
     customerLine: line
@@ -470,7 +470,7 @@ export async function findSimilar(deps: AgentDeps, input: Inputs): Promise<Outco
         decision: s.decision.status,
         decidedAt: formatPlantTime(s.decision.decidedAt, d.timezone),
         rationale: s.decision.rationale,
-        kpisThen: Object.fromEntries(s.kpis.map((k) => [kpiLabel(k.name), `${k.value} ${k.unit}`])),
+        kpisThen: Object.fromEntries(s.kpis.map((k) => [kpiLabel(k.name), `${formatQty(k.value)} ${k.unit}`])),
         actions: s.decision.actions.map((a) => `${a.summary} (${a.jiraIssueKey ?? 'no issue'}): ${a.status.toLowerCase()}`),
         outcome: s.decision.actions.length === 0 ? 'No follow-up actions were created.' : s.openActions > 0 ? `${s.openActions} action${s.openActions === 1 ? ' is' : 's are'} still open, so the outcome isn't known yet.` : 'Every follow-up action is done or cancelled.',
         decisionRecordPage: s.decision.page?.id ?? null,
@@ -519,7 +519,8 @@ export async function saveSummary(deps: AgentDeps, input: Inputs): Promise<Outco
   if ('refused' in found) return found.refused;
   const { d } = found;
   const summaryInput = `disruption=${d.disruptionId}`;
-  const raw = typeof input.summary === 'string' ? input.summary.trim() : '';
+  // Models sometimes wrap the whole summary in backticks or quotes; the notes are prose, so drop them.
+  const raw = typeof input.summary === 'string' ? input.summary.trim().replace(/^([`"'])([\s\S]*)\1$/, '$2').trim() : '';
   if (raw === '') return rejected('Pass the summary to save.', summaryInput, d);
   if (raw.length > AGENT_TEXT_MAX) return rejected(`Keep the summary to ${AGENT_TEXT_MAX.toLocaleString('en-US')} characters; this one has ${raw.length.toLocaleString('en-US')}.`, summaryInput, d);
   return {

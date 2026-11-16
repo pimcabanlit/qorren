@@ -260,6 +260,12 @@ describe('response helpers and the step log', () => {
     expect(itemLimit(3)).toBe(3);
   });
 
+  it('gives figures without the trailing zeros of a DECIMAL column, as the screens show them', () => {
+    expect(figure('short_qty', '7.0000', 'EA', 'schedule_constraint_violation', 'v-1', 'violation_qty', 'run-1').value).toBe('7');
+    expect(figure('on_time_rate', '96.6670', 'PERCENT', 'schedule_kpi', 'k-1', 'kpi_value', 'run-1').value).toBe('96.667');
+    expect(figure('lateness_minutes', 120, 'MINUTES', 'fact_order_delivery_risk', 'r-1', 'lateness_minutes', 'run-1').value).toBe('120');
+  });
+
   it('labels quoted text by its source and cuts it', () => {
     expect(quote('Jira issue QRN-1', 'a'.repeat(1_000), 10).text.length).toBeLessThanOrEqual(10);
   });

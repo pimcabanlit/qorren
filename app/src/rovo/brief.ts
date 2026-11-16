@@ -15,7 +15,7 @@ import { getDisruption } from '../planning/read';
 import { rankableSet } from '../planning/scenarios';
 import { findSimilarDecisions } from '../planning/similar';
 import { text } from '../planning/values';
-import { formatPlantTime, kpiLabel } from '../shared/format';
+import { formatPlantTime, formatQty, kpiLabel } from '../shared/format';
 import { DISRUPTION_TYPE_LABELS } from '../shared/planning';
 import { affectedOrderFigures, comparisonFigures, disruptionOf, ok, optionItem, pointer, rejected, type AgentDeps, type Inputs, type Outcome } from './agent';
 import { readPolicyExcerpts } from './policies';
@@ -104,7 +104,7 @@ export async function getDisruptionBrief(deps: AgentDeps, input: Inputs): Promis
   for (const card of [...(disrupted ? [disrupted] : []), ...ranked]) {
     const built = optionItem(card, recommendedId, kpiIds.get(card.scenarioId), runs.get(card.scenarioId) ?? null, 0);
     figures.push(...built.figures.filter((f) => BRIEF_KPIS.includes(f.figure) || f.figure === 'error_count'));
-    const kpis = card.kpis.filter((k) => BRIEF_KPIS.includes(k.name)).map((k) => `${kpiLabel(k.name)} ${k.value} ${k.unit}`);
+    const kpis = card.kpis.filter((k) => BRIEF_KPIS.includes(k.name)).map((k) => `${kpiLabel(k.name)} ${formatQty(k.value)} ${k.unit}`);
     const verdict = card.state !== 'COMPUTED' ? card.state.toLowerCase() : card.feasible ? `feasible, rank ${card.rank}` : `infeasible, ${card.errorCount} errors`;
     optionLines.push(`${card.name}${card.scenarioId === recommendedId ? ' (recommended)' : ''}: ${verdict}; ${kpis.join(', ')}.`);
   }
@@ -136,7 +136,7 @@ export async function getDisruptionBrief(deps: AgentDeps, input: Inputs): Promis
         : similar.slice(0, 3).map((s) => {
             const late = s.kpis.find((k) => k.name === 'LATE_ORDERS');
             const open = s.decision.actions.length === 0 ? 'no actions' : s.openActions > 0 ? `${s.openActions} of ${s.decision.actions.length} actions still open` : 'all actions done';
-            return `${s.title}: ${s.match.toLowerCase()}; chose ${s.decision.scenarioName}${late ? ` (late orders ${late.value})` : ''}; ${open}.`;
+            return `${s.title}: ${s.match.toLowerCase()}; chose ${s.decision.scenarioName}${late ? ` (late orders ${formatQty(late.value)})` : ''}; ${open}.`;
           }),
     more: Math.max(0, similar.length - 3),
     min: 0,
