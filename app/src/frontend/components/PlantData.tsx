@@ -19,6 +19,7 @@ import {
 import { makeInvoke } from '@forge/bridge';
 import { MAX_UPLOAD_BYTES, RAW_TABLE_LABELS, RAW_TABLE_NAMES, type DataJobStatus, type RawTableName } from '../../shared/data';
 import type { AdminPageResolvers } from '../../shared/setup';
+import { tableHead } from './table-head';
 
 const invoke = makeInvoke<AdminPageResolvers>();
 const POLL_MS = 5_000;
@@ -173,16 +174,14 @@ export const PlantData = () => {
           {job.results.length > 0 ? (
             <DynamicTable
               label="Files in the last import"
-              head={{
-                cells: [
+              head={tableHead([
                   { key: 'file', content: 'File' },
                   { key: 'outcome', content: 'Result' },
                   { key: 'accepted', content: 'Accepted' },
                   { key: 'rejected', content: 'Rejected' },
                   { key: 'warnings', content: 'Warnings' },
                   { key: 'message', content: 'Note' },
-                ],
-              }}
+                ])}
               rows={job.results.map((r, index) => ({
                 key: `${index}-${r.fileName}`,
                 cells: [

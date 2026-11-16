@@ -22,7 +22,7 @@ import {
 } from '../shared/planning';
 import { readDecisions } from './decisions';
 import { readEffects } from './disruptions';
-import { changeFromRow, changeText, currentSetRoot, isComputed, isTrue, rankableSet } from './scenarios';
+import { changeFromRow, changeText, currentSetRoot, isComputed, isTrue, latestRun, rankableSet } from './scenarios';
 import { optText, parseId, text, timeText, type Row } from './values';
 import type { Change } from '../engine/types';
 
@@ -249,17 +249,13 @@ export async function affectedOrders(execute: Execute, disruptionScenarioId: str
       parentId = optText(byId.get(parentId)?.parent_production_order_id);
     }
   }
-  const [run] = await select<Row>(
-    execute,
-    "SELECT calculation_run_id FROM system_calculation_run WHERE scenario_id = ? AND run_status = 'COMPLETED' ORDER BY completed_at DESC, calculation_run_id LIMIT 1",
-    [disruptionScenarioId],
-  );
+  const runId = await latestRun(execute, disruptionScenarioId);
   const ids = [...problem.keys()];
-  const risks = run
+  const risks = runId
     ? await select<Row>(
         execute,
         `SELECT production_order_id, material_risk, capacity_risk, delivery_risk, risk_reason FROM fact_order_delivery_risk WHERE calculation_run_id = ? AND production_order_id IN (${inList(ids.length)}) ORDER BY production_order_id`,
-        [text(run.calculation_run_id), ...ids],
+        [runId, ...ids],
       )
     : [];
   return ids
@@ -267,6 +263,7 @@ export async function affectedOrders(execute: Execute, disruptionScenarioId: str
     .map((oid) => {
       const o = byId.get(oid)!;
       return {
+        productionOrderId: oid,
         orderNumber: text(o.order_number),
         itemCode: text(o.item_code),
         due: timeText(o.due_date),

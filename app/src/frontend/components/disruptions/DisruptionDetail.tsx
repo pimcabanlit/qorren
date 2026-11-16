@@ -6,7 +6,8 @@
 // The engine's validator decides feasibility; this screen only shows what it found. While anything is
 // computing the screen reads the disruption again every few seconds; a set that failed or stalled can be
 // computed again. Tooltips explain the risk levels, feasibility and the ranking; the same facts are in
-// the visible text, so nothing depends on hovering.
+// the visible text, so nothing depends on hovering. Every figure and every affected order can be selected
+// to show the working: the stored rows it comes from (Working.tsx).
 
 import React, { useCallback, useEffect, useState } from 'react';
 import {
@@ -41,6 +42,8 @@ import { AgentActivitySection } from './Agent';
 import { AskRovo, RelatedWorkSection, SimilarDecisions } from './Context';
 import { DecisionSection } from './Decision';
 import { WhatIfModal } from './WhatIfModal';
+import { FigureWorkingModal, OrderImpactModal } from './Working';
+import { HeadText, tableHead } from '../table-head';
 
 /** The comparison's columns, in the order the ranking reads them. */
 const KPI_COLUMNS = ['LATE_ORDERS', 'TOTAL_LATENESS', 'SAFETY_BREACH_QTY', 'OPS_MOVED', 'START_SHIFT_MINUTES', 'ON_TIME_RATE', 'UTILIZATION', 'CHANGEOVER_TIME'];
@@ -76,10 +79,14 @@ export const RISK_HINT =
 const RISK: Record<string, LozengeAppearance> = { HIGH: 'removed', MEDIUM: 'moved', LOW: 'default', NONE: 'success' };
 
 /** The tabs, in order. */
-const TABS = ['AFFECTED', 'OPTIONS', 'SCENARIOS', 'SIMILAR', 'RELATED', 'DECISION', 'AGENT'] as const;
+const TABS = ['AFFECTED', 'OPTIONS', 'SCENARIOS', 'SIMILAR', 'RELATED', 'AGENT', 'APPROVAL'] as const;
 const tabIndex = (tab: (typeof TABS)[number]) => TABS.indexOf(tab);
 
 const isWhatIf = (s: ScenarioCard) => s.strategy === 'MANUAL';
+
+/** What "show the working" has open: one figure of one option, or one affected order. */
+type WorkingOpen = { kind: 'FIGURE'; scenarioId: string; kpi: string } | { kind: 'ORDER'; orderId: string; orderNumber: string };
+type ShowFigure = (scenarioId: string, kpi: string) => void;
 
 /** "What-if 9 · MO-1002 op 10 (ASM) on CNC-01" → "What-if 9": its changes are listed under it. */
 const whatIfTitle = (s: ScenarioCard) => s.name.split(' · ')[0];
@@ -100,6 +107,8 @@ export const DisruptionDetailView = ({ disruptionId, onBack }: Props) => {
   const [tab, setTab] = useState(0);
   /** The what-if made on this screen since it opened, marked "New" until the planner leaves. */
   const [newWhatIf, setNewWhatIf] = useState<string>();
+  const [working, setWorking] = useState<WorkingOpen>();
+  const showFigure: ShowFigure = (scenarioId, kpi) => setWorking({ kind: 'FIGURE', scenarioId, kpi });
 
   useEffect(() => {
     let cancelled = false;
@@ -243,17 +252,17 @@ export const DisruptionDetailView = ({ disruptionId, onBack }: Props) => {
 
       <Tabs id="qorren-disruption-tabs" selected={tab} onChange={(index: number) => setTab(index)}>
         <TabList>
-          <Tab>{detail.state === 'COMPUTED' ? `Affected orders (${detail.affectedOrders.length})` : 'Affected orders'}</Tab>
-          <Tab>Options</Tab>
-          <Tab>{`Scenario analysis (${whatIfs.length})`}</Tab>
-          <Tab>Similar decisions</Tab>
-          <Tab>Related work</Tab>
-          <Tab>Decision</Tab>
-          <Tab>Agent&apos;s work</Tab>
+          <SpacedTab>{detail.state === 'COMPUTED' ? `Affected orders (${detail.affectedOrders.length})` : 'Affected orders'}</SpacedTab>
+          <SpacedTab>Options</SpacedTab>
+          <SpacedTab>{`Scenario analysis (${whatIfs.length})`}</SpacedTab>
+          <SpacedTab>Similar decisions</SpacedTab>
+          <SpacedTab>Related work</SpacedTab>
+          <SpacedTab>Agent&apos;s work</SpacedTab>
+          <SpacedTab>Final approval</SpacedTab>
         </TabList>
         <TabPanel>
           <Panel>
-            <AffectedOrders detail={detail} />
+            <AffectedOrders detail={detail} onShow={(orderId, orderNumber) => setWorking({ kind: 'ORDER', orderId, orderNumber })} />
           </Panel>
         </TabPanel>
         <TabPanel>
@@ -269,8 +278,9 @@ export const DisruptionDetailView = ({ disruptionId, onBack }: Props) => {
                 <Text>
                   The original plan is the plan as it was scheduled, checked against the disruption. Options A to D are four ways to reschedule around it.
                 </Text>
-                <Comparison scenarios={options} />
+                <Comparison scenarios={options} onShow={showFigure} />
                 <Text>{`${RANKING_HINT} Your what-ifs are ranked with them, on the Scenario analysis tab.`}</Text>
+                <Text size="small">{SHOW_FIGURE_HINT}</Text>
               </Stack>
               <Violations scenarios={options} />
             </Stack>
@@ -285,6 +295,7 @@ export const DisruptionDetailView = ({ disruptionId, onBack }: Props) => {
               newWhatIf={newWhatIf}
               feasibleCount={feasibleCount}
               onTry={() => setWhatIfOpen(true)}
+              onShow={showFigure}
               zone={zone}
             />
           </Panel>
@@ -301,12 +312,12 @@ export const DisruptionDetailView = ({ disruptionId, onBack }: Props) => {
         </TabPanel>
         <TabPanel>
           <Panel>
-            <DecisionSection detail={detail} onChanged={reload} />
+            <AgentActivitySection disruptionId={disruptionId} timeZone={zone} />
           </Panel>
         </TabPanel>
         <TabPanel>
           <Panel>
-            <AgentActivitySection disruptionId={disruptionId} timeZone={zone} />
+            <DecisionSection detail={detail} onChanged={reload} />
           </Panel>
         </TabPanel>
       </Tabs>
@@ -325,12 +336,24 @@ export const DisruptionDetailView = ({ disruptionId, onBack }: Props) => {
             }}
           />
         ) : null}
+        {working?.kind === 'FIGURE' ? <FigureWorkingModal scenarioId={working.scenarioId} kpi={working.kpi} onClose={() => setWorking(undefined)} /> : null}
+        {working?.kind === 'ORDER' ? (
+          <OrderImpactModal disruptionId={disruptionId} orderId={working.orderId} orderNumber={working.orderNumber} onClose={() => setWorking(undefined)} />
+        ) : null}
       </ModalTransition>
     </Stack>
   );
 };
 
 const Panel = ({ children }: { children: React.ReactNode }) => <Box paddingBlock="space.200">{children}</Box>;
+
+// Tab takes only a string, so the space between labels comes from a Box around each one. The design
+// system styles every [role=tab] inside the list, wrapped or not, so the tab keeps its look and underline.
+const SpacedTab = ({ children }: { children: string }) => (
+  <Box paddingInline="space.100">
+    <Tab>{children}</Tab>
+  </Box>
+);
 
 /** An information icon that explains on hover; the icon's label carries the same text for screen readers. */
 const InfoTip = ({ text }: { text: string }) => (
@@ -343,10 +366,10 @@ const InfoTip = ({ text }: { text: string }) => (
 const Hint = ({ label, hint }: { label: string; hint?: string }) =>
   hint ? (
     <Tooltip content={hint}>
-      <Text>{label}</Text>
+      <HeadText>{label}</HeadText>
     </Tooltip>
   ) : (
-    label
+    <HeadText>{label}</HeadText>
   );
 
 export function riskHint(order: AffectedOrder): string {
@@ -357,7 +380,7 @@ export function riskHint(order: AffectedOrder): string {
   return `${order.risk.charAt(0)}${level(order.risk.slice(1))} risk, the worst of material (${level(basis.material)}), capacity (${level(basis.capacity)}) and delivery (${level(basis.delivery)}).${reason}`;
 }
 
-const AffectedOrders = ({ detail }: { detail: DisruptionDetail }) => {
+const AffectedOrders = ({ detail, onShow }: { detail: DisruptionDetail; onShow: (orderId: string, orderNumber: string) => void }) => {
   const zone = detail.timezone;
   return (
     <Stack space="space.100">
@@ -372,20 +395,25 @@ const AffectedOrders = ({ detail }: { detail: DisruptionDetail }) => {
           <DynamicTable
             label="Affected orders"
             rowsPerPage={20}
-            head={{
-              cells: [
+            head={tableHead([
                 { key: 'order', content: 'Order' },
                 { key: 'item', content: 'Item' },
                 { key: 'due', content: 'Due' },
                 { key: 'priority', content: <Hint label="Priority" hint="1 is the most urgent." /> },
                 { key: 'problem', content: 'What breaks' },
                 { key: 'risk', content: <Hint label="Risk" hint={RISK_HINT} /> },
-              ],
-            }}
+              ])}
             rows={detail.affectedOrders.map((o) => ({
               key: o.orderNumber,
               cells: [
-                { key: 'order', content: o.orderNumber },
+                {
+                  key: 'order',
+                  content: (
+                    <Button appearance="subtle" spacing="compact" onClick={() => onShow(o.productionOrderId, o.orderNumber)}>
+                      {o.orderNumber}
+                    </Button>
+                  ),
+                },
                 { key: 'item', content: o.itemCode },
                 { key: 'due', content: formatPlantTime(o.due, zone) },
                 { key: 'priority', content: String(o.priority) },
@@ -403,7 +431,7 @@ const AffectedOrders = ({ detail }: { detail: DisruptionDetail }) => {
               ],
             }))}
           />
-          <Text size="small">Point at a risk label to see what it is based on.</Text>
+          <Text size="small">Select an order to see the rows behind it, step by step. Point at a risk label to see what it is based on.</Text>
         </Stack>
       )}
     </Stack>
@@ -436,35 +464,44 @@ function problems(s: ScenarioCard): string {
   return [...(s.errorCount > 0 ? [countText(s.errorCount, 'error')] : []), ...(s.warningCount > 0 ? [countText(s.warningCount, 'warning')] : [])].join(', ');
 }
 
-const kpiCells = (s: ScenarioCard, columns: string[]) => {
+export const SHOW_FIGURE_HINT = 'Select a figure to see every row it is worked out from, and check that they add up to it.';
+
+const kpiCells = (s: ScenarioCard, columns: string[], onShow: ShowFigure) => {
   const kpis = new Map(s.kpis.map((k) => [k.name, k]));
   return columns.map((name) => {
     const k = kpis.get(name);
-    return { key: name, content: k ? formatKpi(k.value, k.unit) : '' };
+    return {
+      key: name,
+      content: k ? (
+        <Button appearance="subtle" spacing="compact" onClick={() => onShow(s.scenarioId, name)}>
+          {formatKpi(k.value, k.unit)}
+        </Button>
+      ) : (
+        ''
+      ),
+    };
   });
 };
 
 const kpiHead = (columns: string[]) => columns.map((name) => ({ key: name, content: <Hint label={kpiLabel(name)} hint={KPI_HINTS[name]} /> }));
 
-const Comparison = ({ scenarios }: { scenarios: ScenarioCard[] }) => (
+const Comparison = ({ scenarios, onShow }: { scenarios: ScenarioCard[]; onShow: ShowFigure }) => (
   <DynamicTable
     label="Options side by side"
-    head={{
-      cells: [
+    head={tableHead([
         { key: 'option', content: 'Option' },
         { key: 'rank', content: <Hint label="Rank" hint={RANKING_HINT} /> },
         { key: 'feasible', content: <Hint label="Feasible" hint={FEASIBLE_HINT} /> },
         ...kpiHead(KPI_COLUMNS),
         { key: 'problems', content: 'Problems' },
-      ],
-    }}
+      ])}
     rows={scenarios.map((s) => ({
       key: s.scenarioId,
       cells: [
         { key: 'option', content: <Text weight={s.rank === 1 ? 'bold' : 'regular'}>{s.name}</Text> },
         { key: 'rank', content: s.rank === null ? '' : String(s.rank) },
         { key: 'feasible', content: feasibility(s) },
-        ...kpiCells(s, KPI_COLUMNS),
+        ...kpiCells(s, KPI_COLUMNS, onShow),
         { key: 'problems', content: problems(s) },
       ],
     }))}
@@ -478,10 +515,11 @@ interface ScenarioAnalysisProps {
   newWhatIf: string | undefined;
   feasibleCount: number;
   onTry: () => void;
+  onShow: ShowFigure;
   zone: string;
 }
 
-const ScenarioAnalysis = ({ whatIfs, used, canTry, newWhatIf, feasibleCount, onTry, zone }: ScenarioAnalysisProps) => {
+const ScenarioAnalysis = ({ whatIfs, used, canTry, newWhatIf, feasibleCount, onTry, onShow, zone }: ScenarioAnalysisProps) => {
   const fresh = whatIfs.find((s) => s.scenarioId === newWhatIf);
   return (
     <Stack space="space.200">
@@ -511,16 +549,14 @@ const ScenarioAnalysis = ({ whatIfs, used, canTry, newWhatIf, feasibleCount, onT
         <DynamicTable
           label="What-ifs, newest first"
           rowsPerPage={10}
-          head={{
-            cells: [
+          head={tableHead([
               { key: 'whatif', content: 'What-if' },
               { key: 'made', content: 'Made' },
               { key: 'rank', content: <Hint label="Rank" hint={RANKING_HINT} /> },
               { key: 'feasible', content: <Hint label="Feasible" hint={FEASIBLE_HINT} /> },
               ...kpiHead(WHAT_IF_KPI_COLUMNS),
               { key: 'problems', content: 'Problems' },
-            ],
-          }}
+            ])}
           rows={whatIfs.map((s) => ({
             key: s.scenarioId,
             cells: [
@@ -543,12 +579,14 @@ const ScenarioAnalysis = ({ whatIfs, used, canTry, newWhatIf, feasibleCount, onT
               { key: 'made', content: formatPlantTime(s.createdAt, zone) },
               { key: 'rank', content: s.rank === null ? '' : String(s.rank) },
               { key: 'feasible', content: feasibility(s) },
-              ...kpiCells(s, WHAT_IF_KPI_COLUMNS),
+              ...kpiCells(s, WHAT_IF_KPI_COLUMNS, onShow),
               { key: 'problems', content: problems(s) },
             ],
           }))}
         />
       )}
+
+      {whatIfs.length > 0 ? <Text size="small">{SHOW_FIGURE_HINT}</Text> : null}
 
       <Violations key={newWhatIf ?? 'none'} scenarios={whatIfs} initial={newWhatIf} />
     </Stack>
@@ -609,13 +647,11 @@ const Violations = ({ scenarios, initial }: { scenarios: ScenarioCard[]; initial
       <DynamicTable
         label={`Problems in ${scenario.name}`}
         rowsPerPage={20}
-        head={{
-          cells: [
+        head={tableHead([
             { key: 'severity', content: 'Severity' },
             { key: 'type', content: 'Rule' },
             { key: 'description', content: 'What is wrong' },
-          ],
-        }}
+          ])}
         rows={scenario.violations.map((v, i) => ({
           key: `${scenario.scenarioId}-${i}`,
           cells: [

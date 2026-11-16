@@ -18,6 +18,7 @@ import { MAX_ACTIONS, type ActionProposal, type ActionType } from '../shared/int
 import { currentScenarioName, DISRUPTION_TYPES, type DisruptionType } from '../shared/planning';
 import { ACTION_FIELDS, dueDateOf } from './decisions';
 import { readEffects } from './disruptions';
+import { latestRun } from './scenarios';
 import { optText, parseId, text, timeText, type Row } from './values';
 
 /** The decision with what the action list is built from. */
@@ -172,18 +173,14 @@ export async function draftActions(execute: Execute, ctx: DecisionContext): Prom
   }
 
   // Orders still late in the approved option.
-  const [run] = await select<Row>(
-    execute,
-    "SELECT calculation_run_id FROM system_calculation_run WHERE scenario_id = ? AND run_status = 'COMPLETED' ORDER BY completed_at DESC, calculation_run_id LIMIT 1",
-    [ctx.scenarioId],
-  );
-  if (run) {
+  const runId = await latestRun(execute, ctx.scenarioId);
+  if (runId) {
     const late = await select<Row>(
       execute,
       'SELECT r.production_order_id, r.lateness_minutes, r.due_date, r.expected_completion, po.order_number, i.item_code FROM fact_order_delivery_risk r ' +
         'JOIN core_production_order po ON po.production_order_id = r.production_order_id JOIN core_item i ON i.item_id = po.item_id ' +
         `WHERE r.calculation_run_id = ? AND r.lateness_minutes > 0 ORDER BY r.lateness_minutes DESC, po.order_number LIMIT ${LATE_SHOWN}`,
-      [text(run.calculation_run_id)],
+      [runId],
     );
     for (const o of late) {
       const minutes = Number(o.lateness_minutes);

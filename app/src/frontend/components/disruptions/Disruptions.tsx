@@ -10,6 +10,7 @@ import { failed, invoke } from '../../invoke';
 import { DisruptionDetailView } from './DisruptionDetail';
 import { RecordDisruption } from './RecordDisruption';
 import { POLL_MS, StateLozenge } from './common';
+import { tableHead } from '../table-head';
 
 type View = { kind: 'list' } | { kind: 'record' } | { kind: 'detail'; disruptionId: string };
 
@@ -102,16 +103,14 @@ const DisruptionsList = ({ onRecord, onOpen }: { onRecord: () => void; onOpen: (
         <DynamicTable
           label="Disruptions"
           rowsPerPage={20}
-          head={{
-            cells: [
+          head={tableHead([
               { key: 'what', content: 'What happened' },
               { key: 'type', content: 'Type' },
               { key: 'state', content: 'Options' },
               { key: 'jira', content: 'Jira issue' },
               { key: 'when', content: 'Recorded' },
               { key: 'open', content: '' },
-            ],
-          }}
+            ])}
           rows={list.disruptions.map((d) => ({
             key: d.disruptionId,
             cells: [

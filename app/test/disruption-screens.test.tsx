@@ -9,13 +9,14 @@ import TestRenderer, { act, type ReactTestInstance, type ReactTestRenderer } fro
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AgentTestCaseResult, AgentTestState } from '../src/shared/agent-test';
 import type { ActionProposals, DecisionView, IssuePanelData } from '../src/shared/integrations';
+import type { FigureWorking, OrderImpact } from '../src/shared/working';
 import type { AgentActivity, DisruptionDetail, DisruptionFormOptions, DisruptionList, ScenarioCard, SimilarDecision, WhatIfOptions } from '../src/shared/planning';
 
 // Every UI Kit component becomes an element of the same name, with its props, so the tests can find
 // a Button by its text and call its onClick. DynamicTable and SectionMessage also render what they
 // were given in props, so their text is searchable.
 const UI_KIT = [
-  'Box', 'Button', 'ButtonGroup', 'Checkbox', 'DatePicker', 'EmptyState', 'ErrorMessage', 'Heading', 'HelperMessage', 'Inline', 'Label', 'List',
+  'Bleed', 'Box', 'Button', 'ButtonGroup', 'Checkbox', 'DatePicker', 'EmptyState', 'ErrorMessage', 'Heading', 'HelperMessage', 'Inline', 'Label', 'List',
   'Link', 'ListItem', 'LoadingButton', 'Lozenge', 'Modal', 'ModalBody', 'ModalFooter', 'ModalHeader', 'ModalTitle', 'ModalTransition', 'Select',
   'Spinner', 'Stack', 'Tab', 'TabList', 'TabPanel', 'Tabs', 'Text', 'TextArea', 'Textfield', 'TimePicker', 'Tooltip', 'Icon', 'User', 'UserPicker',
 ];
@@ -35,7 +36,7 @@ vi.mock('@forge/react', () => {
       ...props.rows.map((r) => React.createElement('row', { key: r.key }, ...r.cells.map((c) => React.createElement('cell', { key: c.key }, c.content)))),
     );
   const SectionMessage = (props: { title?: string; children?: React.ReactNode }) => React.createElement('SectionMessage', props, props.title, props.children);
-  return { ...components, DynamicTable, SectionMessage, default: { render: () => {} } };
+  return { ...components, DynamicTable, SectionMessage, xcss: (style: unknown) => style, default: { render: () => {} } };
 });
 
 const calls: Array<{ name: string; payload: unknown }> = [];
@@ -104,7 +105,7 @@ const COMPUTED: DisruptionDetail = {
     card({ scenarioId: 'sB', name: 'Option B · Earliest due date first', strategy: 'EDD', rank: 1, kpis: kpis('0.0000', '0.0000', '0.0000', '2.0000', '1920.0000', '100.0000') }),
     card({ scenarioId: 'sA', name: 'Option A · Keep the sequence', strategy: 'KEEP', rank: 2, kpis: kpis('1.0000', '120.0000', '2.0000', '1.0000', '960.0000', '50.0000') }),
   ],
-  affectedOrders: [{ orderNumber: 'MO-1002', itemCode: 'PMP-200', due: '2026-12-09 08:00:00', priority: 1, problem: 'Short of HSG-200', risk: 'HIGH', riskBasis: { material: 'HIGH', capacity: 'NONE', delivery: 'HIGH', reason: 'Short 7 of HSG-200; 1,080 minutes late.' } }],
+  affectedOrders: [{ productionOrderId: 'mo-1002', orderNumber: 'MO-1002', itemCode: 'PMP-200', due: '2026-12-09 08:00:00', priority: 1, problem: 'Short of HSG-200', risk: 'HIGH', riskBasis: { material: 'HIGH', capacity: 'NONE', delivery: 'HIGH', reason: 'Short 7 of HSG-200; 1,080 minutes late.' } }],
   recommendation: { scenarioId: 'sB', description: 'Option B · Earliest due date first is the best feasible option: 0 late orders.' },
 };
 const WHAT_IF: WhatIfOptions = {
@@ -306,7 +307,7 @@ describe('the Disruptions tab', () => {
     expect(text).toMatch(/What happened\s+POL-3001 \(HSG-200\) 1,080 minutes late/);
     expect(text).toMatch(/Options:\s+Computed/);
     const tabs = renderer.root.findAll((n) => is(n, 'Tab')).map((n) => textOf(n).trim());
-    expect(tabs).toEqual(['Affected orders (1)', 'Options', 'Scenario analysis (0)', 'Similar decisions', 'Related work', 'Decision', "Agent's work"]);
+    expect(tabs).toEqual(['Affected orders (1)', 'Options', 'Scenario analysis (0)', 'Similar decisions', 'Related work', "Agent's work", 'Final approval']);
     expect(renderer.root.find((n) => is(n, 'Tabs') && n.props.id === 'qorren-disruption-tabs').props.selected).toBe(0);
   });
 
@@ -416,6 +417,114 @@ const PROPOSALS: ActionProposals = {
     { key: 'UPDATE_SCHEDULE:asm-01', type: 'UPDATE_SCHEDULE', summary: 'Resequence ASM-01: 8 operations change order', description: 'Run ASM-01 as planned.', dueDate: '2026-12-08', ownerId: null, jiraIssueKey: null },
   ],
 };
+
+describe('show the working', () => {
+  const FIGURE: FigureWorking = {
+    scenarioId: 's0',
+    scenarioName: 'Original plan',
+    timezone: 'Asia/Manila',
+    kpi: 'TOTAL_LATENESS',
+    unit: 'MINUTES',
+    rule: "Each order's lateness is its finish minus its due date.",
+    check: { shown: '120.0000', recomputed: '120.0000', part: null, whole: null },
+    rows: { kind: 'ORDERS', rows: [{ orderNumber: 'MO-1002', itemCode: 'PMP-200', due: '2026-12-09 08:00:00', expectedCompletion: '2026-12-09 10:00:00', latenessMinutes: 120, onTime: false }] },
+    moreRows: 0,
+    rest: '3 other orders add no lateness.',
+    source: { calculationRunId: 'run-1', tables: ['fact_order_delivery_risk'] },
+  };
+  const IMPACT: OrderImpact = {
+    orderNumber: 'MO-1002', itemCode: 'PMP-200', quantity: '15.0000', uom: 'EA', priority: 1, timezone: 'UTC', scenarioName: 'Original plan', planningEnd: '2026-12-12 10:00:00',
+    risk: { material: 'HIGH', capacity: 'NONE', delivery: 'HIGH', reason: 'Short 7 of HSG-200.' },
+    delivery: { due: '2026-12-09 08:00:00', expectedCompletion: '2026-12-09 10:00:00', latenessMinutes: 120, slackMinutes: null },
+    problems: [{ severity: 'ERROR', constraintType: 'MATERIAL', description: 'MO-1002 op 10 needs 7 HSG-200 that is not there.' }],
+    problemCount: 1,
+    material: [{ itemCode: 'HSG-200', uom: 'EA', grossQty: '15.0000', neededQty: '15.0000', availableQty: '8.0000', allocatedQty: '8.0000', shortQty: '7.0000', requiredBy: '2026-12-08 14:00:00', belowSafetyQty: '5.0000' }],
+    stock: [{
+      itemCode: 'HSG-200', uom: 'EA', safetyStock: '5.0000', morePoints: 0, tooMany: false,
+      points: [
+        { time: '2026-12-08 06:00:00', what: 'Stock at the planning start', incomingQty: '0.0000', demandQty: '0.0000', projectedQty: '24.0000', belowSafetyQty: '0.0000', stockoutQty: '0.0000', thisOrder: false },
+        { time: '2026-12-08 14:00:00', what: 'Needed by MO-1002 (15)', incomingQty: '0.0000', demandQty: '15.0000', projectedQty: '-7.0000', belowSafetyQty: '5.0000', stockoutQty: '7.0000', thisOrder: true },
+        { time: '2026-12-09 08:00:00', what: 'Receipt POL-3001 (24), moved 1,080 minutes later by the disruption', incomingQty: '24.0000', demandQty: '0.0000', projectedQty: '17.0000', belowSafetyQty: '0.0000', stockoutQty: '0.0000', thisOrder: false },
+      ],
+    }],
+    moreStockItems: 0,
+    operations: [{
+      operation: 'MO-1002 op 10 (ASM)', workCenter: 'WC-ASM', baselineMachine: 'ASM-01', baselineStart: '2026-12-08 14:00:00', machine: 'ASM-01', start: '2026-12-08 14:00:00', end: '2026-12-08 20:00:00',
+      setupMinutes: 60, changeoverMinutes: 0, runMinutes: 300, placed: true, status: 'INFEASIBLE',
+      busiestShift: { start: '2026-12-08 14:00:00', end: '2026-12-08 22:00:00', availableMinutes: 480, loadMinutes: 360, utilization: '75.0000' },
+    }],
+    source: { calculationRunId: 'run-1', tables: ['fact_material_requirement'] },
+  };
+  const inRow = (r: ReactTestRenderer, rowText: string, text: string) => {
+    const row = r.root.find((n) => is(n, 'row') && textOf(n).includes(rowText) && n.findAll((b) => is(b, 'Button') && textOf(b).trim() === text).length > 0);
+    return row.find((n) => is(n, 'Button') && textOf(n).trim() === text);
+  };
+
+  it("lists the rows behind a figure, and says they add up to the figure shown", async () => {
+    handlers.getFigureWorking = () => FIGURE;
+    await open(COMPUTED);
+    expect(all(renderer)).toContain('Select a figure to see every row it is worked out from');
+    await act(async () => inRow(renderer, 'Original plan', '120 min').props.onClick());
+    await flush();
+    expect(calls.find((c) => c.name === 'getFigureWorking')?.payload).toEqual({ scenarioId: 's0', kpi: 'TOTAL_LATENESS' });
+    const modal = renderer.root.find((n) => is(n, 'Modal'));
+    const text = textOf(modal);
+    expect(text).toContain('How total lateness is worked out for Original plan');
+    expect(textOf(modal.find((n) => is(n, 'row'))).replace(/\s+/g, ' ')).toBe('MO-1002 PMP-200 Dec 9, 2026, 16:00 Dec 9, 2026, 18:00 120 min No');
+    expect(text).toContain('3 other orders add no lateness.');
+    expect(text).toContain('Checked against the figure shown');
+    expect(text).toContain('These add up to 120 min, the figure shown.');
+    expect(text).toContain('fact_order_delivery_risk, calculation run run-1');
+    await act(async () => button(renderer, 'Close').props.onClick());
+    expect(renderer.root.findAll((n) => is(n, 'Modal'))).toHaveLength(0);
+  });
+
+  it('says so plainly when the rows do not add up to the figure shown', async () => {
+    handlers.getFigureWorking = () => ({ ...FIGURE, check: { ...FIGURE.check, recomputed: '180.0000' } });
+    await open(COMPUTED);
+    await act(async () => inRow(renderer, 'Original plan', '120 min').props.onClick());
+    await flush();
+    const text = all(renderer);
+    expect(text).toContain('Does not match the figure shown');
+    expect(text).toContain('These add up to 180 min, but the figure shown is 120 min.');
+  });
+
+  it("opens an affected order's rows step by step: what breaks, material, stock over time, operations and finish", async () => {
+    handlers.getOrderImpact = () => IMPACT;
+    await open(COMPUTED);
+    expect(all(renderer)).toContain('Select an order to see the rows behind it, step by step.');
+    await act(async () => inRow(renderer, 'Short of HSG-200', 'MO-1002').props.onClick());
+    await flush();
+    expect(calls.find((c) => c.name === 'getOrderImpact')?.payload).toEqual({ disruptionId: 'd-old', orderId: 'mo-1002' });
+    const modal = renderer.root.find((n) => is(n, 'Modal'));
+    const text = textOf(modal).replace(/\s+/g, ' ');
+    expect(text).toContain('How MO-1002 is affected');
+    expect(text).toContain('MO-1002: 15 EA of PMP-200, priority 1');
+    expect(text).toContain('Risk: material high, capacity none, delivery high. Short 7 of HSG-200.');
+    expect(text).toContain('MO-1002 op 10 needs 7 HSG-200 that is not there.');
+    const material = modal.find((n) => is(n, 'DynamicTable') && n.props.label === 'Material for MO-1002');
+    expect(textOf(material.find((n) => is(n, 'row'))).replace(/\s+/g, ' ')).toBe('HSG-200 15 EA Dec 8, 2026, 14:00 8 EA 8 EA 7 EA 5 EA');
+    const stock = modal.find((n) => is(n, 'DynamicTable') && n.props.label === 'HSG-200 over time');
+    expect(stock.findAll((n) => is(n, 'row')).map((r) => textOf(r).replace(/\s+/g, ' ').trim())).toEqual([
+      'Dec 8, 2026, 06:00 Stock at the planning start 24',
+      'Dec 8, 2026, 14:00 Needed by MO-1002 (15) MO-1002 15 -7 5',
+      'Dec 9, 2026, 08:00 Receipt POL-3001 (24), moved 1,080 minutes later by the disruption 24 17',
+    ]);
+    expect(text).toContain('ASM-01, Dec 8, 2026, 14:00 to Dec 8, 2026, 20:00');
+    expect(text).toContain('60 + 0 + 300 min');
+    expect(text).toContain('75% busy in the shift from Dec 8, 2026, 14:00: 360 of 480 min.');
+    expect(text).toContain('5. Its finish');
+    expect(text).toContain('It finishes Dec 9, 2026, 10:00, 120 min after it is due (Dec 9, 2026, 08:00).');
+  });
+
+  it('says the order is gone when the options were computed again', async () => {
+    handlers.getOrderImpact = () => null;
+    await open(COMPUTED);
+    await act(async () => inRow(renderer, 'Short of HSG-200', 'MO-1002').props.onClick());
+    await flush();
+    expect(all(renderer)).toContain('This order is no longer in the original plan.');
+  });
+});
 
 describe('what surrounds a disruption: similar decisions, related work and Rovo', () => {
   const PAST: SimilarDecision = {

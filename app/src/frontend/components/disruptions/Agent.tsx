@@ -9,6 +9,7 @@ import { Button, DynamicTable, Heading, Inline, Lozenge, SectionMessage, Spinner
 import { figureLabel, formatKpi, formatPlantTime } from '../../../shared/format';
 import { AGENT_ACTION_LABELS, type AgentActivity, type AgentNumberSource, type AgentStepView, type AgentSummaryView } from '../../../shared/planning';
 import { failed, invoke } from '../../invoke';
+import { tableHead } from '../table-head';
 
 const STATUS = {
   OK: { label: 'Answered', appearance: 'success' },
@@ -54,13 +55,11 @@ const Sources = ({ summary, timeZone }: { summary: AgentSummaryView; timeZone: s
     </Text>
     <DynamicTable
       label="Where each number came from"
-      head={{
-        cells: [
+      head={tableHead([
           { key: 'number', content: 'In the summary' },
           { key: 'step', content: 'Returned by' },
           { key: 'as', content: 'As' },
-        ],
-      }}
+        ])}
       rows={summary.sources.map((n, i) => ({
         key: String(i),
         cells: [
@@ -144,16 +143,14 @@ const Steps = ({ steps, timeZone }: { steps: AgentStepView[]; timeZone: string }
   <DynamicTable
     label="The agent's steps"
     rowsPerPage={10}
-    head={{
-      cells: [
+    head={tableHead([
         { key: 'when', content: 'When' },
         { key: 'step', content: 'Step' },
         { key: 'input', content: 'Asked with' },
         { key: 'result', content: 'Qorren answered' },
         { key: 'status', content: 'Status' },
         { key: 'who', content: 'For' },
-      ],
-    }}
+      ])}
     rows={steps.map((s) => ({
       key: s.stepId,
       cells: [

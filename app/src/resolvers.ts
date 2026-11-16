@@ -31,6 +31,9 @@ import { decide } from './planning/decisions';
 import { recordDisruption } from './planning/disruptions';
 import { readIssuePanel } from './planning/issue-panel';
 import { getDisruption, getDisruptionFormOptions, getWhatIfOptions, listDisruptions } from './planning/read';
+import { getOrderImpact } from './planning/order-impact';
+import { getFigureWorking } from './planning/working';
+import type { FigureWorking, OrderImpact } from './shared/working';
 import { createWhatIf, recomputeDisruption, type ScenarioRunBody } from './planning/scenarios';
 import { asUserGraph, readRelatedWork } from './graph/related';
 import { findSimilarDecisions } from './planning/similar';
@@ -284,6 +287,20 @@ async function getAgentActivityResolver(request: Request): Promise<AgentActivity
   return readAgentActivity(forgeExecute, id);
 }
 
+/* Show the working: read-only, from what the engine stored for each computed option. */
+
+async function getFigureWorkingResolver(request: Request): Promise<FigureWorking | null> {
+  if (!(await setupReady())) return null;
+  const p = payloadOf(request);
+  return getFigureWorking(forgeExecute, p.scenarioId, p.kpi);
+}
+
+async function getOrderImpactResolver(request: Request): Promise<OrderImpact | null> {
+  if (!(await setupReady())) return null;
+  const p = payloadOf(request);
+  return getOrderImpact(forgeExecute, p.disruptionId, p.orderId);
+}
+
 /*
  * Admin page, Phase 4. jira:adminPage is shown to Jira admins only, but a resolver can be invoked
  * directly, so every write checks the caller's Administer Jira permission first (isJiraAdmin).
@@ -426,6 +443,8 @@ export const globalPageHandler = makeResolver<GlobalPageResolvers>({
   getSimilarDecisions: getSimilarDecisionsResolver,
   getRelatedWork: getRelatedWorkResolver,
   getAgentActivity: getAgentActivityResolver,
+  getFigureWorking: getFigureWorkingResolver,
+  getOrderImpact: getOrderImpactResolver,
 });
 export const adminPageHandler = makeResolver<AdminPageResolvers>({
   getSetupStatus,

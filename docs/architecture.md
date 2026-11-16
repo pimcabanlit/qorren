@@ -95,7 +95,10 @@ The worked example in the data dictionary, step by step: purchase order line `PO
    first), Scenario analysis (the what-ifs, newest first), Similar decisions (such as an earlier delay from
    the same supplier, with what was chosen and whether its follow-up actions were done), Related work
    (issues and pages from Teamwork Graph and the stored links), Decision, and Agent's work. Tooltips give
-   the basis of each risk label, of feasibility and of the ranking. The planner can ask the Rovo agent
+   the basis of each risk label, of feasibility and of the ranking. Every figure and every affected
+   order can be selected to **show the working**: the stored rows it comes from, with the figure added up
+   again in code and checked against the one shown ([data-dictionary.md](data-dictionary.md), Show the
+   working), so a planner or a judge can check a number by hand. The planner can ask the Rovo agent
    "why B?"; its actions return the same figures with evidence references, and the agent explains them.
 7. **Explored (optional).** The planner asks "what if we move MO-1001 to ASM-02 instead?" The agent
    turns that into a what-if (`test-what-if`), the engine computes and validates it, and if it is

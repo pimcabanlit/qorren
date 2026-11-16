@@ -11,6 +11,7 @@ import { formatKpi, formatPlantTime, kpiLabel } from '../shared/format';
 import type { IssuePanelResolvers } from '../shared/setup';
 import { AgentActivityView } from './components/disruptions/Agent';
 import { ActionsTable } from './components/disruptions/Decision';
+import { tableHead } from './components/table-head';
 
 const invoke = makeInvoke<IssuePanelResolvers>();
 const KPIS_SHOWN = ['LATE_ORDERS', 'TOTAL_LATENESS', 'SAFETY_BREACH_QTY', 'OPS_MOVED', 'ON_TIME_RATE'];
@@ -95,7 +96,7 @@ export const Panel = () => {
           {data.scenario.recommended && data.recommendation ? <Text>{data.recommendation}</Text> : null}
           <DynamicTable
             label="Figures"
-            head={{ cells: KPIS_SHOWN.map((k) => ({ key: k, content: kpiLabel(k) })) }}
+            head={tableHead(KPIS_SHOWN.map((k) => ({ key: k, content: kpiLabel(k) })))}
             rows={[{ key: 'kpis', cells: KPIS_SHOWN.map((k) => ({ key: k, content: kpis.get(k) ? formatKpi(kpis.get(k)!.value, kpis.get(k)!.unit) : '' })) }]}
           />
         </Stack>
@@ -111,7 +112,7 @@ export const Panel = () => {
           <DynamicTable
             label="Affected orders"
             rowsPerPage={10}
-            head={{ cells: [{ key: 'order', content: 'Order' }, { key: 'item', content: 'Item' }, { key: 'due', content: 'Due' }, { key: 'problem', content: 'What breaks' }] }}
+            head={tableHead([{ key: 'order', content: 'Order' }, { key: 'item', content: 'Item' }, { key: 'due', content: 'Due' }, { key: 'problem', content: 'What breaks' }])}
             rows={data.affectedOrders.map((o) => ({
               key: o.orderNumber,
               cells: [

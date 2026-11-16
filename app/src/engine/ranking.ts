@@ -5,7 +5,7 @@
 // recommendation text from the KPIs; no model does.
 
 import { qtyText } from './qty';
-import type { Kpis, KpiName, Strategy } from './types';
+import type { ConstraintType, Kpis, KpiName, Severity, Strategy } from './types';
 
 /** What ranking needs to know about one scenario. */
 export interface Rankable {
@@ -50,26 +50,21 @@ const KPI_WORDS: Array<[KpiName, (v: string) => string]> = [
   ['OPS_MOVED', (v) => `${v} operation${v === '1' ? '' : 's'} moved`],
 ];
 
-/** The recommendation for the best feasible scenario, or null when none is feasible. */
-/** The disrupted plan as the recommendation compares with it: its KPIs and how many rules it breaks. */
+/** The disrupted plan as the recommendation compares with it: its KPIs and the rules it breaks, by kind. */
 export interface DisruptedPlan {
   kpis: Kpis;
-  errors: number;
-  warnings: number;
+  problems: Array<{ severity: Severity; constraintType: ConstraintType; count: number }>;
 }
 
+/** The recommendation for the best feasible scenario, or null when none is feasible. */
 export function recommend(ranked: Rankable[], disrupted: DisruptedPlan): Recommendation | null {
   const best = ranked[0];
   if (!best) return null;
   const parent = disrupted.kpis;
   const type: RecommendationType = best.strategy === 'REASSIGN_EQUIPMENT' ? 'REALLOCATE' : 'RESCHEDULE';
   const figures = figuresOf(best.kpis);
-  const count = (n: number, word: string) => `${n.toLocaleString('en-US')} ${word}${n === 1 ? '' : 's'}`;
-  // An infeasible plan's KPIs can look fine (it keeps every start time), so name what breaks instead.
-  const before =
-    disrupted.errors > 0
-      ? `The original plan cannot run as it is: ${[count(disrupted.errors, 'error'), ...(disrupted.warnings > 0 ? [count(disrupted.warnings, 'warning')] : [])].join(', ')}.`
-      : `The original plan has ${figuresOf(parent)}.`;
+  // An infeasible plan's KPIs can look fine (it keeps every start time), so say what breaks instead.
+  const before = disrupted.problems.some((p) => p.severity === 'ERROR') ? whatBreaks(disrupted.problems) : `The original plan has ${figuresOf(parent)}.`;
   const others = ranked.length - 1;
   const description =
     `${best.name} is the best feasible option: ${figures}. ` +
@@ -79,6 +74,47 @@ export function recommend(ranked: Rankable[], disrupted: DisruptedPlan): Recomme
     (Object.keys(best.kpis) as KpiName[]).map((k) => [k, { value: qtyText(best.kpis[k]), parent: qtyText(parent[k]), change: signed(best.kpis[k] - parent[k]) }]),
   ) as Recommendation['expectedImpact'];
   return { scenarioId: best.scenarioId, type, description, expectedImpact };
+}
+
+const count = (n: number, word: string) => `${n.toLocaleString('en-US')} ${word}${n === 1 ? '' : 's'}`;
+const be = (n: number, one: string, many: string) => (n === 1 ? one : many);
+
+/** What stops the original plan from running, and what else it would leave, in plain words. */
+function whatBreaks(problems: DisruptedPlan['problems']): string {
+  const total = (severity: Severity, type: ConstraintType) =>
+    problems.filter((p) => p.severity === severity && p.constraintType === type).reduce((sum, p) => sum + p.count, 0);
+  const ops = (n: number, them: string) => `${count(n, 'operation')} ${be(n, 'is', 'are')} planned ${them}`;
+  const reasons: string[] = [];
+  const known: Array<[ConstraintType, (n: number) => string]> = [
+    ['MATERIAL', (n) => `${count(n, 'material shortage')} ${be(n, 'stops', 'stop')} work from starting`],
+    ['DOWNTIME', (n) => ops(n, `while ${be(n, 'its', 'their')} machine is down`)],
+    ['CAPACITY', (n) => `${count(n, 'operation')} ${be(n, "doesn't", "don't")} fit the machine time available`],
+    ['CALENDAR', (n) => ops(n, 'outside working shifts')],
+    ['EQUIPMENT', (n) => ops(n, `on a machine that can't run ${be(n, 'it', 'them')}`)],
+    ['SEQUENCE', (n) => `${count(n, 'operation')} ${be(n, 'starts', 'start')} before the step before ${be(n, 'it', 'them')} has finished`],
+  ];
+  for (const [type, words] of known) {
+    const n = total('ERROR', type);
+    if (n > 0) reasons.push(words(n));
+  }
+  const other = problems.filter((p) => p.severity === 'ERROR' && !known.some(([t]) => t === p.constraintType)).reduce((sum, p) => sum + p.count, 0);
+  if (other > 0) reasons.push(`${count(other, 'other rule')} ${be(other, 'is', 'are')} broken`);
+  const also: string[] = [];
+  const late = total('WARNING', 'DUE_DATE');
+  if (late > 0) also.push(`${count(late, 'order')} late`);
+  const low = total('WARNING', 'SAFETY_STOCK');
+  if (low > 0) also.push(`${count(low, 'component')} below safety stock`);
+  const rest = problems.filter((p) => p.severity === 'WARNING' && p.constraintType !== 'DUE_DATE' && p.constraintType !== 'SAFETY_STOCK').reduce((sum, p) => sum + p.count, 0);
+  if (rest > 0) also.push(count(rest, 'other problem'));
+  return (
+    `Keeping the original plan is not an option: it can't run, because ${listText(reasons)}.` +
+    (also.length > 0 ? ` It would also leave ${listText(also)}.` : '') +
+    ' The details are under the original plan on the Options tab.'
+  );
+}
+
+function listText(parts: string[]): string {
+  return parts.length <= 1 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
 }
 
 function figuresOf(k: Kpis): string {

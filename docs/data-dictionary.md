@@ -1236,9 +1236,9 @@ machine that cannot run it gets an `EQUIPMENT` `ERROR` for that machine, so it c
 
 | `kpi_name` | Unit | Formula |
 | --- | --- | --- |
-| `ON_TIME_RATE` | PERCENT | Orders with `lateness_minutes = 0` ÷ orders in the scenario × 100 |
+| `ON_TIME_RATE` | PERCENT | Orders finished within the horizon with `lateness_minutes = 0` ÷ orders in the scenario × 100 |
 | `TOTAL_LATENESS` | MINUTES | Sum of `lateness_minutes` |
-| `LATE_ORDERS` | COUNT | Orders with `lateness_minutes > 0` |
+| `LATE_ORDERS` | COUNT | Orders not on time: `lateness_minutes > 0`, or not finished within the horizon |
 | `UTILIZATION` | PERCENT | Total planned load ÷ total available minutes over machines used in the horizon × 100 |
 | `CHANGEOVER_TIME` | MINUTES | Sum of `changeover_minutes` |
 | `OPS_MOVED` | COUNT | Operations whose machine differs from the baseline or whose start differs from `baseline_start` |
@@ -1343,6 +1343,57 @@ a number has a step exactly when it checked:
   against the step. At most 60 numbers are listed; the rest are counted.
 
 The agent test set (architecture.md, Agent test set) runs the same check on the answers it scores.
+
+## Show the working
+
+Any figure on the Options and Scenario analysis tabs, and any affected order, can be selected to list the
+rows it comes from. Nothing new is stored and nothing is worked out by a model: the rows are read from the
+scenario's latest `COMPLETED` calculation run (its `fact_*` rows) and its `schedule_operation` rows. No
+schema change. Code: `app/src/planning/working.ts` (a figure) and `app/src/planning/order-impact.ts` (an
+order); resolvers `getFigureWorking` and `getOrderImpact`.
+
+**A figure.** Each figure lists the rows that add to it, biggest first, with the inputs behind each, and
+says in one line what the rows left out are ("21 other orders finish on time."):
+
+| Figure | Rows | What each row shows |
+| --- | --- | --- |
+| `LATE_ORDERS`, `TOTAL_LATENESS` | `fact_order_delivery_risk`: the late orders (for total lateness, those with lateness above 0) | Order, item, due date, finish (or "not within the planning horizon"), minutes late |
+| `ON_TIME_RATE` | `fact_order_delivery_risk`: every order of the scenario, late first | The same, and on time or not |
+| `OPS_MOVED` | `schedule_operation`: the operations moved, unplaced first | Machine and start before the disruption and in this option, and what changed in words |
+| `START_SHIFT_MINUTES` | `schedule_operation`: the operations whose start moved | The same, and by how many minutes |
+| `CHANGEOVER_TIME` | `schedule_operation`: the operations with a changeover | Machine, start, the operation before it on that machine (by `sequence_no`), both changeover groups (`item_category`), minutes |
+| `UTILIZATION` | `fact_equipment_capacity` summed per machine, over the machines with a placed operation | Shifts, available minutes, minutes of work placed, use |
+| `SAFETY_BREACH_QTY` | `fact_material_projection`: per component, its first point with the largest `safety_breach_qty`, if above 0 | Safety stock, projected stock then, when, the gap |
+
+**The check.** The figure is worked out again from every row, by the KPI rules above (engine/kpis.ts) on
+the stored rows, and compared with the stored `schedule_kpi.kpi_value`. The screen says either "These add
+up to 120 min, the figure shown." (for a percentage, the part and the whole: "29 of 30 orders finish on
+time: 29 ÷ 30 × 100 = 96.7%") or, if they ever disagree, says so as an error. An operation that could not
+be placed counts as moved, and its start, the end of the horizon, counts in the start shift. Tests: for 40
+random disruptions on the sample plant the rules give the engine's KPIs exactly (`app/test/working.test.ts`),
+and on TiDB every figure of every option and what-if of two disruptions adds up to the stored figure
+(`app/test/integration/working.test.ts`).
+
+**An affected order.** For the current set's original plan, in order:
+
+1. **What breaks:** its `schedule_constraint_violation` rows (`affected_entity_type = 'ORDER'`), errors first.
+2. **The material it needs:** its `fact_material_requirement` rows: needed with and without scrap, needed
+   by, free then, covered, short, and how far below safety stock the component is then (the projection
+   point at `required_by_time`).
+3. **Stock over time:** for up to 3 components that run short or fall below safety stock, every
+   `fact_material_projection` point from the planning start, named: "Stock at the planning start", each
+   receipt ("Receipt POL-3001 (40), moved 1,080 minutes later by the disruption", matched from open
+   purchase order lines by their time after `DELAY_RECEIPT` effects; just "Receipt" when the open lines no
+   longer add up to the stored incoming quantity) and the orders that take stock (from
+   `fact_material_requirement`). At most 30 points, keeping the order's own point and the 5 after it in view.
+4. **Its operations:** `schedule_operation` against the plan before the disruption, the minutes, the
+   status, and the busiest `fact_equipment_capacity` shift of its machine that it runs in (the basis of the
+   capacity risk; a shift with no working time is shown as the machine being down).
+5. **Its finish:** due date, expected completion, lateness or slack (`fact_order_delivery_risk`).
+
+**Limits.** At most 100 rows are listed per figure (the rest are counted). More than 5,000 rows for one
+figure, or for one component's stock, are not read at all: the screen says so instead of adding up part
+of them.
 
 ## The CSV import
 

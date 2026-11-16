@@ -2,6 +2,7 @@
 // both the backend (src/resolvers.ts, src/planning) and the UI Kit frontend, so a mismatch fails the
 // type check. Quantities travel as DECIMAL strings and times as UTC `YYYY-MM-DD HH:MM:SS` text.
 
+import type { FigureWorking, OrderImpact } from './working';
 import type { ActionProposals, ConfirmActionsRequest, ConfirmActionsResult, DecideRequest, DecisionView } from './integrations';
 
 export const DISRUPTION_TYPES = ['MATERIAL_DELAY', 'EQUIPMENT_FAILURE', 'QUALITY_HOLD', 'PRIORITY_CHANGE'] as const;
@@ -33,9 +34,23 @@ export function currentScenarioName(stored: string): string {
   return /^[A-D] · /.test(stored) ? `Option ${stored}` : stored;
 }
 
-/** A recommendation's text, with the names of older sets brought up to date (see currentScenarioName). */
+/**
+ * A recommendation's text, with the names of older sets brought up to date (see currentScenarioName).
+ * Sets computed before Nov 16 also ended "The original plan cannot run as it is: 1 error, 1 warning.";
+ * that is shown in plain words. The kinds of problem weren't stored with it, so they aren't named.
+ */
 export function currentRecommendationText(stored: string): string {
-  return stored.replace(/^([A-D]) · /, 'Option $1 · ').replace(/\bThe disrupted plan\b/g, 'The original plan');
+  return stored
+    .replace(/^([A-D]) · /, 'Option $1 · ')
+    .replace(/\bThe disrupted plan\b/g, 'The original plan')
+    .replace(/The original plan cannot run as it is: ([\d,]+) errors?(?:, ([\d,]+) warnings?)?\./, (_, errors: string, warnings?: string) => {
+      const n = (v: string, one: string, many: string) => `${v} ${v === '1' ? one : many}`;
+      return (
+        `Keeping the original plan is not an option: it breaks ${n(errors, 'rule', 'rules')}, so it can't run.` +
+        (warnings ? ` It also has ${n(warnings, 'smaller problem', 'smaller problems')}.` : '') +
+        ' The details are under the original plan on the Options tab.'
+      );
+    });
 }
 
 /** At most this many changes in one what-if, and what-ifs per disruption (data dictionary). */
@@ -131,6 +146,8 @@ export interface ScenarioCard {
 export const VIOLATIONS_SHOWN = 20;
 
 export interface AffectedOrder {
+  /** For "show the working" (getOrderImpact). */
+  productionOrderId: string;
   orderNumber: string;
   itemCode: string;
   due: string;
@@ -325,6 +342,10 @@ export type PlanningResolvers = {
   getRelatedWork: (request: { disruptionId: string }) => RelatedWork;
   /** The agent's checked summary and its steps on this disruption (Phase 4, task 8). */
   getAgentActivity: (request: { disruptionId: string }) => AgentActivity;
+  /** Show the working: the rows behind one figure of a computed option or what-if, and the figure added up again. */
+  getFigureWorking: (request: { scenarioId: string; kpi: string }) => FigureWorking | null;
+  /** Show the working: an affected order's rows in the original plan of the current set. */
+  getOrderImpact: (request: { disruptionId: string; orderId: string }) => OrderImpact | null;
 };
 
 /**

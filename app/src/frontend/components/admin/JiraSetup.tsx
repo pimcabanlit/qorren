@@ -10,6 +10,7 @@ import { makeInvoke } from '@forge/bridge';
 import { ISSUE_ROLE_LABELS, type IssueRoleKey, type JiraProjectList, type JiraSetupPreview, type JiraSetupStatus, type ProjectIssueTypes } from '../../../shared/integrations';
 import type { AdminPageResolvers } from '../../../shared/setup';
 import { selected, textValue, type Option } from '../disruptions/common';
+import { tableHead } from '../table-head';
 
 const invoke = makeInvoke<AdminPageResolvers>();
 const ROLES = Object.keys(ISSUE_ROLE_LABELS) as IssueRoleKey[];
@@ -149,7 +150,7 @@ export const JiraSetup = () => {
       {status.project ? (
         <DynamicTable
           label="Issue types"
-          head={{ cells: [{ key: 'role', content: 'Used for' }, { key: 'type', content: 'Issue type' }] }}
+          head={tableHead([{ key: 'role', content: 'Used for' }, { key: 'type', content: 'Issue type' }])}
           rows={status.project.issueTypes.map((t) => ({ key: t.role, cells: [{ key: 'role', content: ISSUE_ROLE_LABELS[t.role] }, { key: 'type', content: t.name }] }))}
         />
       ) : null}
@@ -194,7 +195,7 @@ export const JiraSetup = () => {
             <Stack space="space.100">
               <DynamicTable
                 label="What setup will do"
-                head={{ cells: [{ key: 'what', content: 'In Jira' }, { key: 'state', content: '' }] }}
+                head={tableHead([{ key: 'what', content: 'In Jira' }, { key: 'state', content: '' }])}
                 rows={preview.steps.map((s) => ({
                   key: s.what,
                   cells: [

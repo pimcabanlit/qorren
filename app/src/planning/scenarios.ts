@@ -21,7 +21,7 @@ import { DATA_DICTIONARY_VERSION } from '../db/migrations';
 import { computeScenario, ENGINE_VERSION, operationStatuses } from '../engine/engine';
 import { rank, recommend, type Rankable } from '../engine/ranking';
 import { sqlTime } from '../engine/time';
-import { AUTO_STRATEGIES, KPI_NAMES, KPI_UNITS, type AutoStrategy, type Change, type Effect, type Kpis, type ScenarioResult, type ScenarioSpec, type Strategy } from '../engine/types';
+import { AUTO_STRATEGIES, KPI_NAMES, KPI_UNITS, type AutoStrategy, type ConstraintType, type Change, type Effect, type Kpis, type ScenarioResult, type ScenarioSpec, type Severity, type Strategy } from '../engine/types';
 import { formatPlantTime } from '../shared/format';
 import { CHANGE_TYPES, currentScenarioName, STALLED_AFTER_MINUTES, WHAT_IF_LIMITS, type SaveResult, type WhatIfChangeInput } from '../shared/planning';
 import { readEffects } from './disruptions';
@@ -523,6 +523,16 @@ async function writeScenario(execute: Execute, s: ScenarioToCompute, plantId: st
   await execute("UPDATE system_calculation_run SET run_status = 'COMPLETED', completed_at = ? WHERE calculation_run_id = ?", [nowText(now), runId]);
 }
 
+/** The latest completed calculation run of a scenario: the run its stored figures come from; null when none. */
+export async function latestRun(execute: Execute, scenarioId: string): Promise<string | null> {
+  const [run] = await select<Row>(
+    execute,
+    "SELECT calculation_run_id FROM system_calculation_run WHERE scenario_id = ? AND run_status = 'COMPLETED' ORDER BY completed_at DESC, calculation_run_id LIMIT 1",
+    [scenarioId],
+  );
+  return run ? text(run.calculation_run_id) : null;
+}
+
 /** KPIs of computed scenarios, by scenario. */
 export async function readKpis(execute: Execute, scenarioIds: string[]): Promise<Map<string, { kpis: Kpis; ids: Map<string, string> }>> {
   const result = new Map<string, { kpis: Kpis; ids: Map<string, string> }>();
@@ -603,11 +613,11 @@ export async function refreshRecommendation(execute: Execute, disruptionId: stri
   if (best && parent) {
     const counts = await select<Row>(
       execute,
-      'SELECT severity, COUNT(*) AS n FROM schedule_constraint_violation WHERE scenario_id = ? GROUP BY severity ORDER BY severity',
+      'SELECT severity, constraint_type, COUNT(*) AS n FROM schedule_constraint_violation WHERE scenario_id = ? GROUP BY severity, constraint_type ORDER BY severity, constraint_type',
       [text(root.scenario_id)],
     );
-    const countOf = (severity: string) => Number(counts.find((c) => text(c.severity) === severity)?.n ?? 0);
-    const rec = recommend(ranked, { kpis: parent.kpis, errors: countOf('ERROR'), warnings: countOf('WARNING') })!;
+    const problems = counts.map((c) => ({ severity: text(c.severity) as Severity, constraintType: text(c.constraint_type) as ConstraintType, count: Number(c.n) }));
+    const rec = recommend(ranked, { kpis: parent.kpis, problems })!;
     keep = newId();
     const evidence = KPI_NAMES.map((k) => ({
       figure: k,
