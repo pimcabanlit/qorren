@@ -1,14 +1,20 @@
-// The Qorren admin page (Jira settings > Apps > Qorren admin): setup status (and running setup again),
-// then plant data (loading the sample plant and importing CSV files), the Jira project Qorren writes
-// to, Confluence when it is connected, and the agent test set.
+// The Qorren admin page (Jira settings > Apps > Qorren admin): setup status (and running setup again)
+// on top, then, once setup is done, one tab per job so nothing needs a long scroll: plant data (the
+// sample plant and CSV imports), Jira and Confluence (the project Qorren writes to and the space for
+// decision records), and the Rovo agent (whether Rovo is on, and the agent test set).
 
 import React, { useState } from 'react';
 import ForgeReconciler, {
+  Box,
   Heading,
   LoadingButton,
   SectionMessage,
   Spinner,
   Stack,
+  Tab,
+  TabList,
+  TabPanel,
+  Tabs,
   Text,
 } from '@forge/react';
 import { makeInvoke } from '@forge/bridge';
@@ -27,6 +33,7 @@ const App = () => {
   const { status, loadError, reload } = useSetupStatus();
   const [running, setRunning] = useState(false);
   const [notice, setNotice] = useState<string>();
+  const [tab, setTab] = useState(0);
 
   const runSetupAgain = async () => {
     setRunning(true);
@@ -73,11 +80,38 @@ const App = () => {
         </LoadingButton>
       ) : null}
       {notice ? <Text>{notice}</Text> : null}
-      {status.state === 'READY' ? <PlantData /> : null}
-      {status.state === 'READY' ? <JiraSetup /> : null}
-      {status.state === 'READY' ? <ConfluenceSetup /> : null}
-      <RovoStatus />
-      {status.state === 'READY' ? <AgentTestSet /> : null}
+      {status.state === 'READY' ? (
+        <Tabs id="qorren-admin-tabs" selected={tab} onChange={(index: number) => setTab(index)}>
+          <TabList>
+            <Tab>Plant data</Tab>
+            <Tab>Jira and Confluence</Tab>
+            <Tab>Rovo agent</Tab>
+          </TabList>
+          <TabPanel>
+            <Box paddingBlock="space.200">
+              <PlantData />
+            </Box>
+          </TabPanel>
+          <TabPanel>
+            <Box paddingBlock="space.200">
+              <Stack space="space.300">
+                <JiraSetup />
+                <ConfluenceSetup />
+              </Stack>
+            </Box>
+          </TabPanel>
+          <TabPanel>
+            <Box paddingBlock="space.200">
+              <Stack space="space.300">
+                <RovoStatus />
+                <AgentTestSet />
+              </Stack>
+            </Box>
+          </TabPanel>
+        </Tabs>
+      ) : (
+        <RovoStatus />
+      )}
     </Stack>
   );
 };
