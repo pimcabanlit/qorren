@@ -1,9 +1,8 @@
 // One disruption. The top shows what happened, a message while the options are not ready, and the
 // recommended option; below it, a side menu keeps the rest to one part at a time: Affected orders · Options ·
-// Scenario analysis · Similar decisions · Related work · Agent's work · Final approval, with "Try a change"
-// under Scenario analysis.
+// Scenario analysis · Similar decisions · Related work · Agent's work · Final approval.
 // "Options" compares the original plan (the plan as scheduled, checked against the disruption) with
-// options A to D; "Scenario analysis" holds the planner's own what-ifs, newest first.
+// options A to D; "Scenario analysis" holds "Try a change" and the planner's own what-ifs, newest first.
 // The engine's validator decides feasibility; this screen only shows what it found. While anything is
 // computing the screen reads the disruption again every few seconds; a set that failed or stalled can be
 // computed again. Tooltips explain the risk levels, feasibility and the ranking; the same facts are in
@@ -232,11 +231,6 @@ export const DisruptionDetailView = ({ disruptionId, onBack }: Props) => {
         {
           key: 'SCENARIOS',
           label: `Scenario analysis (${whatIfs.length})`,
-          action: (
-            <Button appearance="primary" spacing="compact" isDisabled={!canTry} onClick={() => setWhatIfOpen(true)}>
-              Try a change
-            </Button>
-          ),
           content: (
             <Panel>
               <ScenarioAnalysis
@@ -244,6 +238,8 @@ export const DisruptionDetailView = ({ disruptionId, onBack }: Props) => {
                 used={detail.whatIfsUsed}
                 newWhatIf={newWhatIf}
                 feasibleCount={feasibleCount}
+                canTry={canTry}
+                onTry={() => setWhatIfOpen(true)}
                 onShow={showFigure}
                 zone={zone}
               />
@@ -547,11 +543,13 @@ interface ScenarioAnalysisProps {
   used: number;
   newWhatIf: string | undefined;
   feasibleCount: number;
+  canTry: boolean;
+  onTry: () => void;
   onShow: ShowFigure;
   zone: string;
 }
 
-const ScenarioAnalysis = ({ whatIfs, used, newWhatIf, feasibleCount, onShow, zone }: ScenarioAnalysisProps) => {
+const ScenarioAnalysis = ({ whatIfs, used, newWhatIf, feasibleCount, canTry, onTry, onShow, zone }: ScenarioAnalysisProps) => {
   const fresh = whatIfs.find((s) => s.scenarioId === newWhatIf);
   return (
     <Stack space="space.200">
@@ -566,6 +564,11 @@ const ScenarioAnalysis = ({ whatIfs, used, newWhatIf, feasibleCount, onShow, zon
           Test an idea of your own on the original plan: run an operation on another machine, start it later, or run it before another one. Qorren
           schedules it and the validator checks it, the same way as options A to D.
         </Text>
+        <Box>
+          <Button appearance="primary" isDisabled={!canTry} onClick={onTry}>
+            Try a change
+          </Button>
+        </Box>
       </Stack>
 
       {fresh ? <FreshWhatIf scenario={fresh} feasibleCount={feasibleCount} /> : null}

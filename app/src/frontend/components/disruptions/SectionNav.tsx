@@ -10,8 +10,6 @@ export interface NavSection<K extends string> {
   key: K;
   label: string;
   content: React.ReactNode;
-  /** A control shown under the section's row, such as "Try a change", and next to "Show menu" when hidden. */
-  action?: React.ReactNode;
 }
 
 export interface NavGroup<K extends string> {
@@ -77,12 +75,11 @@ export function SectionNav<K extends string>({ groups, selected, onSelect }: Pro
   if (!open) {
     return (
       <Stack space="space.100">
-        <Inline space="space.100" alignBlock="center">
+        <Box>
           <Button appearance="subtle" spacing="compact" iconBefore="chevron-right" onClick={() => setOpen(true)}>
             {current ? `Show menu · ${current.label}` : 'Show menu'}
           </Button>
-          {sections.map((s) => (s.action ? <React.Fragment key={s.key}>{s.action}</React.Fragment> : null))}
-        </Inline>
+        </Box>
         {content}
       </Stack>
     );
@@ -100,12 +97,9 @@ export function SectionNav<K extends string>({ groups, selected, onSelect }: Pro
                 </Text>
               </Box>
               {group.sections.map((s) => (
-                <React.Fragment key={s.key}>
-                  <Pressable xcss={s.key === selected ? rowSelected : row} paddingInline="space.100" paddingBlock="space.075" onClick={() => onSelect(s.key)}>
-                    <Text color={s.key === selected ? 'color.text.selected' : 'color.text'}>{s.label}</Text>
-                  </Pressable>
-                  {s.action ? <Box paddingInline="space.100">{s.action}</Box> : null}
-                </React.Fragment>
+                <Pressable key={s.key} xcss={s.key === selected ? rowSelected : row} paddingInline="space.100" paddingBlock="space.075" onClick={() => onSelect(s.key)}>
+                  <Text color={s.key === selected ? 'color.text.selected' : 'color.text'}>{s.label}</Text>
+                </Pressable>
               ))}
             </Stack>
           ))}
