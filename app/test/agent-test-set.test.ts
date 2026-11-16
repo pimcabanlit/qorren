@@ -82,8 +82,16 @@ describe('scoreCase', () => {
       ['Says feasible', 'Not in the answer.'],
       ['Says the orders that go late', 'Not in the answer.'],
       ['States total lateness 4,780 minutes', 'It states 4,800.'],
-      ['Every number in the answer came from a Qorren action or the question', 'Not among what the actions returned: 4,800.'],
+      ['Every number in the answer came from a Qorren action or the question', 'Not among what the actions returned: 4,800 in "It is infeasible: 4,800 minutes late.".'],
     ]);
+  });
+
+  it('shows the first two unchecked numbers with the words around them, even far into a long answer', () => {
+    const answer = `${'Option B is recommended. '.repeat(80)}Option A breaches by 2 (schedule_kpi, run 2513 ...). Then 77 and 2513 again, 88 and 99.`;
+    const scored = scoreCase(q05, answer, [whatIf]);
+    expect(scored.checks.find((c) => c.label.startsWith('Every number'))?.detail).toBe(
+      'Not among what the actions returned: 2513 in "…by 2 (schedule_kpi, run 2513 ...). Then 77 and 2513 …", 77 in "…pi, run 2513 ...). Then 77 and 2513 again, 88 and …", 88, 99.',
+    );
   });
 
   it("doesn't count a refused call as answered, or its numbers as returned", () => {

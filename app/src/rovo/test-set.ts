@@ -17,7 +17,7 @@
 
 import type { AgentTestCaseView, AgentTestCheck } from '../shared/agent-test';
 import { text, type Row } from '../planning/values';
-import { AllowedNumbers, checkNumbers, numbersIn, numberValues } from './numbers';
+import { AllowedNumbers, checkNumbers, numbersIn, numberValues, type CheckedSegment } from './numbers';
 import { allowedValuesFromRows } from './steps';
 
 /** Share of questions that must pass (build plan, task 9). */
@@ -285,7 +285,7 @@ export function scoreCase(c: TestCase, answer: string, steps: Row[]): { pass: bo
     check(
       'Every number in the answer came from a Qorren action or the question',
       numbers.unchecked.length === 0,
-      `Not among what the actions returned: ${numbers.unchecked.join(', ')}.`,
+      `Not among what the actions returned: ${uncheckedInContext(answer, numbers.segments)}.`,
     ),
   );
   return { pass: checks.every((x) => x.pass), calls, checks };
@@ -294,4 +294,22 @@ export function scoreCase(c: TestCase, answer: string, steps: Row[]): { pass: bo
 /** The numbers the attributed calls returned (OK ones only), plus the question's own. */
 function allowedWith(steps: Row[], question: string): AllowedNumbers {
   return new AllowedNumbers([...allowedValuesFromRows(steps.filter((s) => text(s.step_status) === 'OK')), ...numberValues([question])]);
+}
+
+const CONTEXT = 24;
+
+/** Each unchecked number once, the first two with the words around them, so a failure can be found in a long answer. */
+export function uncheckedInContext(answer: string, segments: CheckedSegment[]): string {
+  const seen = new Map<string, string>();
+  let at = 0;
+  for (const seg of segments) {
+    if (seg.unchecked && !seen.has(seg.text)) {
+      const before = answer.slice(Math.max(0, at - CONTEXT), at);
+      const after = answer.slice(at + seg.text.length, at + seg.text.length + CONTEXT);
+      const words = `${at > CONTEXT ? '…' : ''}${before}${seg.text}${after}${at + seg.text.length + CONTEXT < answer.length ? '…' : ''}`.replace(/\s+/g, ' ');
+      seen.set(seg.text, seen.size < 2 ? `${seg.text} in "${words.trim()}"` : seg.text);
+    }
+    at += seg.text.length;
+  }
+  return [...seen.values()].join(', ');
 }

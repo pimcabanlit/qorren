@@ -205,7 +205,7 @@ describe.skipIf(!TIDB_URL)('the agent test set and the brief against TiDB', () =
     expect(q1.calls).toEqual(['get-disruption-brief', 'find-affected-orders', 'get-scenario-comparison']);
     expect(q1.checks.filter((x) => !x.pass).map((x) => [x.label, x.detail])).toEqual([
       ['At most 2 action calls', '3 calls: get-disruption-brief, find-affected-orders, get-scenario-comparison.'],
-      ['Every number in the answer came from a Qorren action or the question', 'Not among what the actions returned: 999.'],
+      ['Every number in the answer came from a Qorren action or the question', 'Not among what the actions returned: 999 in "… moved. MO-1002 will be 999 minutes late.".'],
     ]);
 
     await askCase(store, runId, 'Q14', ADMIN, tick());
