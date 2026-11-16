@@ -326,7 +326,9 @@ Only after the core demo works end to end, in this order:
 
 ## Video storyboard
 
-Under 5 minutes; aim for about 4:20. Recorded on the production install with the sample plant.
+Under 5 minutes; aim for about 4:45. Recorded on the production install with the sample plant, and a
+Jira Service Management space, Plant maintenance (key PM), holding the request PM-1 "ASM-02 down: spindle
+fault" (back by Dec 8, 18:00 plant time).
 
 The opening is narrated, about 140 words in 50 seconds, in this spirit (the words can change; the order
 should not):
@@ -350,7 +352,7 @@ decision (Similar decisions), and the people (the owners of the confirmed Jira a
 
 | Time | Shot | What it proves |
 | --- | --- | --- |
-| 0:00–0:20 | The first paragraph over the plant overview (30 orders, two lines, the delivery due tomorrow), with quick cuts of the four disruptions arriving as Jira issues: a late delivery, a machine down, stock on quality hold, a priority change | A real, everyday planning problem, with a cost to operations and profit |
+| 0:00–0:20 | The first paragraph over the plant overview (30 orders, two lines, the delivery due tomorrow), with quick cuts of the four disruptions arriving as Jira issues: a late delivery, a machine down (PM-1 in the Plant maintenance queue of Jira Service Management), stock on quality hold, a priority change | A real, everyday planning problem, with a cost to operations and profit |
 | 0:20–0:50 | The second paragraph as a chain drawn link by link across separate windows: MO-1002 in the schedule, HSG-200 in the stock list, POL-3001 and the SUP-CAST issue in Jira, the supplier-delay procedure in Confluence, the last decision on this supplier, the buyer and the line lead. Then the third paragraph: the windows close into one, "Let me show you how", and the Qorren title | Solving the problem needs connected context; scattered, it overwhelms. Sets up the solution |
 | 0:50–1:10 | A fresh site: install from the link, setup creates the tables and Jira project, sample plant loads through the import | It installs and runs on an empty site; no hard-coded demo |
 | 1:10–1:50 | A supplier delay arrives as a Jira issue. In Rovo: "POL-3001 is 18 hours late. Which orders are affected and what are our options?" The agent lists MO-1002 short 7 units with evidence links, and adds that the last delay from this supplier was handled by swapping orders (a decision made earlier in the app, not seeded) | Rovo agent with actions and memory; numbers come from SQL |
@@ -359,7 +361,12 @@ decision (Similar decisions), and the people (the owners of the confirmed Jira a
 | 3:05–3:20 | The Agent's work tab (the same on the Jira issue panel): the agent's saved summary, "Every number checked", and each step it took | Transparency: you can see what the agent did |
 | 3:20–3:50 | On the Decision tab the planner approves Option B; Qorren lists the Jira actions; the planner confirms, each with its owner and due date; issues appear for procurement and production, linked to the disruption | Human approval before any Jira change |
 | 3:50–4:10 | The decision record page in Confluence (the memory for next time), then the Related work tab: issues and pages from Teamwork Graph | Confluence and Teamwork Graph integration |
-| 4:10–4:20 | Closing line and what Qorren is not (not an ERP or APS) | Positioning |
+| 4:10–4:35 | The next disruption comes from the maintenance desk: PM-1 "ASM-02 down: spindle fault" in Jira Service Management. On PM-1, the planner opens Agents, picks the Qorren planner and asks "Record this disruption in Qorren". The agent reads the request and returns Qorren's form filled in (machine ASM-02, back Dec 8 18:00, Jira issue PM-1) and saves nothing. The planner checks it and clicks Record and work out options; the Qorren button on PM-1 then shows the disruption and its options inside the service request | Qorren starts where a disruption is reported, Jira Service Management included; the agent proposes, the planner records |
+| 4:35–4:45 | Closing line: "Jira Service Management tells you a machine is down. Qorren tells you what that does to your orders, and what to do about it." Then what Qorren is not (not an ERP or APS) | Positioning next to Atlassian's own manufacturing offer (`docs/concept.md`) |
+
+Before recording the 4:10 shot: the agent must show as "Qorren planner" in the Jira Service Management
+agents list (on Nov 16 it still showed its Phase 1 name, "Qorren (spike)"), and the panel on PM-1 must be
+checked end to end on the demo site.
 
 Rules for the video: no copyrighted music, no real company names or logos, fictional plant data only,
 readable text at 1080p, captions on.
