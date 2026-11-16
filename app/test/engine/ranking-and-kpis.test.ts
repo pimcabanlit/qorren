@@ -60,7 +60,7 @@ describe('ranking', () => {
       ],
     })!;
     expect(rec.description).toMatch(
-      /It is the only feasible option\. Keeping the original plan is not an option: it can't run, because 1 material shortage stops work from starting\. It would also leave 1 component below safety stock\. The details are under the original plan on the Options tab\.$/,
+      /It is the only feasible option\. Keeping the original plan is not an option: it can't run, because 1 material shortage stops work from starting\. It would also leave 1 component below safety stock\. The details are under the original plan in Options\.$/,
     );
   });
 

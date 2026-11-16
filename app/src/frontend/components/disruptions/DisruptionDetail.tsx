@@ -27,10 +27,6 @@ import {
   Select,
   Spinner,
   Stack,
-  Tab,
-  TabList,
-  TabPanel,
-  Tabs,
   Text,
   Tooltip,
 } from '@forge/react';
@@ -42,6 +38,7 @@ import { AgentActivitySection } from './Agent';
 import { AskRovo, RelatedWorkSection, SimilarDecisions } from './Context';
 import { DecisionSection } from './Decision';
 import { WhatIfModal } from './WhatIfModal';
+import { SectionNav, type NavGroup } from './SectionNav';
 import { FigureWorkingModal, OrderImpactModal } from './Working';
 import { HeadText, tableHead } from '../table-head';
 
@@ -78,9 +75,8 @@ export const RISK_HINT =
 
 const RISK: Record<string, LozengeAppearance> = { HIGH: 'removed', MEDIUM: 'moved', LOW: 'default', NONE: 'success' };
 
-/** The tabs, in order. */
-const TABS = ['AFFECTED', 'OPTIONS', 'SCENARIOS', 'SIMILAR', 'RELATED', 'AGENT', 'APPROVAL'] as const;
-const tabIndex = (tab: (typeof TABS)[number]) => TABS.indexOf(tab);
+/** The sections of one disruption, in the side menu. */
+type Section = 'AFFECTED' | 'OPTIONS' | 'SCENARIOS' | 'SIMILAR' | 'RELATED' | 'AGENT' | 'APPROVAL';
 
 const isWhatIf = (s: ScenarioCard) => s.strategy === 'MANUAL';
 
@@ -104,7 +100,7 @@ export const DisruptionDetailView = ({ disruptionId, onBack }: Props) => {
   const [notice, setNotice] = useState<string>();
   const [recomputing, setRecomputing] = useState(false);
   const [whatIfOpen, setWhatIfOpen] = useState(false);
-  const [tab, setTab] = useState(0);
+  const [section, setSection] = useState<Section>('AFFECTED');
   /** The what-if made on this screen since it opened, marked "New" until the planner leaves. */
   const [newWhatIf, setNewWhatIf] = useState<string>();
   const [working, setWorking] = useState<WorkingOpen>();
@@ -186,6 +182,117 @@ export const DisruptionDetailView = ({ disruptionId, onBack }: Props) => {
   const canTry = detail.state === 'COMPUTED' && !detail.decided && detail.whatIfsUsed < WHAT_IF_LIMITS.perDisruption;
   const feasibleCount = detail.scenarios.filter((s) => s.rank !== null).length;
 
+  const sections: Array<NavGroup<Section>> = [
+    {
+      heading: 'What happened',
+      sections: [
+        {
+          key: 'AFFECTED',
+          label: detail.state === 'COMPUTED' ? `Affected orders (${detail.affectedOrders.length})` : 'Affected orders',
+          content: (
+            <Panel>
+              <AffectedOrders detail={detail} onShow={(orderId, orderNumber) => setWorking({ kind: 'ORDER', orderId, orderNumber })} />
+            </Panel>
+          ),
+        },
+      ],
+    },
+    {
+      heading: 'Compare',
+      sections: [
+        {
+          key: 'OPTIONS',
+          label: 'Options',
+          content: (
+            <Panel>
+              <Stack space="space.200">
+                <Stack space="space.100">
+                  <Inline space="space.050" alignBlock="center">
+                    <Heading as="h3" size="small">
+                      Options side by side
+                    </Heading>
+                    <InfoTip text={RANKING_HINT} />
+                  </Inline>
+                  <Text>
+                    The original plan is the plan as it was scheduled, checked against the disruption. Options A to D are four ways to reschedule around it.
+                  </Text>
+                  <Comparison scenarios={options} onShow={showFigure} />
+                  <Text>{`${RANKING_HINT} Your what-ifs are ranked with them, under Scenario analysis.`}</Text>
+                  <Text size="small">{SHOW_FIGURE_HINT}</Text>
+                </Stack>
+                <Violations scenarios={options} />
+              </Stack>
+            </Panel>
+          ),
+        },
+        {
+          key: 'SCENARIOS',
+          label: `Scenario analysis (${whatIfs.length})`,
+          content: (
+            <Panel>
+              <ScenarioAnalysis
+                whatIfs={whatIfs}
+                used={detail.whatIfsUsed}
+                canTry={canTry}
+                newWhatIf={newWhatIf}
+                feasibleCount={feasibleCount}
+                onTry={() => setWhatIfOpen(true)}
+                onShow={showFigure}
+                zone={zone}
+              />
+            </Panel>
+          ),
+        },
+      ],
+    },
+    {
+      heading: 'Context',
+      sections: [
+        {
+          key: 'SIMILAR',
+          label: 'Similar decisions',
+          content: (
+            <Panel>
+              <SimilarDecisions disruptionId={disruptionId} timeZone={zone} />
+            </Panel>
+          ),
+        },
+        {
+          key: 'RELATED',
+          label: 'Related work',
+          content: (
+            <Panel>
+              <RelatedWorkSection disruptionId={disruptionId} />
+            </Panel>
+          ),
+        },
+        {
+          key: 'AGENT',
+          label: "Agent's work",
+          content: (
+            <Panel>
+              <AgentActivitySection disruptionId={disruptionId} timeZone={zone} />
+            </Panel>
+          ),
+        },
+      ],
+    },
+    {
+      heading: 'Decide',
+      sections: [
+        {
+          key: 'APPROVAL',
+          label: 'Final approval',
+          content: (
+            <Panel>
+              <DecisionSection detail={detail} onChanged={reload} />
+            </Panel>
+          ),
+        },
+      ],
+    },
+  ];
+
   return (
     <Stack space="space.300">
       {backButton}
@@ -246,81 +353,11 @@ export const DisruptionDetailView = ({ disruptionId, onBack }: Props) => {
       ) : null}
       {detail.state === 'COMPUTED' && !detail.recommendation && !detail.decided ? (
         <SectionMessage appearance="warning" title="No feasible option">
-          <Text>None of the options keeps to every rule. See their problems on the Options tab, or try a change of your own under Scenario analysis.</Text>
+          <Text>None of the options keeps to every rule. See their problems under Options, or try a change of your own under Scenario analysis.</Text>
         </SectionMessage>
       ) : null}
 
-      <Tabs id="qorren-disruption-tabs" selected={tab} onChange={(index: number) => setTab(index)}>
-        <TabList>
-          <SpacedTab>{detail.state === 'COMPUTED' ? `Affected orders (${detail.affectedOrders.length})` : 'Affected orders'}</SpacedTab>
-          <SpacedTab>Options</SpacedTab>
-          <SpacedTab>{`Scenario analysis (${whatIfs.length})`}</SpacedTab>
-          <SpacedTab>Similar decisions</SpacedTab>
-          <SpacedTab>Related work</SpacedTab>
-          <SpacedTab>Agent&apos;s work</SpacedTab>
-          <SpacedTab>Final approval</SpacedTab>
-        </TabList>
-        <TabPanel>
-          <Panel>
-            <AffectedOrders detail={detail} onShow={(orderId, orderNumber) => setWorking({ kind: 'ORDER', orderId, orderNumber })} />
-          </Panel>
-        </TabPanel>
-        <TabPanel>
-          <Panel>
-            <Stack space="space.200">
-              <Stack space="space.100">
-                <Inline space="space.050" alignBlock="center">
-                  <Heading as="h3" size="small">
-                    Options side by side
-                  </Heading>
-                  <InfoTip text={RANKING_HINT} />
-                </Inline>
-                <Text>
-                  The original plan is the plan as it was scheduled, checked against the disruption. Options A to D are four ways to reschedule around it.
-                </Text>
-                <Comparison scenarios={options} onShow={showFigure} />
-                <Text>{`${RANKING_HINT} Your what-ifs are ranked with them, on the Scenario analysis tab.`}</Text>
-                <Text size="small">{SHOW_FIGURE_HINT}</Text>
-              </Stack>
-              <Violations scenarios={options} />
-            </Stack>
-          </Panel>
-        </TabPanel>
-        <TabPanel>
-          <Panel>
-            <ScenarioAnalysis
-              whatIfs={whatIfs}
-              used={detail.whatIfsUsed}
-              canTry={canTry}
-              newWhatIf={newWhatIf}
-              feasibleCount={feasibleCount}
-              onTry={() => setWhatIfOpen(true)}
-              onShow={showFigure}
-              zone={zone}
-            />
-          </Panel>
-        </TabPanel>
-        <TabPanel>
-          <Panel>
-            <SimilarDecisions disruptionId={disruptionId} timeZone={zone} />
-          </Panel>
-        </TabPanel>
-        <TabPanel>
-          <Panel>
-            <RelatedWorkSection disruptionId={disruptionId} />
-          </Panel>
-        </TabPanel>
-        <TabPanel>
-          <Panel>
-            <AgentActivitySection disruptionId={disruptionId} timeZone={zone} />
-          </Panel>
-        </TabPanel>
-        <TabPanel>
-          <Panel>
-            <DecisionSection detail={detail} onChanged={reload} />
-          </Panel>
-        </TabPanel>
-      </Tabs>
+      <SectionNav groups={sections} selected={section} onSelect={setSection} />
 
       <ModalTransition>
         {whatIfOpen ? (
@@ -331,7 +368,7 @@ export const DisruptionDetailView = ({ disruptionId, onBack }: Props) => {
             onCreated={(scenarioId) => {
               setWhatIfOpen(false);
               setNewWhatIf(scenarioId);
-              setTab(tabIndex('SCENARIOS'));
+              setSection('SCENARIOS');
               reload();
             }}
           />
@@ -346,14 +383,6 @@ export const DisruptionDetailView = ({ disruptionId, onBack }: Props) => {
 };
 
 const Panel = ({ children }: { children: React.ReactNode }) => <Box paddingBlock="space.200">{children}</Box>;
-
-// Tab takes only a string, so the space between labels comes from a Box around each one. The design
-// system styles every [role=tab] inside the list, wrapped or not, so the tab keeps its look and underline.
-const SpacedTab = ({ children }: { children: string }) => (
-  <Box paddingInline="space.100">
-    <Tab>{children}</Tab>
-  </Box>
-);
 
 /** An information icon that explains on hover; the icon's label carries the same text for screen readers. */
 const InfoTip = ({ text }: { text: string }) => (

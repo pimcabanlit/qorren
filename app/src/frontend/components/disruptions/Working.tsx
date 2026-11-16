@@ -1,5 +1,5 @@
 // "Show the working" (the Modals; their ModalTransition is in DisruptionDetail). Selecting a figure on
-// the Options or Scenario analysis tab lists every row the figure is made of, with the inputs behind
+// Options or Scenario analysis lists every row the figure is made of, with the inputs behind
 // each, and says whether those rows add up to the figure shown. Selecting an affected order lists the
 // rows the engine read and wrote for it in the original plan: what breaks, its material, the stock of
 // each short component over time, its operations against the plan before the disruption, and its finish.

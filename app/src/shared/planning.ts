@@ -48,7 +48,7 @@ export function currentRecommendationText(stored: string): string {
       return (
         `Keeping the original plan is not an option: it breaks ${n(errors, 'rule', 'rules')}, so it can't run.` +
         (warnings ? ` It also has ${n(warnings, 'smaller problem', 'smaller problems')}.` : '') +
-        ' The details are under the original plan on the Options tab.'
+        ' The details are under the original plan in Options.'
       );
     });
 }

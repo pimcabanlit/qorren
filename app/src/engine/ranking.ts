@@ -109,7 +109,7 @@ function whatBreaks(problems: DisruptedPlan['problems']): string {
   return (
     `Keeping the original plan is not an option: it can't run, because ${listText(reasons)}.` +
     (also.length > 0 ? ` It would also leave ${listText(also)}.` : '') +
-    ' The details are under the original plan on the Options tab.'
+    ' The details are under the original plan in Options.'
   );
 }
 
