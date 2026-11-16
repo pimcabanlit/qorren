@@ -16,6 +16,11 @@ describe('numbersIn', () => {
     expect(values('MO-1002 on ASM-02 needs HSG-200 from POL-3001 (P-200, WC-ASM); op 10 and 20, operations 30, 40; run 5c19... and 8138d66e-b5d1-4085-96fc-8f90bc8b424a')).toEqual([]);
   });
 
+  it('skips run IDs and page IDs, even when they are all digits', () => {
+    expect(values('(schedule_kpi, run 2513...) and runs f0e4..., 367b…; run 25139870; page 65601, Safety Stock Policy (page 3768322)')).toEqual([]);
+    expect(values('short 7... then 1,080 minutes, run 2513... has 4 orders')).toEqual(['7', '1080', '4']);
+  });
+
   it('skips dates and times in the forms the agent writes them', () => {
     expect(values('on 2026-12-08 14:00 UTC, by 2026-12-09, Dec 9, 2026 at 06:00, December 10, 8 Dec 2026 and Dec 2026')).toEqual([]);
   });

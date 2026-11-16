@@ -205,7 +205,7 @@ not its unrelated sections). Choices made while building:
   scored by Qorren from the pasted answer and the agent's logged calls (forge-setup.md, lesson 23). Its
   runs are kept in KVS, the newest 10.
 - The number check accepts the absolute value and roundings of a returned decimal, and hours, days or
-  weeks for returned minutes, and skips codes, dates, times, operation numbers and list markers
+  weeks for returned minutes, and skips codes, run and page IDs, dates, times, operation numbers and list markers
   (data-dictionary.md, Where the number check runs).
 - Every step logs the numbers in its answer (`numbers_json`, migration v070, the first `ALTER`), since a
   number may come from a validator message or a policy excerpt rather than a figure.

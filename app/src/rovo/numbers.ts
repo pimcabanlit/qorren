@@ -4,7 +4,7 @@
 // answer.
 //
 // What counts as a number: quantities, counts, minutes, percentages, ranks ("1st"). What does not:
-// plant codes and IDs (MO-1002, POL-3001, ASM-02, run 5c19...), operation numbers ("op 20"), dates and
+// plant codes and IDs (MO-1002, POL-3001, ASM-02, run 5c19..., run 2513..., page 65601), operation numbers ("op 20"), dates and
 // times (2026-12-08 14:00, Dec 8, 06:00), a numbered list's markers ("1.") and number words ("two").
 // A number is checked when it is one of the allowed numbers, its absolute value is, it is an allowed
 // value rounded to fewer decimals (96.7 for 96.6667), or it is in hours, days or weeks and its minutes
@@ -23,6 +23,11 @@ const NOT_FIGURES: RegExp[] = [
   /\bversion\s+\d+|\bv\d+(?:\.\d+)*\b/gi,
   /\bwhat-if\s+\d+/gi,
   /\bUTC[+-]\d{1,2}(?::\d{2})?/g,
+  // Run IDs and Confluence page IDs, which may be all digits: "run 2513...", "runs f0e4..., 367b…",
+  // "run 25139870", "page 65601".
+  /\b[0-9a-f]{4,}(?:-[0-9a-f]+)*(?:\.{2,}|…)/gi,
+  /\bruns?\s+(?:ID\s+)?[0-9a-f]{6,}\b/gi,
+  /\bpages?\s+(?:ID\s+)?\d{4,}\b/gi,
   // A numbered list's markers ("1. MO-1002", "2) Option B"), as chat answers write them.
   /^[ \t>#*_-]*\d{1,2}[.)](?=\s)/gm,
 ];

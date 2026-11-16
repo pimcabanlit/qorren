@@ -1310,7 +1310,8 @@ the disruption screen, on the Jira issue panel or as notes in the next brief, co
 in it with the numbers the agent was given and marks any that is not among them as "not checked".
 
 - **What counts as a number:** quantities, counts, minutes, percentages and ranks ("1st"). Not numbers:
-  plant codes and IDs (MO-1002, POL-3001, ASM-02), operation numbers ("op 20"), dates and times
+  plant codes and IDs (MO-1002, POL-3001, ASM-02, run IDs even when shortened to digits, "run 2513...",
+  and Confluence page IDs, "page 65601"), operation numbers ("op 20"), dates and times
   (2026-12-08 14:00, Dec 8, 06:00), versions, a numbered list's markers and number words.
 - **The numbers the agent was given:** the figures and `numbers_json` of every step with status `OK` on
   that disruption up to the time the summary was saved, the numbers in those steps' result and input
