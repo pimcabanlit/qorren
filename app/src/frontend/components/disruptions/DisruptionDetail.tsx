@@ -40,7 +40,7 @@ import { DecisionSection } from './Decision';
 import { WhatIfModal } from './WhatIfModal';
 import { SectionNav, type NavGroup } from './SectionNav';
 import { FigureWorkingModal, OrderImpactModal } from './Working';
-import { HeadText, tableHead } from '../table-head';
+import { HeadText, tableHead, WideTable } from '../table-head';
 
 /** The comparison's columns, in the order the ranking reads them. */
 const KPI_COLUMNS = ['LATE_ORDERS', 'TOTAL_LATENESS', 'SAFETY_BREACH_QTY', 'OPS_MOVED', 'START_SHIFT_MINUTES', 'ON_TIME_RATE', 'UTILIZATION', 'CHANGEOVER_TIME'];
@@ -515,26 +515,28 @@ const kpiCells = (s: ScenarioCard, columns: string[], onShow: ShowFigure) => {
 const kpiHead = (columns: string[]) => columns.map((name) => ({ key: name, content: <Hint label={kpiLabel(name)} hint={KPI_HINTS[name]} /> }));
 
 const Comparison = ({ scenarios, onShow }: { scenarios: ScenarioCard[]; onShow: ShowFigure }) => (
-  <DynamicTable
-    label="Options side by side"
-    head={tableHead([
-        { key: 'option', content: 'Option' },
-        { key: 'rank', content: <Hint label="Rank" hint={RANKING_HINT} /> },
-        { key: 'feasible', content: <Hint label="Feasible" hint={FEASIBLE_HINT} /> },
-        ...kpiHead(KPI_COLUMNS),
-        { key: 'problems', content: 'Problems' },
-      ])}
-    rows={scenarios.map((s) => ({
-      key: s.scenarioId,
-      cells: [
-        { key: 'option', content: <Text weight={s.rank === 1 ? 'bold' : 'regular'}>{s.name}</Text> },
-        { key: 'rank', content: s.rank === null ? '' : String(s.rank) },
-        { key: 'feasible', content: feasibility(s) },
-        ...kpiCells(s, KPI_COLUMNS, onShow),
-        { key: 'problems', content: problems(s) },
-      ],
-    }))}
-  />
+  <WideTable>
+    <DynamicTable
+      label="Options side by side"
+      head={tableHead([
+          { key: 'option', content: 'Option' },
+          { key: 'rank', content: <Hint label="Rank" hint={RANKING_HINT} /> },
+          { key: 'feasible', content: <Hint label="Feasible" hint={FEASIBLE_HINT} /> },
+          ...kpiHead(KPI_COLUMNS),
+          { key: 'problems', content: 'Problems' },
+        ])}
+      rows={scenarios.map((s) => ({
+        key: s.scenarioId,
+        cells: [
+          { key: 'option', content: <Text weight={s.rank === 1 ? 'bold' : 'regular'}>{s.name}</Text> },
+          { key: 'rank', content: s.rank === null ? '' : String(s.rank) },
+          { key: 'feasible', content: feasibility(s) },
+          ...kpiCells(s, KPI_COLUMNS, onShow),
+          { key: 'problems', content: problems(s) },
+        ],
+      }))}
+    />
+  </WideTable>
 );
 
 interface ScenarioAnalysisProps {
@@ -575,44 +577,46 @@ const ScenarioAnalysis = ({ whatIfs, used, canTry, newWhatIf, feasibleCount, onT
       {whatIfs.length === 0 ? (
         <EmptyState header="No what-ifs yet" description="Try a change to see how it compares with the options." />
       ) : (
-        <DynamicTable
-          label="What-ifs, newest first"
-          rowsPerPage={10}
-          head={tableHead([
-              { key: 'whatif', content: 'What-if' },
-              { key: 'made', content: 'Made' },
-              { key: 'rank', content: <Hint label="Rank" hint={RANKING_HINT} /> },
-              { key: 'feasible', content: <Hint label="Feasible" hint={FEASIBLE_HINT} /> },
-              ...kpiHead(WHAT_IF_KPI_COLUMNS),
-              { key: 'problems', content: 'Problems' },
-            ])}
-          rows={whatIfs.map((s) => ({
-            key: s.scenarioId,
-            cells: [
-              {
-                key: 'whatif',
-                content: (
-                  <Stack space="space.050">
-                    <Inline space="space.100" alignBlock="center">
-                      <Text weight={s.rank === 1 ? 'bold' : 'medium'}>{whatIfTitle(s)}</Text>
-                      {s.scenarioId === newWhatIf ? <Lozenge appearance="new">New</Lozenge> : null}
-                    </Inline>
-                    {s.changes.map((c) => (
-                      <Text key={c} size="small">
-                        {c}
-                      </Text>
-                    ))}
-                  </Stack>
-                ),
-              },
-              { key: 'made', content: formatPlantTime(s.createdAt, zone) },
-              { key: 'rank', content: s.rank === null ? '' : String(s.rank) },
-              { key: 'feasible', content: feasibility(s) },
-              ...kpiCells(s, WHAT_IF_KPI_COLUMNS, onShow),
-              { key: 'problems', content: problems(s) },
-            ],
-          }))}
-        />
+        <WideTable>
+          <DynamicTable
+            label="What-ifs, newest first"
+            rowsPerPage={10}
+            head={tableHead([
+                { key: 'whatif', content: 'What-if' },
+                { key: 'made', content: 'Made' },
+                { key: 'rank', content: <Hint label="Rank" hint={RANKING_HINT} /> },
+                { key: 'feasible', content: <Hint label="Feasible" hint={FEASIBLE_HINT} /> },
+                ...kpiHead(WHAT_IF_KPI_COLUMNS),
+                { key: 'problems', content: 'Problems' },
+              ])}
+            rows={whatIfs.map((s) => ({
+              key: s.scenarioId,
+              cells: [
+                {
+                  key: 'whatif',
+                  content: (
+                    <Stack space="space.050">
+                      <Inline space="space.100" alignBlock="center">
+                        <Text weight={s.rank === 1 ? 'bold' : 'medium'}>{whatIfTitle(s)}</Text>
+                        {s.scenarioId === newWhatIf ? <Lozenge appearance="new">New</Lozenge> : null}
+                      </Inline>
+                      {s.changes.map((c) => (
+                        <Text key={c} size="small">
+                          {c}
+                        </Text>
+                      ))}
+                    </Stack>
+                  ),
+                },
+                { key: 'made', content: formatPlantTime(s.createdAt, zone) },
+                { key: 'rank', content: s.rank === null ? '' : String(s.rank) },
+                { key: 'feasible', content: feasibility(s) },
+                ...kpiCells(s, WHAT_IF_KPI_COLUMNS, onShow),
+                { key: 'problems', content: problems(s) },
+              ],
+            }))}
+          />
+        </WideTable>
       )}
 
       {whatIfs.length > 0 ? <Text size="small">{SHOW_FIGURE_HINT}</Text> : null}
