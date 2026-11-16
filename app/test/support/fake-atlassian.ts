@@ -189,7 +189,8 @@ export class FakeAtlassian implements Atlassian {
     }
     if (method === 'GET' && (m = /^\/wiki\/api\/v2\/pages\/(\d+)$/.exec(p))) {
       const page = this.pages.find((x) => x.id === m![1]);
-      return page ? respond(200, this.pageView(page)) : respond(404, { errors: [{ title: 'Page not found' }] });
+      if (!page) return respond(404, { errors: [{ title: 'Page not found' }] });
+      return respond(200, q.get('body-format') === 'storage' ? { ...this.pageView(page), body: { storage: { value: page.body, representation: 'storage' } } } : this.pageView(page));
     }
     if (method === 'POST' && p === '/wiki/api/v2/pages') {
       if (this.pages.some((x) => x.spaceId === body!.spaceId && x.title === body!.title)) return respond(400, { errors: [{ title: 'A page with this title already exists' }] });

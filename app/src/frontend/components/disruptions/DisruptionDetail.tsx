@@ -26,6 +26,7 @@ import { DISRUPTION_TYPE_LABELS, WHAT_IF_LIMITS, type DisruptionDetail, type Sce
 import { formatKpi, formatPlantTime, kpiLabel } from '../../../shared/format';
 import { failed, invoke } from '../../invoke';
 import { POLL_MS, selected, StateLozenge, type LozengeAppearance, type Option } from './common';
+import { AgentActivitySection } from './Agent';
 import { AskRovo, RelatedWorkSection, SimilarDecisions } from './Context';
 import { DecisionSection } from './Decision';
 import { WhatIfModal } from './WhatIfModal';
@@ -236,6 +237,8 @@ export const DisruptionDetailView = ({ disruptionId, onBack }: Props) => {
       <DecisionSection detail={detail} onChanged={reload} />
 
       <RelatedWorkSection disruptionId={disruptionId} />
+
+      <AgentActivitySection disruptionId={disruptionId} timeZone={zone} />
 
       <Violations scenarios={detail.scenarios} />
 

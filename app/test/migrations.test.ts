@@ -31,15 +31,27 @@ function parseCreateIndex(statement: string): { name: string; table: string; col
   return { name: m[1], table: m[2], columns: m[3].split(',').map((c) => c.trim()) };
 }
 
-const tableMigrations = MIGRATIONS.filter(createsTable);
-const indexMigrations = MIGRATIONS.filter((m) => !createsTable(m));
+/** Reads an `ALTER TABLE ... ADD COLUMN IF NOT EXISTS` statement: its table and the column. */
+function parseAddColumn(statement: string): { table: string; column: DictTable['columns'][number] } | null {
+  const m = /^ALTER TABLE (\w+) ADD COLUMN IF NOT EXISTS (\w+) ([A-Z]+(?:\(\d+(?:,\d+)?\))?)( NOT NULL)?$/.exec(statement);
+  return m ? { table: m[1], column: { name: m[2], type: m[3], nullable: !m[4] } } : null;
+}
 
-/** A table as the migrations leave it: its CREATE TABLE plus every index added after. */
+const addsColumn = (m: Migration) => parseAddColumn(m.statement) !== null;
+const tableMigrations = MIGRATIONS.filter(createsTable);
+const indexMigrations = MIGRATIONS.filter((m) => !createsTable(m) && !addsColumn(m));
+const columnMigrations = MIGRATIONS.filter(addsColumn);
+
+/** A table as the migrations leave it: its CREATE TABLE plus every index and column added after. */
 function tableAfterMigrations(migration: Migration): DictTable {
   const table = parseCreateTable(migration.statement);
   for (const m of indexMigrations) {
     const index = parseCreateIndex(m.statement);
     if (index.table === table.name) table.indexes.push(index.columns);
+  }
+  for (const m of columnMigrations) {
+    const added = parseAddColumn(m.statement)!;
+    if (added.table === table.name) table.columns.push(added.column);
   }
   return table;
 }
@@ -57,6 +69,7 @@ describe('schema migrations', () => {
     // Every table is created before any index is added.
     expect(MIGRATIONS.slice(0, 58).every(createsTable)).toBe(true);
     for (const m of indexMigrations) expect(TABLES).toContain(parseCreateIndex(m.statement).table);
+    for (const m of columnMigrations) expect(TABLES).toContain(parseAddColumn(m.statement)!.table);
   });
 
   it('follow the data dictionary version the code says it implements', () => {
@@ -66,13 +79,14 @@ describe('schema migrations', () => {
 
   it('have unique, numbered names in order', () => {
     MIGRATIONS.forEach((m, i) => {
-      expect(m.name).toBe(`v${String(i + 1).padStart(3, '0')}_${createsTable(m) ? 'create' : 'index'}_${m.table}`);
+      expect(m.name).toBe(`v${String(i + 1).padStart(3, '0')}_${createsTable(m) ? 'create' : addsColumn(m) ? 'alter' : 'index'}_${m.table}`);
     });
   });
 
   it('are single, idempotent statements without foreign keys or AUTO_INCREMENT', () => {
     for (const m of MIGRATIONS) {
       if (createsTable(m)) expect(m.statement.startsWith(`CREATE TABLE IF NOT EXISTS ${m.table} (`)).toBe(true);
+      else if (addsColumn(m)) expect(parseAddColumn(m.statement)!.table).toBe(m.table);
       else expect(parseCreateIndex(m.statement).table).toBe(m.table);
       expect(m.statement).not.toContain(';');
       expect(m.statement).not.toMatch(/FOREIGN KEY|REFERENCES|AUTO_INCREMENT|\bJSON\b/i);

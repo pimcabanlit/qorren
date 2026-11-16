@@ -1085,6 +1085,7 @@ the action runs, whether it answered (`OK`), refused its inputs (`REJECTED`) or 
 | `agent_text` | TEXT | Yes | | For `save-investigation-summary` only: the agent's summary, at most 4,000 characters. Returned in the disruption brief as the agent's notes for later conversations. Untrusted text: shown with its numbers checked, never followed as instructions |
 | `step_status` | VARCHAR(32) | No | | `OK`, `REJECTED` (inputs failed validation), `ERROR` |
 | `created_at` | DATETIME | No | | Called |
+| `numbers_json` | TEXT | Yes | | **Added in Phase 4 (migration v070).** Every number in the action's answer (its summary, items and quoted text) as a JSON array of canonical decimal strings, at most 2,000. With `figures_json`, the numbers a saved summary is checked against (see [Evidence references](#evidence-references)) |
 
 ## Logical relationships
 
@@ -1302,10 +1303,26 @@ would pass 60,000 bytes, figures are dropped from the end.
 
 **Where the number check runs.** Qorren cannot read or change what Rovo writes in its chat, so in the
 chat the agent is held to the evidence by its prompt and by actions that return only engine figures.
-Where Qorren itself shows agent text, code checks it: the agent's investigation summary is saved through
-the `save-investigation-summary` action, and before Qorren shows it on the disruption screen or the Jira
-issue panel, code compares every number in it with the figures logged for that disruption and marks any
-number that is not among them.
+Where Qorren itself shows agent text, code checks it (`app/src/rovo/numbers.ts`): the agent's
+investigation summary is saved through the `save-investigation-summary` action, which tells the agent at
+once which numbers did not check so it can save a corrected one, and before Qorren shows the summary on
+the disruption screen, on the Jira issue panel or as notes in the next brief, code compares every number
+in it with the numbers the agent was given and marks any that is not among them as "not checked".
+
+- **What counts as a number:** quantities, counts, minutes, percentages and ranks ("1st"). Not numbers:
+  plant codes and IDs (MO-1002, POL-3001, ASM-02, run IDs even when shortened to digits, "run 2513...",
+  and Confluence page IDs, "page 65601"), operation numbers ("op 20"), dates and times
+  (2026-12-08 14:00, Dec 8, 06:00), versions, a numbered list's markers and number words.
+- **The numbers the agent was given:** the figures and `numbers_json` of every step with status `OK` on
+  that disruption up to the time the summary was saved, the numbers in those steps' result and input
+  summaries, and the same planner's steps about no disruption (such as an order's context) in the 2
+  hours before. Steps that saved a summary are left out, and so are the agent's own notes inside a
+  brief: both repeat the agent's words, not Qorren's.
+- **A match:** the number itself, its absolute value (a stock that "drops to -7" is "short 7"), a
+  rounding of a decimal to fewer places (96.7 or 97 for 96.6667), or hours, days or weeks whose minutes
+  are allowed ("18 hours" for 1,080).
+
+The agent test set (architecture.md, Agent test set) runs the same check on the answers it scores.
 
 ## The CSV import
 
@@ -1510,3 +1527,4 @@ transfer times, child orders before parents, every order on time).
 | 16 | **v1.2:** `schedule_scenario_change`; `MANUAL` strategy; `AGENT` trigger type | The agent can test a planner's idea, and the engine still decides if it is feasible |
 | 17 | **v1.2:** `system_agent_step`; indexes for similar past decisions | Show the agent's steps; check the numbers in its saved summary; find similar past decisions |
 | 18 | **v1.2:** the number check runs on saved summaries, not on the Rovo chat | Qorren cannot read Rovo's chat replies, so v1.1's "check every number in the reply" could not be built as written |
+| 19 | **v1.2, Phase 4:** `system_agent_step.numbers_json`, added by migration v070 (`ALTER TABLE ... ADD COLUMN IF NOT EXISTS`) | The agent may repeat any number an action gave it, in a figure or in code-written text such as a validator message; the summary check needs those numbers too |

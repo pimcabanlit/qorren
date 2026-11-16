@@ -85,7 +85,7 @@ npm run typecheck   # tsc, strict
 npm test            # Vitest: schema and import specs against the data dictionary, every validation rule, sample plant, jobs,
                     #   the engine (worked example, validator, 200 seeded disruptions, what-ifs), forms and screens,
                     #   Jira setup, decisions and actions, the issue panel and Confluence pages against a fake Jira,
-                    #   the Rovo actions, related work and similar decisions
+                    #   the Rovo actions, related work and similar decisions, the number check and the agent test set
 npm run check       # all three; what CI runs (.github/workflows/ci.yml), which also runs test/integration on a TiDB service
 npm run sample:embed  # after changing app/sample-plant/*.csv: regenerates src/sample/files.generated.ts
 QORREN_TIDB_URL=mysql://root@127.0.0.1:4000 npm test  # also the import and scenario-run integration tests, on a local TiDB:
@@ -121,23 +121,27 @@ forge lint          # after every manifest change; needs the signed-in CLI, so C
   issue panel; admin writes check the caller's Administer Jira permission.
 - `app/src/shared/`: types shared by resolvers and the UI Kit frontend. `app/src/frontend/`: the pages;
   `components/disruptions/` is the Disruptions tab (with `Decision.tsx`, `ActionsModal.tsx`, and `Context.tsx` for
-  similar decisions, related work and "Ask Rovo"),
-  `components/admin/` the admin page's Jira and Confluence steps, `issue-panel.tsx` the Jira issue panel, and
-  `forms.ts` the form rules.
+  similar decisions, related work and "Ask Rovo", and `Agent.tsx` for the agent's checked summary and steps, also
+  on the issue panel), `components/admin/` the admin page's Jira and Confluence steps and the agent test set
+  (`AgentTestSet.tsx`), `issue-panel.tsx` the Jira issue panel, and `forms.ts` the form rules.
 - `app/src/rovo/`: the Qorren planner agent. `handlers.ts` (the Forge entry points: account from the context, the
   step log), `agent.ts` (the read actions, run-scenarios, the summary), `brief.ts` (the disruption brief within its
   budget), `what-if.ts`, `propose.ts`, `policies.ts` (Confluence excerpts), `resolve.ts` (a disruption from the
-  planner's words), `respond.ts` (the response shape and figures), `steps.ts` (`system_agent_step`), and
-  `prompt/qorren-planner.txt` (the agent's prompt, a manifest resource).
+  planner's words), `respond.ts` (the response shape and figures), `steps.ts` (`system_agent_step`, the checked
+  summary and the step list), `numbers.ts` (the number check), `test-set.ts` and `test-runs.ts` (the agent test
+  set's questions and scoring, and its runs in KVS), and `prompt/qorren-planner.txt` (the agent's prompt, a
+  manifest resource).
 - `app/src/graph/related.ts`: related Jira issues and Confluence pages through Teamwork Graph, after Qorren's own links.
   `app/src/planning/similar.ts`: similar past decisions, scored in code.
 - `app/test/`: Vitest. `test/support/data-dictionary.ts` reads `docs/data-dictionary.md` for the schema test.
   `test/engine/` tests the engine; `test/support/worked-example.ts` and `sample-model.ts` build its plants.
   `test/disruption-screens.test.tsx` renders the Disruptions tab, the decision and actions screens and the issue
-  panel with UI Kit stand-ins. `test/support/fake-atlassian.ts` is an in-memory Jira and Confluence for
+  panel and the admin page's agent test set with UI Kit stand-ins. `test/support/fake-atlassian.ts` is an in-memory Jira and Confluence for
   `test/jira-setup.test.ts`, `test/phase4-resolvers.test.ts` and `test/integration/decisions.test.ts`. The agent:
-  `test/rovo-unit.test.ts`, `test/rovo-handlers.test.ts` and `test/integration/agent.test.ts` (its actions on the
-  sample plant). `test/integration/` runs only with `QORREN_TIDB_URL` set (locally, or in CI's TiDB job).
+  `test/rovo-unit.test.ts`, `test/rovo-handlers.test.ts`, `test/numbers.test.ts` (the number check),
+  `test/agent-test-set.test.ts` (scoring and runs), `test/integration/agent.test.ts` (its actions on the sample
+  plant) and `test/integration/agent-test-set.test.ts` (every test-set question answerable from the actions, and
+  the brief with a policy excerpt). `test/integration/` runs only with `QORREN_TIDB_URL` set (locally, or in CI's TiDB job).
 
 ## Conventions
 

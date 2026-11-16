@@ -15,8 +15,9 @@ import { asUserGraph } from '../graph/related';
 import { queueScenarioRun } from '../jobs/queue';
 import { readSetupRecord } from '../setup/record';
 import { findAffectedOrders, findSimilar, getOrderContext, getRelevantPolicies, getScenarioComparison, runScenarios, saveSummary, type AgentDeps, type Inputs, type Outcome } from './agent';
-import { getDisruptionBrief } from './brief';
+import { getDisruptionBrief, NOTES_SECTION, NOTES_SOURCE } from './brief';
 import { proposeDisruption } from './propose';
+import { numberValues, textsIn } from './numbers';
 import { plain, type ActionResponse } from './respond';
 import { logStep } from './steps';
 import { testWhatIf } from './what-if';
@@ -101,6 +102,7 @@ export async function runAction(
         inputSummary: outcome.inputSummary,
         resultSummary: outcome.response.summary,
         figures: outcome.response.figures,
+        numbers: answerNumbers(outcome.response),
         agentText: outcome.agentText ?? null,
         status: outcome.status,
       },
@@ -113,6 +115,19 @@ export async function runAction(
   }
   log(`Action ${key}: ${outcome.status}`);
   return outcome.response;
+}
+
+/**
+ * Every number the agent was told in an answer: its summary, its items and its quoted text, except the
+ * agent's own notes from earlier conversations, which are its words, not Qorren's.
+ */
+export function answerNumbers(response: ActionResponse): string[] {
+  // A brief's items are numbered sections: their lines count, their titles ("3. Options") do not.
+  const items = response.items
+    .filter((i) => !(i && typeof i === 'object' && (i as { section?: unknown }).section === NOTES_SECTION))
+    .map((i) => (i && typeof i === 'object' && 'section' in i && 'lines' in i ? (i as { lines: unknown }).lines : i));
+  const quoted = (response.quoted ?? []).filter((q) => !q.source.startsWith(NOTES_SOURCE)).map((q) => q.text);
+  return numberValues([response.summary, ...textsIn(items), ...quoted]);
 }
 
 const handler =

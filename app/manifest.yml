@@ -166,7 +166,7 @@ modules:
           title: Delay
           type: string
           required: false
-          description: For a late delivery, how late, in the planner's words, such as "18 hours" or "2 days".
+          description: For a late delivery, how late it is, exactly as the planner said it, with its unit (minutes, hours or days). Never fill it in yourself.
         machine:
           title: Machine
           type: string
@@ -249,7 +249,7 @@ modules:
       name: Save investigation summary
       function: rovo-save-summary
       actionVerb: CREATE
-      description: Saves a short summary of the investigation as notes for the next conversation on the disruption. Qorren checks its numbers against the figures actions returned. Writes Qorren SQL only. Call once at the end.
+      description: Saves a short summary of the investigation as notes for the next conversation on the disruption. Qorren checks its numbers against what actions returned. Writes Qorren SQL only. Use only when the planner asks to save notes.
       inputs:
         disruption:
           title: Disruption

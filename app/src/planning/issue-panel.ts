@@ -6,6 +6,7 @@
 import { select, type Execute } from '../data/db';
 import type { DecisionView, IssuePanelData } from '../shared/integrations';
 import { ACTION_FIELDS, actionView } from './decisions';
+import { readAgentActivity } from '../rovo/steps';
 import { getDisruption } from './read';
 import { optText, text, type Row } from './values';
 
@@ -58,5 +59,6 @@ export async function readIssuePanel(execute: Execute, issueKey: unknown, now: D
     scenario: card ? { name: card.name, feasible: card.feasible, kpis: card.kpis, recommended: card === recommendedCard && !decidedCard } : null,
     recommendation: detail.recommendation?.description ?? null,
     affectedOrders: detail.affectedOrders.slice(0, 20),
+    agent: await readAgentActivity(execute, detail.disruptionId),
   };
 }

@@ -12,9 +12,14 @@ const runJiraSetup = vi.fn();
 const hasScopes = vi.fn();
 const isJiraAdmin = vi.fn();
 const readRelatedWork = vi.fn();
+const startRun = vi.fn();
+const askCase = vi.fn();
+const scoreAnswer = vi.fn();
+const readTestState = vi.fn();
 vi.mock('../src/setup/record', () => ({ readSetupRecord }));
 vi.mock('../src/db/migrate', () => ({ LATEST_MIGRATION: 'v069', listExistingTables: vi.fn() }));
 vi.mock('../src/planning/issue-panel', () => ({ readIssuePanel }));
+vi.mock('../src/rovo/test-runs', () => ({ startRun, askCase, scoreAnswer, readTestState, kvsRuns: {} }));
 vi.mock('../src/graph/related', async (original) => ({ ...(await original<typeof import('../src/graph/related')>()), readRelatedWork }));
 vi.mock('../src/planning/decisions', async (original) => ({ ...(await original<typeof import('../src/planning/decisions')>()), decide }));
 vi.mock('../src/planning/confirm-actions', async (original) => ({ ...(await original<typeof import('../src/planning/confirm-actions')>()), confirmActions }));
@@ -31,7 +36,7 @@ describe('Phase 4 resolvers', () => {
     readSetupRecord.mockResolvedValue({ schemaVersion: 'v069' });
     hasScopes.mockReturnValue(true);
     isJiraAdmin.mockResolvedValue(true);
-    for (const f of [readIssuePanel, decide, confirmActions, runJiraSetup, readRelatedWork]) f.mockReset();
+    for (const f of [readIssuePanel, decide, confirmActions, runJiraSetup, readRelatedWork, startRun, askCase, scoreAnswer, readTestState]) f.mockReset();
   });
 
   it('reads the issue from the panel context, not the payload', async () => {
@@ -90,5 +95,17 @@ describe('Phase 4 resolvers', () => {
     const out = await globalPageHandler({ call: { functionKey: 'getRelatedWork', payload: { disruptionId: 'd-1' } }, context: {} }, runtime);
     expect(out).toMatchObject({ source: 'STORED', items: [] });
     expect(readRelatedWork).not.toHaveBeenCalled();
+  });
+
+  it("keeps the agent test set to Jira admins, reads included, and asks as the account in the context", async () => {
+    isJiraAdmin.mockResolvedValue(false);
+    const call = (functionKey: string, payload: unknown = {}) => adminPageHandler({ call: { functionKey, payload }, context: { accountId: 'spoofed' } }, runtime);
+    expect(await call('getAgentTests')).toBeNull();
+    for (const key of ['startAgentTestRun', 'askAgentTestCase', 'scoreAgentTestCase']) expect(await call(key, { runId: 'r', caseId: 'Q01', answer: 'x' })).toMatchObject({ ok: false });
+    for (const f of [readTestState, startRun, askCase, scoreAnswer]) expect(f).not.toHaveBeenCalled();
+    isJiraAdmin.mockResolvedValue(true);
+    askCase.mockResolvedValue({ ok: true, value: {} });
+    await call('askAgentTestCase', { runId: 'r', caseId: 'Q01', askedBy: 'someone-else' });
+    expect(askCase).toHaveBeenCalledWith(expect.anything(), 'r', 'Q01', 'acc-1', expect.any(Date));
   });
 });

@@ -9,6 +9,7 @@ import type { IssuePanelData } from '../shared/integrations';
 import { DISRUPTION_TYPE_LABELS } from '../shared/planning';
 import { formatKpi, formatPlantTime, kpiLabel } from '../shared/format';
 import type { IssuePanelResolvers } from '../shared/setup';
+import { AgentActivityView } from './components/disruptions/Agent';
 import { ActionsTable } from './components/disruptions/Decision';
 
 const invoke = makeInvoke<IssuePanelResolvers>();
@@ -129,6 +130,13 @@ export const Panel = () => {
           <ActionsTable actions={data.decision.actions} />
         </Stack>
       ) : null}
+
+      <Stack space="space.100">
+        <Heading as="h4" size="xsmall">
+          The Qorren planner agent
+        </Heading>
+        <AgentActivityView activity={data.agent} timeZone={zone} />
+      </Stack>
 
       <Inline>
         <Button onClick={openQorren}>Open Qorren</Button>

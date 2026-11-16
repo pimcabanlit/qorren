@@ -6,13 +6,10 @@
 import React, { useEffect, useState } from 'react';
 import { Box, Button, DynamicTable, EmptyState, Heading, Inline, Link, Lozenge, SectionMessage, Spinner, Stack, Text } from '@forge/react';
 import { rovo } from '@forge/bridge';
-import type { RelatedWork, SimilarDecision } from '../../../shared/planning';
+import { QORREN_AGENT as AGENT, type RelatedWork, type SimilarDecision } from '../../../shared/planning';
 import { formatKpi, formatPlantTime, kpiLabel } from '../../../shared/format';
 import { failed, invoke } from '../../invoke';
 import { ACTION_STATUS } from './Decision';
-
-/** The Qorren planner agent (manifest.yml, rovo:agent). */
-export const AGENT = { key: 'qorren-agent', name: 'Qorren planner' } as const;
 
 /** KPIs shown for a past decision: the ones a planner compares first. */
 const SIMILAR_KPIS = ['LATE_ORDERS', 'TOTAL_LATENESS', 'SAFETY_BREACH_QTY'];

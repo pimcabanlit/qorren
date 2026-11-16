@@ -8,7 +8,9 @@
 //   change to the data dictionary in the same pull request.
 // - Every statement is idempotent (CREATE TABLE IF NOT EXISTS, CREATE INDEX IF NOT EXISTS). The
 //   v1.2 tables declare their indexes inline, so each table cost one DDL request (Forge SQL allows 25
-//   a minute per installation); an index added later is its own CREATE INDEX migration (v059 on).
+//   a minute per installation); an index added later is its own CREATE INDEX migration (v059 on), and
+//   a column added later is its own ALTER TABLE ... ADD COLUMN IF NOT EXISTS migration (v070 on), which
+//   TiDB, and so Forge SQL, accepts and skips when the column is there.
 // - No foreign keys (Forge SQL has none) and no AUTO_INCREMENT (Forge advises against it).
 // - The statements are constants. Nothing is ever interpolated into them.
 //
@@ -18,7 +20,7 @@
 export interface Migration {
   /** The name migrationRunner records once the statement has run. */
   name: string;
-  /** The table the statement creates, or adds an index to. */
+  /** The table the statement creates, or adds an index or a column to. */
   table: string;
   /** One DDL statement. */
   statement: string;
@@ -1255,9 +1257,15 @@ export const MIGRATIONS: readonly Migration[] = [
     table: 'decision_record',
     statement: 'CREATE INDEX IF NOT EXISTS ix_scenario_id ON decision_record (scenario_id)',
   },
+  // Phase 4, task 8: the numbers in each action's answer, so a saved summary is checked against them.
+  {
+    name: 'v070_alter_system_agent_step',
+    table: 'system_agent_step',
+    statement: 'ALTER TABLE system_agent_step ADD COLUMN IF NOT EXISTS numbers_json TEXT',
+  },
 ];
 
-/** True for a migration that creates a table (v001 to v058), false for one that adds an index. */
+/** True for a migration that creates a table (v001 to v058), false for one that adds an index or a column. */
 export function createsTable(migration: Migration): boolean {
   return migration.statement.startsWith('CREATE TABLE');
 }

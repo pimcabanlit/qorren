@@ -191,6 +191,27 @@ before. The screens are tested in `app/test/disruption-screens.test.tsx`. Choice
 - A past decision counts as similar by its best matching effect (3 same target, 2 same supplier, item or
   work center, 1 same kind), newest first among equals, at most 5.
 
+**Tasks 8 to 10 (Nov 16): done.** On the demo site (forge-setup.md, Verified), the agent's work showed
+"Every number checked (15)" with the steps it made; the test set's baseline passed 16 of 18 (89%) with 23
+action calls, and Run 2, after the prompt changes, 17 of 18 (94%) with 22 (18 of 18 once Q16 was asked
+again after its fix). The failures and their fixes are in PR #20. Task 8 is tested in `app/test/integration/agent.test.ts` (a summary stating 999, which no
+action returned, is saved, shown with 999 marked and flagged again in the next brief; the steps listed are
+the calls made, newest first) and on screen in `app/test/disruption-screens.test.tsx`. Task 9's 18
+questions are in `app/src/rovo/test-set.ts`; `app/test/integration/agent-test-set.test.ts` shows each one
+can be answered from the actions alone within its call budget (17 calls for 18 questions), and that an
+invented number, a wasted call or a claimed approval fails. The same file tests task 10's brief: within
+8,000 characters, with MO-1002, A, B and the Safety Stock Policy's "Late supplier deliveries" excerpt (and
+not its unrelated sections). Choices made while building:
+
+- Rovo has no API to ask an agent a question, so the test set is run by hand from the admin page and
+  scored by Qorren from the pasted answer and the agent's logged calls (forge-setup.md, lesson 23). Its
+  runs are kept in KVS, the newest 10.
+- The number check accepts the absolute value and roundings of a returned decimal, and hours, days or
+  weeks for returned minutes, and skips codes, run and page IDs, dates, times, operation numbers and list markers
+  (data-dictionary.md, Where the number check runs).
+- Every step logs the numbers in its answer (`numbers_json`, migration v070, the first `ALTER`), since a
+  number may come from a validator message or a policy excerpt rather than a figure.
+
 1. **Jira setup.** An admin page step that creates (with the admin's confirmation) a Qorren project and
    the issue types it needs, or maps existing ones.
    Done when: on a fresh site, setup creates them; on a second run it finds them and changes nothing.
@@ -231,7 +252,8 @@ before. The screens are tested in `app/test/disruption-screens.test.tsx`. Choice
    and the steps match the action calls made.
 9. **Agent test set.** 15 to 20 fixed questions about the sample plant with the expected actions and
    figures.
-   Done when: the set runs on qorren-dev and at least 90% pass, with the failures written up in the PR.
+   Done when: the set runs on the demo site (qorren-dev has no Rovo; forge-setup.md, lesson 16) and at
+   least 90% pass, with the failures written up in the PR.
 10. **Context engineering.** The disruption brief, the shared response shape (summary, top items,
     total, figures, pointers), policy excerpts instead of whole pages, the agent's notes carried over,
     and the sectioned prompt with a glossary and the worked example, as in

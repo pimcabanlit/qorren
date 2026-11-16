@@ -2,7 +2,7 @@
 // page's Jira project and Confluence sections, the decision and action screens of the Disruptions tab,
 // and the Jira issue panel. Imported by both the backend and the UI Kit frontend.
 
-import type { AffectedOrder, DisruptionType, KpiValue } from './planning';
+import type { AffectedOrder, AgentActivity, DisruptionType, KpiValue } from './planning';
 
 export const ISSUE_ROLE_LABELS = {
   PRODUCTION_DISRUPTION: 'Production Disruption',
@@ -206,4 +206,6 @@ export type IssuePanelData =
       scenario: { name: string; feasible: boolean | null; kpis: KpiValue[]; recommended: boolean } | null;
       recommendation: string | null;
       affectedOrders: AffectedOrder[];
+      /** The agent's checked summary and its steps on the disruption. */
+      agent: AgentActivity;
     };

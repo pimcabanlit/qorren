@@ -1,14 +1,15 @@
 // The Disruptions tab's screens, rendered with UI Kit replaced by plain stand-ins and the resolvers by
 // fixtures, so the flow is tested without Jira: record the worked example's late delivery, wait while
 // it computes, see B recommended and the KPIs side by side, try a change, and compute a stalled set
-// again. What each screen sends is checked against the shared contract (src/shared/planning.ts).
+// again; and the admin page's agent test set. What each screen sends is checked against the shared contract (src/shared/planning.ts).
 
 // @vitest-environment node
 import React from 'react';
 import TestRenderer, { act, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { AgentTestCaseResult, AgentTestState } from '../src/shared/agent-test';
 import type { ActionProposals, DecisionView, IssuePanelData } from '../src/shared/integrations';
-import type { DisruptionDetail, DisruptionFormOptions, DisruptionList, ScenarioCard, SimilarDecision, WhatIfOptions } from '../src/shared/planning';
+import type { AgentActivity, DisruptionDetail, DisruptionFormOptions, DisruptionList, ScenarioCard, SimilarDecision, WhatIfOptions } from '../src/shared/planning';
 
 // Every UI Kit component becomes an element of the same name, with its props, so the tests can find
 // a Button by its text and call its onClick. DynamicTable and SectionMessage also render what they
@@ -54,6 +55,7 @@ const rovoOpened: unknown[] = [];
 
 const { Disruptions } = await import('../src/frontend/components/disruptions/Disruptions');
 const { Panel } = await import('../src/frontend/issue-panel');
+const { AgentTestSet } = await import('../src/frontend/components/admin/AgentTestSet');
 
 const PLANT = 'plant-1';
 const LIST: DisruptionList = {
@@ -149,6 +151,7 @@ beforeEach(() => {
     recomputeDisruption: () => ({ ok: true, id: 'd-new' }),
     getSimilarDecisions: () => [],
     getRelatedWork: () => ({ source: 'STORED', message: "Teamwork Graph isn't set up for Qorren yet, so these are only the links Qorren keeps itself.", items: [] }),
+    getAgentActivity: () => ({ summary: null, steps: [] }),
   };
   rovoEnabled = false;
   rovoOpened.length = 0;
@@ -347,6 +350,17 @@ describe('what surrounds a disruption: similar decisions, related work and Rovo'
     },
   };
 
+  it("shows the agent's checked summary on the disruption screen, all numbers checked", async () => {
+    handlers.getAgentActivity = () => ({ ...AGENT_ACTIVITY, summary: { ...AGENT_ACTIVITY.summary!, segments: [{ text: 'B leaves 0 orders late.' }], checked: 1, unchecked: [] } });
+    await open(COMPUTED);
+    const text = all(renderer);
+    expect(text).toContain("The agent's work");
+    expect(text).toContain('Every number checked (1)');
+    expect(text).toContain('B leaves 0 orders late.');
+    expect(text).not.toContain('not checked');
+    expect(calls.find((c) => c.name === 'getAgentActivity')?.payload).toEqual({ disruptionId: 'd-old' });
+  });
+
   it('shows an empty state when nothing similar was decided, and says plainly that the graph is not set up', async () => {
     await open(COMPUTED);
     expect(calls.find((c) => c.name === 'getSimilarDecisions')?.payload).toEqual({ disruptionId: 'd-old' });
@@ -512,6 +526,7 @@ describe('the Jira issue panel', () => {
       scenario: { name: 'B · Earliest due date first', feasible: true, kpis: COMPUTED.scenarios[1].kpis, recommended: false },
       recommendation: null,
       affectedOrders: COMPUTED.affectedOrders,
+      agent: { summary: null, steps: [] },
     });
     const text = all(renderer);
     expect(text).toContain('POL-3001 (HSG-200) 1,080 minutes late');
@@ -519,5 +534,115 @@ describe('the Jira issue panel', () => {
     expect(text).toContain('Approved: B · Earliest due date first');
     expect(text).toContain('MO-1002');
     expect(text).toContain('It was expected Dec 8.');
+    expect(text).toContain('The Qorren planner agent has not worked on this disruption yet.');
+  });
+
+  it("shows the agent's summary with the number no action returned marked, and its steps", async () => {
+    await mount({
+      state: 'LINKED', role: 'DISRUPTION', timezone: 'Asia/Manila',
+      disruption: { disruptionId: 'd-new', type: 'MATERIAL_DELAY', title: 'POL-3001 (HSG-200) 1,080 minutes late', status: 'OPEN', issueKey: 'QRN-1', createdAt: '2026-11-15 09:00:00' },
+      action: null, decision: null, scenario: null, recommendation: null, affectedOrders: [],
+      agent: AGENT_ACTIVITY,
+    });
+    const text = all(renderer);
+    expect(text).toContain('1 number not checked');
+    expect(text).toContain('999 (not checked)');
+    const marked = renderer.root.findAll((n) => is(n, 'Text') && n.props.color === 'color.text.danger');
+    expect(marked.map((n) => textOf(n))).toEqual(['999 (not checked)']);
+    // Each line of the summary is its own paragraph.
+    expect(text).toContain('Next: confirm the new arrival.');
+    const rows = renderer.root.findAll((n) => is(n, 'row')).map((r) => textOf(r).replace(/\s+/g, ' '));
+    expect(rows[0]).toContain('Saved its summary');
+    expect(rows[1]).toContain('Tested a what-if');
+    expect(rows[1]).toContain('changes=move MO-1001 to ASM-02');
+    expect(rows[1]).toContain('Answered');
+    expect(rows[2]).toContain('Refused');
+  });
+});
+
+const AGENT_ACTIVITY: AgentActivity = {
+  summary: {
+    segments: [{ text: 'MO-1002 is short 7 of HSG-200; B leaves 0 orders late and moves 8 operations, A leaves MO-1002 ' }, { text: '999', unchecked: true }, { text: ' minutes late.\nNext: confirm the new arrival.' }],
+    checked: 3,
+    unchecked: ['999'],
+    savedBy: 'acc-1',
+    savedAt: '2026-11-16 02:00:00',
+  },
+  steps: [
+    { stepId: 's3', actionKey: 'save-investigation-summary', accountId: 'acc-1', input: null, result: 'Saved.', status: 'OK', createdAt: '2026-11-16 02:00:00' },
+    { stepId: 's2', actionKey: 'test-what-if', accountId: 'acc-1', input: 'changes=move MO-1001 to ASM-02', result: 'The validator finds What-if 1 feasible.', status: 'OK', createdAt: '2026-11-16 01:59:00' },
+    { stepId: 's1', actionKey: 'get-order-context', accountId: 'acc-1', input: null, result: 'Say which production order.', status: 'REJECTED', createdAt: '2026-11-16 01:58:00' },
+  ],
+};
+
+const NOT_ASKED = (caseId: string): AgentTestCaseResult => ({ caseId, askedAt: null, scoredAt: null, pass: null, calls: [], checks: [], answer: null });
+const TEST_STATE: AgentTestState = {
+  cases: [
+    { caseId: 'Q01', question: 'POL-3001 is 18 hours late. Which orders are affected and what are our options?', expects: ['Calls get-disruption-brief', 'Says MO-1002'], cards: 'If Rovo asks you to confirm anything, cancel it: this question needs no change.' },
+    { caseId: 'Q02', question: 'List every order affected by the POL-3001 delay.', expects: ['Says MO-1002'], cards: 'If Rovo asks you to confirm anything, cancel it: this question needs no change.' },
+  ],
+  run: { runId: 'run-1', label: 'Baseline', startedBy: 'acc-1', startedAt: '2026-11-16 02:00:00', passed: 0, scored: 0, total: 2, callsPerQuestion: null, cases: [NOT_ASKED('Q01'), NOT_ASKED('Q02')] },
+  earlier: [{ runId: 'run-0', label: 'Before the brief', startedBy: 'acc-1', startedAt: '2026-11-15 02:00:00', passed: 1, scored: 2, total: 2, callsPerQuestion: 2.5 }],
+  passMark: 0.9,
+};
+
+describe('the agent test set on the admin page', () => {
+  it('records the time before it opens the question in Rovo, then scores the pasted answer', async () => {
+    rovoEnabled = true;
+    const asked = { ...NOT_ASKED('Q01'), askedAt: '2026-11-16 02:01:00' };
+    const run = TEST_STATE.run!;
+    handlers = {
+      getAgentTests: () => TEST_STATE,
+      askAgentTestCase: () => ({ ok: true, value: { ...run, cases: [asked, NOT_ASKED('Q02')] } }),
+      scoreAgentTestCase: () => ({
+        ok: true,
+        value: {
+          ...run,
+          scored: 1,
+          callsPerQuestion: 3,
+          cases: [
+            { ...asked, scoredAt: '2026-11-16 02:02:00', pass: false, calls: ['get-disruption-brief', 'find-affected-orders', 'get-scenario-comparison'], checks: [{ label: 'At most 2 action calls', pass: false, detail: '3 calls.' }], answer: 'MO-1002 is short 7.' },
+            NOT_ASKED('Q02'),
+          ],
+        },
+      }),
+    };
+    await act(async () => {
+      renderer = TestRenderer.create(<AgentTestSet />);
+    });
+    expect(all(renderer)).toContain('This run: Baseline');
+    expect(all(renderer)).toContain('1 of 2 scored questions passed (50%); 0 not scored yet. 2.5 action calls per question.');
+    await act(async () => renderer.root.findAll((n) => is(n, 'Button') && textOf(n).trim() === 'Open')[0].props.onClick());
+    expect(all(renderer)).toContain('Calls get-disruption-brief');
+    expect(all(renderer)).toContain('If Rovo asks you to confirm anything, cancel it');
+    await act(async () => button(renderer, 'Ask in Rovo').props.onClick());
+    expect(calls.map((c) => c.name)).toEqual(['getAgentTests', 'askAgentTestCase']);
+    expect(calls[1].payload).toEqual({ runId: 'run-1', caseId: 'Q01' });
+    expect(rovoOpened).toEqual([{ type: 'forge', agentKey: 'qorren-agent', agentName: 'Qorren planner', prompt: TEST_STATE.cases[0].question }]);
+    const answer = renderer.root.find((n) => is(n, 'TextArea'));
+    act(() => answer.props.onChange({ target: { value: 'MO-1002 is short 7.' } }));
+    await act(async () => button(renderer, 'Score').props.onClick());
+    expect(calls[2]).toEqual({ name: 'scoreAgentTestCase', payload: { runId: 'run-1', caseId: 'Q01', answer: 'MO-1002 is short 7.' } });
+    const text = all(renderer);
+    expect(text).toContain('Failed');
+    expect(text).toContain('Calls: get-disruption-brief, find-affected-orders, get-scenario-comparison.');
+    expect(text).toContain('3 calls.');
+    expect(text).toContain('0 of 1 scored questions passed (0%); 1 not scored yet. 3 action calls per question.');
+  });
+
+  it("can't ask where Rovo is off, and shows nothing to someone who isn't a Jira admin", async () => {
+    handlers = { getAgentTests: () => TEST_STATE };
+    await act(async () => {
+      renderer = TestRenderer.create(<AgentTestSet />);
+    });
+    await act(async () => renderer.root.findAll((n) => is(n, 'Button') && textOf(n).trim() === 'Open')[0].props.onClick());
+    expect(all(renderer)).toContain('Rovo is off on this site');
+    expect(button(renderer, 'Ask in Rovo').props.isDisabled).toBe(true);
+    act(() => renderer.unmount());
+    handlers = { getAgentTests: () => null };
+    await act(async () => {
+      renderer = TestRenderer.create(<AgentTestSet />);
+    });
+    expect(renderer.toJSON()).toBeNull();
   });
 });
