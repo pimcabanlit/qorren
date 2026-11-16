@@ -7,6 +7,8 @@ export interface AgentTestCaseView {
   question: string;
   /** What the answer and the agent's calls must show, one plain line each. */
   expects: string[];
+  /** What to do when Rovo asks to confirm an action, in one plain sentence. */
+  cards: string;
 }
 
 /** One expectation, after scoring. */

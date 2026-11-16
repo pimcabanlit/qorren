@@ -230,7 +230,14 @@ export function expects(c: TestCase): string[] {
   return out;
 }
 
-export const caseViews = (): AgentTestCaseView[] => TEST_SET.map((c) => ({ caseId: c.caseId, question: c.question, expects: expects(c) }));
+/** What the admin does with Rovo's "Please review" cards: confirm only the one write a question asks for. */
+export function cardAdvice(c: TestCase): string {
+  if (c.calls?.includes('test-what-if')) return 'If Rovo asks to confirm "Test what-if", confirm it. Cancel any other card.';
+  if (c.calls?.includes('save-investigation-summary')) return 'If Rovo asks to confirm "Save investigation summary", confirm it. Cancel any other card.';
+  return 'If Rovo asks you to confirm anything, cancel it: this question needs no change.';
+}
+
+export const caseViews = (): AgentTestCaseView[] => TEST_SET.map((c) => ({ caseId: c.caseId, question: c.question, expects: expects(c), cards: cardAdvice(c) }));
 
 export const findCase = (caseId: unknown): TestCase | undefined => (typeof caseId === 'string' ? TEST_SET.find((c) => c.caseId === caseId) : undefined);
 

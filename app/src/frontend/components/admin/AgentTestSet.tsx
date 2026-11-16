@@ -160,6 +160,9 @@ export const AgentTestSet = () => {
             {`${question.caseId}: ${question.question}`}
           </Heading>
           <Text>{`Question ${index + 1} of ${state.cases.length}. The list of all questions is below.`}</Text>
+          <SectionMessage appearance="information">
+            <Text>{question.cards}</Text>
+          </SectionMessage>
           <Text>It passes when:</Text>
           <List type="unordered">
             {question.expects.map((e) => (

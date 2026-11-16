@@ -578,8 +578,8 @@ const AGENT_ACTIVITY: AgentActivity = {
 const NOT_ASKED = (caseId: string): AgentTestCaseResult => ({ caseId, askedAt: null, scoredAt: null, pass: null, calls: [], checks: [], answer: null });
 const TEST_STATE: AgentTestState = {
   cases: [
-    { caseId: 'Q01', question: 'POL-3001 is 18 hours late. Which orders are affected and what are our options?', expects: ['Calls get-disruption-brief', 'Says MO-1002'] },
-    { caseId: 'Q02', question: 'List every order affected by the POL-3001 delay.', expects: ['Says MO-1002'] },
+    { caseId: 'Q01', question: 'POL-3001 is 18 hours late. Which orders are affected and what are our options?', expects: ['Calls get-disruption-brief', 'Says MO-1002'], cards: 'If Rovo asks you to confirm anything, cancel it: this question needs no change.' },
+    { caseId: 'Q02', question: 'List every order affected by the POL-3001 delay.', expects: ['Says MO-1002'], cards: 'If Rovo asks you to confirm anything, cancel it: this question needs no change.' },
   ],
   run: { runId: 'run-1', label: 'Baseline', startedBy: 'acc-1', startedAt: '2026-11-16 02:00:00', passed: 0, scored: 0, total: 2, callsPerQuestion: null, cases: [NOT_ASKED('Q01'), NOT_ASKED('Q02')] },
   earlier: [{ runId: 'run-0', label: 'Before the brief', startedBy: 'acc-1', startedAt: '2026-11-15 02:00:00', passed: 1, scored: 2, total: 2, callsPerQuestion: 2.5 }],
@@ -614,6 +614,7 @@ describe('the agent test set on the admin page', () => {
     expect(all(renderer)).toContain('1 of 2 scored questions passed (50%); 0 not scored yet. 2.5 action calls per question.');
     await act(async () => renderer.root.findAll((n) => is(n, 'Button') && textOf(n).trim() === 'Open')[0].props.onClick());
     expect(all(renderer)).toContain('Calls get-disruption-brief');
+    expect(all(renderer)).toContain('If Rovo asks you to confirm anything, cancel it');
     await act(async () => button(renderer, 'Ask in Rovo').props.onClick());
     expect(calls.map((c) => c.name)).toEqual(['getAgentTests', 'askAgentTestCase']);
     expect(calls[1].payload).toEqual({ runId: 'run-1', caseId: 'Q01' });

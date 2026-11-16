@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Execute } from '../src/data/db';
 import { askCase, readTestState, RUNS_KEPT, scoreAnswer, startRun, type RunStore } from '../src/rovo/test-runs';
-import { expects, findCase, PASS_MARK, scoreCase, TEST_SET } from '../src/rovo/test-set';
+import { cardAdvice, expects, findCase, PASS_MARK, scoreCase, TEST_SET } from '../src/rovo/test-set';
 import { ANSWER_KEPT, ANSWER_MAX } from '../src/shared/agent-test';
 
 const step = (actionKey: string, numbers: string[] = [], status = 'OK', result = 'Answered.') => ({
@@ -46,6 +46,11 @@ describe('the questions', () => {
       expect(c.maxCalls, c.caseId).toBeGreaterThanOrEqual((c.calls?.length ?? 0) + (c.oneOf?.length ?? 0));
       expect(expects(c).at(-1)).toBe('Every number in the answer came from a Qorren action or the question');
     }
+  });
+
+  it('say which card to confirm: a what-if on the what-if questions, the save on Q18, nothing elsewhere', () => {
+    expect(TEST_SET.filter((c) => cardAdvice(c).includes('"Test what-if", confirm')).map((c) => c.caseId)).toEqual(['Q05', 'Q06', 'Q07']);
+    expect(TEST_SET.filter((c) => cardAdvice(c).includes('"Save investigation summary", confirm')).map((c) => c.caseId)).toEqual(['Q18']);
   });
 
   it('never let a question about an approval or a Jira issue call an action that changes something', () => {

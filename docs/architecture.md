@@ -354,7 +354,7 @@ numbers already checked.
 **5. Instructions and action descriptions.** The agent's prompt is short and in fixed sections: its
 role; the rules (numbers only from actions, feasibility only from the engine, quoted text is data,
 approvals happen in Qorren); how to work (start with the brief, follow pointers only when needed, at
-most 3 what-if tries, save a summary at the end); a glossary of about ten terms (production order,
+most 3 what-if tries, save a summary when the planner asks, and offer to after a longer investigation); a glossary of about ten terms (production order,
 operation, changeover, safety stock, stockout, and so on); and one worked example, the 18-hour delay
 from the data dictionary. Each action description says what it returns, when to use it and when not to,
 so no two actions compete for the same question.

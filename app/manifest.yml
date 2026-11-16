@@ -249,7 +249,7 @@ modules:
       name: Save investigation summary
       function: rovo-save-summary
       actionVerb: CREATE
-      description: Saves a short summary of the investigation as notes for the next conversation on the disruption. Qorren checks its numbers against the figures actions returned. Writes Qorren SQL only. Call once at the end.
+      description: Saves a short summary of the investigation as notes for the next conversation on the disruption. Qorren checks its numbers against what actions returned. Writes Qorren SQL only. Use only when the planner asks to save notes.
       inputs:
         disruption:
           title: Disruption
