@@ -1,4 +1,5 @@
-// "Try a change" (the Modal; its ModalTransition is in DisruptionDetail): up to three changes of the planner's own on top of the disrupted plan. Qorren
+// "Try a change" (the Modal; its ModalTransition is in DisruptionDetail, on the Scenario analysis tab):
+// up to three changes of the planner's own on top of the original plan with the disruption. Qorren
 // schedules them like any other option and the validator decides whether the result is feasible, so a
 // change that breaks a rule (a machine that cannot run the operation, or is down) comes back infeasible
 // with the reason. Every machine is offered, its work center shown, so the planner can test that too.
@@ -35,7 +36,8 @@ interface Props {
   disruptionId: string;
   timeZone: string;
   onClose: () => void;
-  onCreated: () => void;
+  /** Called with the new what-if's scenario ID once it is queued. */
+  onCreated: (scenarioId: string) => void;
 }
 
 export const WhatIfModal = ({ disruptionId, timeZone, onClose, onCreated }: Props) => {
@@ -73,7 +75,7 @@ export const WhatIfModal = ({ disruptionId, timeZone, onClose, onCreated }: Prop
     setSaving(true);
     try {
       const result = await invoke('createWhatIf', { disruptionId, changes: checked.value });
-      if (result.ok) onCreated();
+      if (result.ok) onCreated(result.id);
       else setMessage(result.message);
     } catch (error: unknown) {
       setMessage(failed('start the what-if', error));
@@ -99,7 +101,7 @@ export const WhatIfModal = ({ disruptionId, timeZone, onClose, onCreated }: Prop
         {lists ? (
           <Stack space="space.300">
             <Text>
-              {`Up to ${WHAT_IF_LIMITS.changes} changes, applied to the disrupted plan. Qorren schedules the result and checks it like the other options. Times are in ${timeZone}.`}
+              {`Up to ${WHAT_IF_LIMITS.changes} changes, applied to the original plan with the disruption. Qorren schedules the result and checks it like the other options. Times are in ${timeZone}.`}
             </Text>
             {rows.map((row, index) => (
               <Stack key={index} space="space.100">

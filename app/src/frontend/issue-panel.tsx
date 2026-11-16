@@ -51,6 +51,9 @@ export const Panel = () => {
   return (
     <Stack space="space.200">
       <Stack space="space.050">
+        <Text size="small" weight="semibold" color="color.text.subtle">
+          What happened
+        </Text>
         <Inline space="space.100" alignBlock="center">
           <Heading as="h3" size="small">
             {data.disruption.title}
@@ -87,7 +90,7 @@ export const Panel = () => {
       {data.scenario ? (
         <Stack space="space.050">
           <Heading as="h4" size="xsmall">
-            {data.scenario.recommended ? `Recommended: ${data.scenario.name}` : data.scenario.name}
+            {data.scenario.recommended ? `Recommended option: ${data.scenario.name}` : data.scenario.name}
           </Heading>
           {data.scenario.recommended && data.recommendation ? <Text>{data.recommendation}</Text> : null}
           <DynamicTable
@@ -103,7 +106,7 @@ export const Panel = () => {
           Affected orders
         </Heading>
         {data.affectedOrders.length === 0 ? (
-          <Text>None in the disrupted plan.</Text>
+          <Text>None in the original plan.</Text>
         ) : (
           <DynamicTable
             label="Affected orders"

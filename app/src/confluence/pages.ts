@@ -314,7 +314,7 @@ async function decisionPageBody(
   parts.push('<h2>Affected orders</h2>');
   parts.push(
     detail.affectedOrders.length === 0
-      ? p('No order breaks in the disrupted plan.')
+      ? p('No order breaks in the original plan.')
       : table(
           ['Order', 'Item', 'Due', 'Priority', 'What breaks'],
           detail.affectedOrders.slice(0, 50).map((o) => [esc(o.orderNumber), esc(o.itemCode), esc(at(o.due)), String(o.priority), esc(o.problem)]),

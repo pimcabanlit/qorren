@@ -125,24 +125,49 @@ describe.skipIf(!TIDB_URL)('scenario runs against TiDB', () => {
     const d = (await getDisruption(db.execute, disruptionId, now))!;
     expect(d.state).toBe('COMPUTED');
     expect(d.scenarios.map((s) => [s.name, s.feasible, s.rank])).toEqual([
-      ['Disrupted plan', false, null],
-      ['B · Earliest due date first', true, 1],
-      ['C · Highest priority first', true, 2],
-      ['A · Keep the sequence', true, 3],
-      ['D · Move to other machines', true, 4],
+      ['Original plan', false, null],
+      ['Option B · Earliest due date first', true, 1],
+      ['Option C · Highest priority first', true, 2],
+      ['Option A · Keep the sequence', true, 3],
+      ['Option D · Move to other machines', true, 4],
     ]);
     const disrupted = d.scenarios[0];
     expect(disrupted.errorCount).toBe(1);
     expect(disrupted.violations[0]).toMatchObject({ severity: 'ERROR', constraintType: 'MATERIAL' });
     expect(disrupted.violations[0].description).toContain('MO-1002 is short 7 EA of HSG-200');
     expect(d.affectedOrders.map((o) => [o.orderNumber, o.risk])).toEqual([['MO-1002', 'HIGH']]);
-    expect(kpi(d, 'A · Keep the sequence', 'TOTAL_LATENESS')).toBe('120');
-    expect(kpi(d, 'B · Earliest due date first', 'LATE_ORDERS')).toBe('0');
+    expect(kpi(d, 'Option A · Keep the sequence', 'TOTAL_LATENESS')).toBe('120');
+    expect(kpi(d, 'Option B · Earliest due date first', 'LATE_ORDERS')).toBe('0');
     expect(d.recommendation?.scenarioId).toBe(d.scenarios[1].scenarioId);
-    expect(d.recommendation?.description).toMatch(/^B · Earliest due date first is the best feasible option: 0 late orders/);
-    // The disrupted plan keeps every start, so its KPIs look fine: the text says what breaks instead.
-    expect(d.recommendation?.description).toMatch(/The disrupted plan cannot run as it is: 1 error, 1 warning\.$/);
+    expect(d.recommendation?.description).toMatch(/^Option B · Earliest due date first is the best feasible option: 0 late orders/);
+    // The original plan keeps every start, so its KPIs look fine: the text says what breaks instead.
+    expect(d.recommendation?.description).toMatch(/The original plan cannot run as it is: 1 error, 1 warning\.$/);
     expect(await count('schedule_recommendation', "status = 'PROPOSED'")).toBe(1);
+    // The risk tooltip's basis comes from the same row as the risk.
+    expect(d.affectedOrders[0].riskBasis).toMatchObject({ material: 'HIGH', capacity: 'NONE', delivery: 'LOW' });
+    expect(d.affectedOrders[0].riskBasis?.reason).not.toBe('');
+  });
+
+  it('shows the current names for scenarios and a recommendation stored before the rename', async () => {
+    const before = (await getDisruption(db.execute, disruptionId, now))!;
+    const [original, b] = before.scenarios;
+    const oldNames: [string, string][] = [
+      [original.scenarioId, 'Disrupted plan'],
+      [b.scenarioId, 'B · Earliest due date first'],
+    ];
+    const rec = await db.rows<{ description: string }>("SELECT description FROM schedule_recommendation WHERE scenario_id = ? AND status = 'PROPOSED'", [b.scenarioId]);
+    const oldText = rec[0].description.replace(/^Option B · /, 'B · ').replace('The original plan', 'The disrupted plan');
+    try {
+      for (const [sid, name] of oldNames) await db.execute('UPDATE schedule_scenario SET scenario_name = ? WHERE scenario_id = ?', [name, sid]);
+      await db.execute("UPDATE schedule_recommendation SET description = ? WHERE scenario_id = ? AND status = 'PROPOSED'", [oldText, b.scenarioId]);
+      const d = (await getDisruption(db.execute, disruptionId, now))!;
+      expect(d.scenarios.slice(0, 2).map((s) => s.name)).toEqual(['Original plan', 'Option B · Earliest due date first']);
+      expect(d.recommendation?.description).toBe(before.recommendation?.description);
+    } finally {
+      await db.execute('UPDATE schedule_scenario SET scenario_name = ? WHERE scenario_id = ?', [original.name, original.scenarioId]);
+      await db.execute('UPDATE schedule_scenario SET scenario_name = ? WHERE scenario_id = ?', [b.name, b.scenarioId]);
+      await db.execute("UPDATE schedule_recommendation SET description = ? WHERE scenario_id = ? AND status = 'PROPOSED'", [rec[0].description, b.scenarioId]);
+    }
   });
 
   it('computes a what-if: an incapable machine is infeasible with an EQUIPMENT error, a good change is feasible', async () => {

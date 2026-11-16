@@ -23,7 +23,7 @@ import { rank, recommend, type Rankable } from '../engine/ranking';
 import { sqlTime } from '../engine/time';
 import { AUTO_STRATEGIES, KPI_NAMES, KPI_UNITS, type AutoStrategy, type Change, type Effect, type Kpis, type ScenarioResult, type ScenarioSpec, type Strategy } from '../engine/types';
 import { formatPlantTime } from '../shared/format';
-import { CHANGE_TYPES, STALLED_AFTER_MINUTES, WHAT_IF_LIMITS, type SaveResult, type WhatIfChangeInput } from '../shared/planning';
+import { CHANGE_TYPES, currentScenarioName, STALLED_AFTER_MINUTES, WHAT_IF_LIMITS, type SaveResult, type WhatIfChangeInput } from '../shared/planning';
 import { readEffects } from './disruptions';
 import { buildPlantModel, readCoreRows } from './model';
 import { nowText, optText, parseId, parseTime, text, timeText, type Row } from './values';
@@ -36,11 +36,11 @@ export interface ScenarioRunBody {
 export type PushScenarioRun = (body: ScenarioRunBody) => Promise<void>;
 
 export const SCENARIO_NAMES: Record<AutoStrategy | 'DISRUPTION', string> = {
-  DISRUPTION: 'Disrupted plan',
-  KEEP_SEQUENCE: 'A · Keep the sequence',
-  EARLIEST_DUE_DATE: 'B · Earliest due date first',
-  PRIORITY_FIRST: 'C · Highest priority first',
-  REASSIGN_EQUIPMENT: 'D · Move to other machines',
+  DISRUPTION: 'Original plan',
+  KEEP_SEQUENCE: 'Option A · Keep the sequence',
+  EARLIEST_DUE_DATE: 'Option B · Earliest due date first',
+  PRIORITY_FIRST: 'Option C · Highest priority first',
+  REASSIGN_EQUIPMENT: 'Option D · Move to other machines',
 };
 
 const SCENARIO_COLUMNS = [
@@ -563,7 +563,7 @@ export async function rankableSet(execute: Execute, disruptionId: string): Promi
       .filter((s) => text(s.scenario_type) === 'ALTERNATIVE' && text(s.status) !== 'REJECTED' && kpis.has(text(s.scenario_id)))
       .map((s) => ({
         scenarioId: text(s.scenario_id),
-        name: text(s.scenario_name),
+        name: currentScenarioName(text(s.scenario_name)),
         strategy: text(s.strategy) as Strategy,
         feasible: isTrue(s.is_feasible),
         kpis: kpis.get(text(s.scenario_id))!.kpis,

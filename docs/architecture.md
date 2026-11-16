@@ -89,10 +89,13 @@ The worked example in the data dictionary, step by step: purchase order line `PO
    `EARLIEST_DUE_DATE`, `PRIORITY_FIRST`, `REASSIGN_EQUIPMENT`). The validator, separate from the
    scheduler, checks each against the five hard constraints. KPIs are computed and the feasible
    alternatives ranked. Rows are written in multi-row inserts; the run is marked `COMPLETED` last.
-6. **Compared.** The comparison screen shows the disrupted plan, alternatives A and B, their KPIs and
-   violations, and B ranked first. Beside them: related issues and pages (from Teamwork Graph and the
-   stored links) and **similar past decisions**, such as an earlier delay from the same supplier, with
-   what was chosen and whether its follow-up actions were done. The planner can ask the Rovo agent
+6. **Compared.** The disruption screen opens with what happened, the state of the options and the
+   recommended option (Option B), then splits the rest into tabs so the planner reads one thing at a
+   time: Affected orders, Options (the original plan, options A to D, their KPIs and violations, B ranked
+   first), Scenario analysis (the what-ifs, newest first), Similar decisions (such as an earlier delay from
+   the same supplier, with what was chosen and whether its follow-up actions were done), Related work
+   (issues and pages from Teamwork Graph and the stored links), Decision, and Agent's work. Tooltips give
+   the basis of each risk label, of feasibility and of the ranking. The planner can ask the Rovo agent
    "why B?"; its actions return the same figures with evidence references, and the agent explains them.
 7. **Explored (optional).** The planner asks "what if we move MO-1001 to ASM-02 instead?" The agent
    turns that into a what-if (`test-what-if`), the engine computes and validates it, and if it is
@@ -223,7 +226,7 @@ A run for the 30-order sample plant is expected to take seconds: the five scenar
 measures it on qorren-dev. If a run grows past the consumer's limit, each strategy becomes its own job.
 
 A disruption gets a **set** of five scenarios, written in one statement as `COMPUTING`: the disrupted
-plan and alternatives A to D, each alternative naming the disrupted plan as its parent. A what-if joins
+plan (shown as "Original plan") and options A to D, each option naming the disrupted plan as its parent. A what-if joins
 the set as a `MANUAL` alternative. "Compute again" writes a new set and marks the old one `SUPERSEDED`.
 
 ### Scenarios and the disruption overlay
@@ -327,7 +330,7 @@ every cut says how many items were left out.
 | --- | --- | --- |
 | 1 | The disruption and its effects, and the scenario run status | All |
 | 2 | Affected orders, latest-finishing and highest priority first, with shortage and lateness | 5, plus a count of the rest |
-| 3 | Options: the disrupted plan and the best feasible alternatives, with KPIs and why they rank as they do | 3 |
+| 3 | Options: the original plan and the best feasible alternatives, with KPIs and why they rank as they do | 3 |
 | 4 | Policy excerpts that apply (see rule 3) | 3 excerpts |
 | 5 | Similar past decisions, one line each | 3 |
 | 6 | The agent's notes from earlier conversations on this disruption (see rule 4) | The latest one |

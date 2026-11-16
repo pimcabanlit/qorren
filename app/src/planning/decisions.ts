@@ -16,7 +16,7 @@
 import { inList, insertRows, select, type Execute } from '../data/db';
 import { newId } from '../data/ids';
 import { RATIONALE_MAX, type ActionView, type DecideRequest, type DecisionStatus, type DecisionView } from '../shared/integrations';
-import type { SaveResult } from '../shared/planning';
+import { currentScenarioName, type SaveResult } from '../shared/planning';
 import { utcToPlantTime } from '../shared/format';
 import { currentSetRoot, isTrue, refreshRecommendation } from './scenarios';
 import { nowText, optText, parseId, text, timeText, type Row } from './values';
@@ -171,7 +171,7 @@ export async function decisionViews(execute: Execute, rows: Row[], timezone: str
     return {
       decisionId: id,
       scenarioId: text(r.scenario_id),
-      scenarioName: text(r.scenario_name),
+      scenarioName: currentScenarioName(text(r.scenario_name)),
       status: text(r.decision_status) as DecisionStatus,
       rationale: optText(r.decision_rationale),
       decidedBy: text(r.decided_by),

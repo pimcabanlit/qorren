@@ -89,7 +89,7 @@ export async function getDisruptionBrief(deps: AgentDeps, input: Inputs): Promis
       detail.state !== 'COMPUTED'
         ? ['Not known until the options are computed.']
         : top.length === 0
-          ? ['No order breaks in the disrupted plan.']
+          ? ['No order breaks in the original plan.']
           : top.map(
               (o) =>
                 `${o.order} (${o.item}, due ${o.due}, priority ${o.priority}): ${o.problem}${o.latenessMinutes ? ` Late by ${o.latenessMinutes} minutes.` : ''}${o.shortQty ? ` Short ${o.shortQty}.` : ''}`,

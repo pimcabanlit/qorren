@@ -88,8 +88,8 @@ const DisruptionsList = ({ onRecord, onOpen }: { onRecord: () => void; onOpen: (
   return (
     <Stack space="space.200">
       <Text>
-        Record what went wrong on the shop floor. Qorren works out the disrupted plan and four ways to recover, checks each one,
-        and ranks the feasible ones.
+        Record what went wrong on the shop floor. Qorren checks the original plan against it, works out four ways to recover, and ranks
+        the ones that pass every check.
       </Text>
       <Inline>
         <Button appearance="primary" onClick={onRecord}>

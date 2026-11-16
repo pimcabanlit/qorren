@@ -68,8 +68,8 @@ export function recommend(ranked: Rankable[], disrupted: DisruptedPlan): Recomme
   // An infeasible plan's KPIs can look fine (it keeps every start time), so name what breaks instead.
   const before =
     disrupted.errors > 0
-      ? `The disrupted plan cannot run as it is: ${[count(disrupted.errors, 'error'), ...(disrupted.warnings > 0 ? [count(disrupted.warnings, 'warning')] : [])].join(', ')}.`
-      : `The disrupted plan has ${figuresOf(parent)}.`;
+      ? `The original plan cannot run as it is: ${[count(disrupted.errors, 'error'), ...(disrupted.warnings > 0 ? [count(disrupted.warnings, 'warning')] : [])].join(', ')}.`
+      : `The original plan has ${figuresOf(parent)}.`;
   const others = ranked.length - 1;
   const description =
     `${best.name} is the best feasible option: ${figures}. ` +

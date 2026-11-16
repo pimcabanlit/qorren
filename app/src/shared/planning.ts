@@ -23,6 +23,21 @@ export const CHANGE_TYPE_LABELS: Record<ChangeType, string> = {
   PLACE_BEFORE: 'Run it before another operation',
 };
 
+/**
+ * A scenario's name as Qorren writes it today. Names are stored with each scenario, and sets computed
+ * before Nov 16 called the plan with only the disruption applied "Disrupted plan" and the options
+ * "B · Earliest due date first"; reads show those with today's names, "Original plan" and "Option B · …".
+ */
+export function currentScenarioName(stored: string): string {
+  if (stored === 'Disrupted plan') return 'Original plan';
+  return /^[A-D] · /.test(stored) ? `Option ${stored}` : stored;
+}
+
+/** A recommendation's text, with the names of older sets brought up to date (see currentScenarioName). */
+export function currentRecommendationText(stored: string): string {
+  return stored.replace(/^([A-D]) · /, 'Option $1 · ').replace(/\bThe disrupted plan\b/g, 'The original plan');
+}
+
 /** At most this many changes in one what-if, and what-ifs per disruption (data dictionary). */
 export const WHAT_IF_LIMITS = { changes: 3, perDisruption: 20 } as const;
 
@@ -94,7 +109,7 @@ export interface KpiValue {
 export interface ScenarioCard {
   scenarioId: string;
   name: string;
-  /** DISRUPTION (the disrupted plan) or ALTERNATIVE (including what-ifs). */
+  /** DISRUPTION (the original plan, with only the disruption applied) or ALTERNATIVE (including what-ifs). */
   type: string;
   strategy: string | null;
   state: ScenarioState;
@@ -120,10 +135,12 @@ export interface AffectedOrder {
   itemCode: string;
   due: string;
   priority: number;
-  /** What breaks in the disrupted plan, or what it depends on (for an order fed by one that breaks). */
+  /** What breaks in the original plan, or what it depends on (for an order fed by one that breaks). */
   problem: string;
-  /** The worst of its material, capacity and delivery risk in the disrupted plan. */
+  /** The worst of its material, capacity and delivery risk in the original plan. */
   risk: string | null;
+  /** What the risk is based on: each of the three levels, and the reason the engine wrote. */
+  riskBasis: { material: string; capacity: string; delivery: string; reason: string } | null;
 }
 
 export interface DisruptionDetail {
@@ -138,7 +155,7 @@ export interface DisruptionDetail {
   status: string;
   createdAt: string;
   state: ScenarioState | null;
-  /** The disrupted plan first, then the ranked options, then the rest. */
+  /** The original plan first, then the ranked options, then the rest. */
   scenarios: ScenarioCard[];
   affectedOrders: AffectedOrder[];
   recommendation: { scenarioId: string; description: string } | null;
