@@ -251,13 +251,13 @@ export const DisruptionDetailView = ({ disruptionId, onBack }: Props) => {
 
       <Tabs id="qorren-disruption-tabs" selected={tab} onChange={(index: number) => setTab(index)}>
         <TabList>
-          <Tab>{detail.state === 'COMPUTED' ? `Affected orders (${detail.affectedOrders.length})` : 'Affected orders'}</Tab>
-          <Tab>Options</Tab>
-          <Tab>{`Scenario analysis (${whatIfs.length})`}</Tab>
-          <Tab>Similar decisions</Tab>
-          <Tab>Related work</Tab>
-          <Tab>Decision</Tab>
-          <Tab>Agent&apos;s work</Tab>
+          <SpacedTab>{detail.state === 'COMPUTED' ? `Affected orders (${detail.affectedOrders.length})` : 'Affected orders'}</SpacedTab>
+          <SpacedTab>Options</SpacedTab>
+          <SpacedTab>{`Scenario analysis (${whatIfs.length})`}</SpacedTab>
+          <SpacedTab>Similar decisions</SpacedTab>
+          <SpacedTab>Related work</SpacedTab>
+          <SpacedTab>Decision</SpacedTab>
+          <SpacedTab>Agent&apos;s work</SpacedTab>
         </TabList>
         <TabPanel>
           <Panel>
@@ -345,6 +345,14 @@ export const DisruptionDetailView = ({ disruptionId, onBack }: Props) => {
 };
 
 const Panel = ({ children }: { children: React.ReactNode }) => <Box paddingBlock="space.200">{children}</Box>;
+
+// Tab takes only a string, so the space between labels comes from a Box around each one. The design
+// system styles every [role=tab] inside the list, wrapped or not, so the tab keeps its look and underline.
+const SpacedTab = ({ children }: { children: string }) => (
+  <Box paddingInline="space.100">
+    <Tab>{children}</Tab>
+  </Box>
+);
 
 /** An information icon that explains on hover; the icon's label carries the same text for screen readers. */
 const InfoTip = ({ text }: { text: string }) => (
