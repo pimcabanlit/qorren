@@ -4,7 +4,7 @@
 // its own, so a slow graph never holds up the comparison.
 
 import React, { useEffect, useState } from 'react';
-import { Button, DynamicTable, EmptyState, Heading, Inline, Link, Lozenge, SectionMessage, Spinner, Stack, Text } from '@forge/react';
+import { Box, Button, DynamicTable, EmptyState, Heading, Inline, Link, Lozenge, SectionMessage, Spinner, Stack, Text } from '@forge/react';
 import { rovo } from '@forge/bridge';
 import type { RelatedWork, SimilarDecision } from '../../../shared/planning';
 import { formatKpi, formatPlantTime, kpiLabel } from '../../../shared/format';
@@ -71,10 +71,11 @@ export const SimilarDecisions = ({ disruptionId, timeZone }: { disruptionId: str
                 content: (
                   <Stack space="space.050">
                     <Text weight="medium">{s.title}</Text>
-                    <Inline space="space.050" alignBlock="center">
+                    {/* Stacked, not inline: in a narrow column an inline lozenge is cut to "Closest ...". */}
+                    <Box>
                       <Lozenge appearance={s.score === 3 ? 'success' : s.score === 2 ? 'inprogress' : 'default'}>{SCORE_WORDS[s.score]}</Lozenge>
-                      <Text size="small">{s.match}</Text>
-                    </Inline>
+                    </Box>
+                    <Text size="small">{s.match}</Text>
                     {s.jiraIssueKey ? <Link href={`/browse/${s.jiraIssueKey}`}>{s.jiraIssueKey}</Link> : null}
                   </Stack>
                 ),
