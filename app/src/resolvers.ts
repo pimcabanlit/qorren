@@ -32,10 +32,12 @@ import { recordDisruption } from './planning/disruptions';
 import { readIssuePanel } from './planning/issue-panel';
 import { getDisruption, getDisruptionFormOptions, getWhatIfOptions, listDisruptions } from './planning/read';
 import { createWhatIf, recomputeDisruption, type ScenarioRunBody } from './planning/scenarios';
+import { asUserGraph, readRelatedWork } from './graph/related';
+import { findSimilarDecisions } from './planning/similar';
 import { readSetupRecord } from './setup/record';
 import { canRetryNow, computeSetupStatus, shouldRequeue } from './setup/status';
 import type { DataJobStatus, PlantOverview, StartJobResult } from './shared/data';
-import type { DisruptionDetail, DisruptionFormOptions, DisruptionList, SaveResult, WhatIfOptions } from './shared/planning';
+import type { DisruptionDetail, DisruptionFormOptions, DisruptionList, RelatedWork, SaveResult, SimilarDecision, WhatIfOptions } from './shared/planning';
 import type {
   ActionProposals,
   ActionResult,
@@ -254,6 +256,22 @@ async function writeDecisionPageResolver(request: Request): Promise<DecisionPage
   return result;
 }
 
+/* Phase 4, tasks 6 and 7: related work (Teamwork Graph, read as the user) and similar past decisions. */
+
+async function getSimilarDecisionsResolver(request: Request): Promise<SimilarDecision[]> {
+  if (!(await setupReady())) return [];
+  return findSimilarDecisions(forgeExecute, payloadOf(request).disruptionId);
+}
+
+async function getRelatedWorkResolver(request: Request): Promise<RelatedWork> {
+  const none = (message: string): RelatedWork => ({ source: 'STORED', message, items: [] });
+  if (!(await setupReady())) return none(NOT_READY);
+  const id = payloadOf(request).disruptionId;
+  if (typeof id !== 'string' || id === '' || id.length > 64) return none('That disruption no longer exists.');
+  if (!hasScopes(JIRA_SCOPES)) return none(JIRA_NOT_GRANTED);
+  return readRelatedWork(forgeExecute, asUserClient(), asUserGraph, id, { cloudId: request.context?.cloudId, log: (line) => console.log(`[qorren-graph] ${line}`) });
+}
+
 /*
  * Admin page, Phase 4. jira:adminPage is shown to Jira admins only, but a resolver can be invoked
  * directly, so every write checks the caller's Administer Jira permission first (isJiraAdmin).
@@ -366,6 +384,8 @@ export const globalPageHandler = makeResolver<GlobalPageResolvers>({
   confirmActions: confirmActionsResolver,
   syncActions: syncActionsResolver,
   writeDecisionPage: writeDecisionPageResolver,
+  getSimilarDecisions: getSimilarDecisionsResolver,
+  getRelatedWork: getRelatedWorkResolver,
 });
 export const adminPageHandler = makeResolver<AdminPageResolvers>({
   getSetupStatus,

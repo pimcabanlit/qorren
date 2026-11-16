@@ -171,6 +171,47 @@ export interface WhatIfRequest {
   changes: WhatIfChangeInput[];
 }
 
+/** One past decision like the open disruption, scored in code (data dictionary, "Similar past decisions"). */
+export interface SimilarDecision {
+  disruptionId: string;
+  type: DisruptionType;
+  title: string;
+  jiraIssueKey: string | null;
+  /** 3: same target; 2: shares the supplier, work center or item; 1: same kind of disruption only. */
+  score: 1 | 2 | 3;
+  /** Why it matched, such as "Same supplier (SUP-CAST)". */
+  match: string;
+  /** The approved option's strategy (MANUAL for a what-if). */
+  strategy: string | null;
+  /** The approved option's KPIs, as they were when it was decided; kpiId is the schedule_kpi row. */
+  kpis: Array<KpiValue & { kpiId: string | null }>;
+  /** Actions not yet completed or cancelled, by their last known Jira status. */
+  openActions: number;
+  /** The approval, its rationale, actions and decision record page. */
+  decision: DecisionView;
+}
+
+/** A Jira issue or Confluence page related to a disruption. */
+export interface RelatedItem {
+  kind: 'ISSUE' | 'PAGE';
+  /** Issue key, or page ID. */
+  id: string;
+  /** Issue summary, or page title; null when the graph didn't return it. */
+  title: string | null;
+  /** A link inside the site, or the graph's web URL. */
+  href: string | null;
+  /** How Qorren knows: the disruption issue it was found from in the graph, or a stored Qorren link. */
+  via: string;
+}
+
+export interface RelatedWork {
+  /** GRAPH: read from Teamwork Graph (plus Qorren's own links); STORED: Qorren's own links only. */
+  source: 'GRAPH' | 'STORED';
+  /** Set when the graph was not used or could not be read: a plain sentence for the screen. */
+  message: string | null;
+  items: RelatedItem[];
+}
+
 /** Resolver functions behind the Disruptions tab (added to the global page's). */
 export type PlanningResolvers = {
   listDisruptions: () => DisruptionList;
@@ -191,4 +232,65 @@ export type PlanningResolvers = {
   syncActions: (request: { disruptionId: string }) => DecisionView[];
   /** Writes an approved decision as a Confluence page, after the planner confirms. */
   writeDecisionPage: (request: { decisionId: string }) => { ok: boolean; message: string; page?: { id: string; href: string } };
+  /** Up to 5 past decisions like this disruption, scored in code (Phase 4, task 7). */
+  getSimilarDecisions: (request: { disruptionId: string }) => SimilarDecision[];
+  /** Related Jira issues and Confluence pages, from Teamwork Graph when it can be read (Phase 4, task 6). */
+  getRelatedWork: (request: { disruptionId: string }) => RelatedWork;
 };
+
+/**
+ * A disruption form filled in by the agent's propose-disruption action, carried in the global page's
+ * URL (`?qorrenDraft=<JSON>`). The planner checks it on the form and saves it; nothing is recorded
+ * until then. Times are the plant's wall-clock `YYYY-MM-DD` and `HH:MM`, as the form takes them.
+ */
+export interface DisruptionDraft {
+  plantId?: string;
+  type?: DisruptionType;
+  purchaseOrderLineId?: string;
+  deltaMinutes?: string;
+  equipmentId?: string;
+  fromDate?: string;
+  fromTime?: string;
+  toDate?: string;
+  toTime?: string;
+  itemId?: string;
+  qty?: string;
+  orderId?: string;
+  newPriority?: string;
+  jiraIssueKey?: string;
+  description?: string;
+}
+
+export const DRAFT_PARAM = 'qorrenDraft';
+const DRAFT_FIELDS = [
+  'plantId', 'purchaseOrderLineId', 'deltaMinutes', 'equipmentId', 'fromDate', 'fromTime', 'toDate', 'toTime', 'itemId', 'qty', 'orderId', 'newPriority',
+  'jiraIssueKey', 'description',
+] as const;
+
+/** The draft in a page URL, keeping only known fields as short strings; null when there is none. */
+export function draftFromUrl(location: unknown): DisruptionDraft | null {
+  if (typeof location !== 'string') return null;
+  let raw: string | null;
+  try {
+    raw = new URL(location).searchParams.get(DRAFT_PARAM);
+  } catch {
+    return null;
+  }
+  if (!raw || raw.length > 4_000) return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (typeof parsed !== 'object' || parsed === null) return null;
+  const source = parsed as Record<string, unknown>;
+  const draft: DisruptionDraft = {};
+  for (const field of DRAFT_FIELDS) {
+    const value = source[field];
+    if (typeof value === 'string' && value.length <= (field === 'description' ? 2_000 : 64)) draft[field] = value;
+  }
+  const type = DISRUPTION_TYPES.find((t) => t === source.type);
+  if (type) draft.type = type;
+  return Object.keys(draft).length > 0 ? draft : null;
+}

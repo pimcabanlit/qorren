@@ -22,24 +22,26 @@ import {
   Textfield,
   TimePicker,
 } from '@forge/react';
-import { DISRUPTION_TYPE_LABELS, DISRUPTION_TYPES, type DisruptionFormOptions, type DisruptionList, type DisruptionType } from '../../../shared/planning';
+import { DISRUPTION_TYPE_LABELS, DISRUPTION_TYPES, type DisruptionDraft, type DisruptionFormOptions, type DisruptionList, type DisruptionType } from '../../../shared/planning';
 import { formatPlantTime, formatQty, utcToPlantTime } from '../../../shared/format';
-import { disruptionRequest, EMPTY_DISRUPTION_FORM, type DisruptionForm } from '../../forms';
+import { disruptionRequest, formFromDraft, type DisruptionForm } from '../../forms';
 import { failed, invoke } from '../../invoke';
 import { selected, textValue, type Option } from './common';
 
 const TYPE_OPTIONS: Option[] = DISRUPTION_TYPES.map((t) => ({ value: t, label: DISRUPTION_TYPE_LABELS[t] }));
 
 interface Props {
+  /** Fields the Rovo agent prepared (propose-disruption), for the planner to check. */
+  draft?: DisruptionDraft | null;
   onCancel: () => void;
   onRecorded: (disruptionId: string) => void;
 }
 
-export const RecordDisruption = ({ onCancel, onRecorded }: Props) => {
+export const RecordDisruption = ({ draft, onCancel, onRecorded }: Props) => {
   const [plants, setPlants] = useState<DisruptionList['plants']>();
   const [plantId, setPlantId] = useState<string>();
   const [options, setOptions] = useState<DisruptionFormOptions>();
-  const [form, setForm] = useState<DisruptionForm>(EMPTY_DISRUPTION_FORM);
+  const [form, setForm] = useState<DisruptionForm>(() => formFromDraft(draft));
   const [message, setMessage] = useState<string>();
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState<string>();
@@ -48,7 +50,9 @@ export const RecordDisruption = ({ onCancel, onRecorded }: Props) => {
     invoke('listDisruptions')
       .then((list) => {
         setPlants(list.plants);
-        if (list.plants.length === 1) setPlantId(list.plants[0].plantId);
+        const drafted = list.plants.find((p) => p.plantId === draft?.plantId);
+        if (drafted) setPlantId(drafted.plantId);
+        else if (list.plants.length === 1) setPlantId(list.plants[0].plantId);
       })
       .catch((error: unknown) => setLoadError(failed('load the plants', error)));
   }, []);
@@ -131,6 +135,11 @@ export const RecordDisruption = ({ onCancel, onRecorded }: Props) => {
       <Heading as="h2" size="medium">
         Record a disruption
       </Heading>
+      {draft ? (
+        <SectionMessage appearance="information" title="Filled in from a link">
+          <Text>This form was filled in from the link you opened, such as one from the Qorren planner agent. Check every field, then record the disruption yourself.</Text>
+        </SectionMessage>
+      ) : null}
 
       <Stack space="space.050">
         <Label labelFor="qorren-plant">Plant</Label>

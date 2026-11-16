@@ -23,6 +23,7 @@ New to Atlassian? Three terms used throughout:
 | App | `qorren`, registered with `forge create` on Nov 15 (blank template, files in `app/`). App ID is in `app/manifest.yml` |
 | Manifest (Phase 1) | Jira required, Confluence optional; `jira:globalPage`, `jira:adminPage`, `sql`, a lifecycle `trigger`, a `consumer` on the `qorren-jobs` queue (900-second timeout), a spike `rovo:agent` with one `action`; scopes `storage:app` and, for the Teamwork Graph spike, `read:graph:user:atlassian`, `read:graph:issue:jira` and `read:graph:page:confluence`. Code in TypeScript, UI Kit only |
 | Manifest (Phase 4, tasks 1 to 4) | Adds `jira:issuePanel` (`qorren-issue-panel`, its own `issue-panel-resolver` function), `jira:entityProperty` (`qorren-link` on issues, `recordId` and `kind` indexed), and six scopes: `read:jira-work`, `write:jira-work`, `manage:jira-configuration`, `read:space:confluence`, `read:page:confluence`, `write:page:confluence`, approved by Pim on Nov 15. All Jira and Confluence calls are made as the user. A scope change makes the next deploy a major version (4.0.0), so both installs need `forge install --upgrade` |
+| Manifest (Phase 4, tasks 5 to 7) | Not yet deployed. Replaces the spike agent with `qorren-agent` "Qorren planner" (prompt in the `agent-prompt` resource, `src/rovo/prompt/qorren-planner.txt`), ten `action` modules and their ten functions (`rovo-brief` to `rovo-save-summary`), and removes `rovo-get-setup-status`. No new scopes, so the deploy is a minor version and needs no `--upgrade`. `forge lint` passes |
 | Forge terms | Accepted by `forge create --accept-terms` on Nov 15, with Pim's approval. They include agreeing to be billed for usage beyond the free allowance |
 | Deployed | Development environment, version 4.2.0 (Phase 4 tasks 1 to 4, PR #18), deployed Nov 15 with Pim's go-ahead. 4.0.0 was the major version for the six new scopes: both Jira installs were upgraded with `forge install --upgrade`, and Qorren was installed in Confluence on both sites. 4.2.0 is the Confluence detection fix (lesson 20), a minor version. Before that: 3.4.0 (Phase 3, PR #14), 3.2.0 (Phase 2, PR #13), 3.0.0 (the read:graph scopes). Staging and production: nothing yet |
 | Runtime in the manifest | `nodejs24.x`, 256 MB, arm64 (from the template) |
@@ -189,8 +190,9 @@ stay on the admin page: **Rovo on this site** (`rovo.isEnabled()`), and **Run Te
 runs in the browser as the signed-in admin (Teamwork Graph calls only run as a user): an `echo`, then the
 curated `atlassianUserWorkQuery` for that admin's recent work, logged as `[qorren-twg]`. Curated queries
 need no registration; new apps can't send raw Cypher, and a persisted query can only be registered from a
-browser (lesson 17). The spike Rovo agent answers in Jira > **Chat** > **Qorren (spike)** until Phase 4
-replaces it.
+browser (lesson 17). Phase 4 removed both: the spike agent became the Qorren planner, and the admin page's
+Teamwork Graph check gave way to "Related work" on the disruption screen (`app/src/graph/related.ts`).
+**Rovo on this site** stays.
 
 | Question | Why it matters |
 | --- | --- |
@@ -224,6 +226,7 @@ replaces it.
 | 18 | `forge lint` failed in a new cloud session: "Prompts can not be meaningfully rendered in non-TTY environments" | The CLI asks once whether to share usage analytics | Run `forge settings set usage-analytics false` once per machine before other commands |
 | 19 | Unit tests of resolvers that call `permissions.hasScope` or `getAppContext` threw "Forge runtime not found" | Both read the Forge runtime, which Vitest doesn't have | `hasScopes` and `confluenceInstalled` in `app/src/atlassian/client.ts` treat a missing runtime as granted and not installed; tests mock them where it matters |
 | 20 | Qorren admin said "Confluence is not connected" on a site where `forge install list` showed Confluence | `getAppContext().installation.contexts` arrive as plain objects on Forge, not the `ContextAri` objects with `toString()` the type describes, so matching on `String(context)` never found Confluence | `isConfluenceContext` in `app/src/atlassian/client.ts` reads `resourceOwner` or an ARI inside the object (version 4.2.0), and logs the contexts' shape once when it finds none |
+| 21 | `forge lint` refused the new actions: "must NOT have more than 255 characters", "must NOT have more than 10 properties", and "The function key exceeds 23 characters" | An `action`'s and an agent's `description` are capped at 255 characters, an action takes at most 10 inputs, and function keys at most 23 characters (conversation starters: 85). The CLI's schema is in `@forge/manifest/out/schema/manifest-schema.json` | Short action descriptions (detail in the input descriptions and the prompt resource), `propose-disruption` infers the type instead of taking it, and short function keys such as `rovo-brief` |
 
 ## Observed cost
 
@@ -251,7 +254,12 @@ Checked in the developer console at the end of each phase from Phase 2 on.
 - [x] Run the Phase 1 spikes above
 - [x] First deploy and install on qorren-dev (needs Pim's go-ahead)
 - [ ] Delete the two test items on the demo site (DESIGN-8 and the Marketing page "Qorren test: Teamwork Graph check") once they are no longer useful
-- [ ] A persisted Cypher query for pages linked to a disruption issue, registered by Pim in TWG Labs, if Phase 4 needs it (lesson 17)
+- [ ] Register the persisted Cypher query for related work in TWG Labs (Pim, signed in; lesson 17): the query is
+      `RELATED_WORK_QUERY_TEXT` in `app/src/graph/related.ts`, with `$id` a required ARI. Its key then goes in
+      `RELATED_WORK_QUERY_KEY`. Until then the disruption screen says Teamwork Graph isn't set up
+- [ ] Phase 4 tasks 5 to 7 on the demo site (needs Pim's go-ahead to deploy): the two Done-when questions in Rovo
+      chat, related work from the graph, and a second SUP-CAST delay listing the first decision. Check on the site:
+      `asUser()` and `requestTeamworkGraph` inside Rovo actions, and that the page link keeps `qorrenDraft`
 - [x] Phase 4 tasks 1 to 4 tried on the demo site (Nov 15, Verified): Jira setup twice, B approved and its two actions
       created and linked, the panel on a linked and an unlinked issue, policy links and the decision record page
 - [ ] The decision record's options table has 11 columns, so Confluence squeezes the headers; fewer columns or a

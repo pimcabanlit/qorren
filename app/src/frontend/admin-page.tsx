@@ -18,7 +18,6 @@ import { JiraSetup } from './components/admin/JiraSetup';
 import { PlantData } from './components/PlantData';
 import { RovoStatus } from './components/RovoStatus';
 import { SetupProgress } from './components/SetupProgress';
-import { TeamworkGraphCheck } from './components/TeamworkGraphCheck';
 import { useSetupStatus } from './useSetupStatus';
 
 const invoke = makeInvoke<AdminPageResolvers>();
@@ -77,7 +76,6 @@ const App = () => {
       {status.state === 'READY' ? <JiraSetup /> : null}
       {status.state === 'READY' ? <ConfluenceSetup /> : null}
       <RovoStatus />
-      <TeamworkGraphCheck />
     </Stack>
   );
 };

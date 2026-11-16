@@ -9,8 +9,9 @@ demo video and the submission checklist.
 - **Judging:** Jan 5 to Feb 3, 2027. The app must stay installed, working and free to test until then.
 - **Where it stands (Nov 15):** Phases 1 to 3 are done. Phase 4 tasks 1 to 4 (Jira setup, decisions
   and actions, the issue panel, Confluence) are done and run on the demo site, one-atlas-cfcv (version
-  4.2.0), which is the main site from now on because it has Rovo; tasks 5 to 10 are next. See
-  [forge-setup.md](forge-setup.md).
+  4.2.0), which is the main site from now on because it has Rovo. Tasks 5 to 7 (the Rovo agent, Teamwork
+  Graph, similar past decisions) are built and tested, waiting to be deployed and tried on the site;
+  tasks 8 to 10 are next. See [forge-setup.md](forge-setup.md).
 
 What the app does is in [concept.md](concept.md). How it is built is in
 [architecture.md](architecture.md). Every table and formula is in [data-dictionary.md](data-dictionary.md).
@@ -169,6 +170,25 @@ it is not connected). Choices made while building:
   Administer Jira permission on the server, not only the admin page's visibility.
 - Confluence counts as connected when the app is installed on Confluence on the same site and a Qorren
   space is chosen. Policy page links survive a re-import of the plant data.
+
+**Tasks 5 to 7 (Nov 16): built, not yet deployed.** The agent, its ten actions, the related work and the
+similar decisions are tested in `app/test/integration/agent.test.ts` on a local TiDB with the sample plant
+and a fake Jira: the brief for POL-3001 lists MO-1002 and options A and B with evidence on every figure;
+"move MO-1001 to ASM-02" runs as an agent what-if the validator judges; every call is a step from the
+context's account; the saved summary comes back in the next brief; deciding POL-3001 makes a POL-3002
+delay list it first ("Same supplier (SUP-CAST)", its strategy, rationale and action status), and nothing
+before. The screens are tested in `app/test/disruption-screens.test.tsx`. Choices made while building:
+
+- The agent's prompt is a resource file with the rules, a way of working, a glossary and the worked
+  example; action descriptions are capped at 255 characters by the manifest.
+- `propose-disruption` writes nothing: it returns a link that opens the form filled in, and the planner
+  records it.
+- The agent's what-if is computed inline only when no plant data job is running; otherwise it is queued
+  and read later with `get-scenario-comparison`.
+- Related work lists Qorren's own links first and adds what Teamwork Graph knows through a persisted
+  query; until Pim registers the query, the screen says the graph isn't set up.
+- A past decision counts as similar by its best matching effect (3 same target, 2 same supplier, item or
+  work center, 1 same kind), newest first among equals, at most 5.
 
 1. **Jira setup.** An admin page step that creates (with the admin's confirmation) a Qorren project and
    the issue types it needs, or maps existing ones.
