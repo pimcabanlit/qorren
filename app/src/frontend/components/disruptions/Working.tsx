@@ -27,7 +27,6 @@ import type { FigureRows, FigureWorking, ImpactStock, OrderImpact } from '../../
 import { failed, invoke } from '../../invoke';
 import { at, checkText, deliveryText, isZero, minutes, n, qty, shiftText } from './working-text';
 
-
 /* One figure. */
 
 interface FigureProps {
