@@ -212,6 +212,51 @@ export interface RelatedWork {
   items: RelatedItem[];
 }
 
+/** The Qorren planner agent (manifest.yml, rovo:agent), for rovo.open. */
+export const QORREN_AGENT = { key: 'qorren-agent', name: 'Qorren planner' } as const;
+
+/** The Qorren planner's actions, as the step list names them. */
+export const AGENT_ACTION_LABELS: Record<string, string> = {
+  'get-disruption-brief': 'Read the brief',
+  'find-affected-orders': 'Listed the affected orders',
+  'get-scenario-comparison': 'Compared the options',
+  'get-order-context': 'Read an order',
+  'get-relevant-policies': 'Read the policies',
+  'propose-disruption': 'Prepared a disruption form',
+  'run-scenarios': 'Computed the options again',
+  'find-similar-decisions': 'Looked for similar past decisions',
+  'test-what-if': 'Tested a what-if',
+  'save-investigation-summary': 'Saved its summary',
+};
+
+/** One Qorren planner action call (system_agent_step), for the step list. */
+export interface AgentStepView {
+  stepId: string;
+  actionKey: string;
+  accountId: string;
+  /** The validated inputs, IDs left out. */
+  input: string | null;
+  /** What Qorren answered, one line written by code. */
+  result: string;
+  status: 'OK' | 'REJECTED' | 'ERROR';
+  createdAt: string;
+}
+
+/** The agent's latest saved summary, split at its numbers; `unchecked` marks a number no action returned. */
+export interface AgentSummaryView {
+  segments: Array<{ text: string; unchecked?: true }>;
+  checked: number;
+  unchecked: string[];
+  savedBy: string;
+  savedAt: string;
+}
+
+export interface AgentActivity {
+  summary: AgentSummaryView | null;
+  /** Newest first. */
+  steps: AgentStepView[];
+}
+
 /** Resolver functions behind the Disruptions tab (added to the global page's). */
 export type PlanningResolvers = {
   listDisruptions: () => DisruptionList;
@@ -236,6 +281,8 @@ export type PlanningResolvers = {
   getSimilarDecisions: (request: { disruptionId: string }) => SimilarDecision[];
   /** Related Jira issues and Confluence pages, from Teamwork Graph when it can be read (Phase 4, task 6). */
   getRelatedWork: (request: { disruptionId: string }) => RelatedWork;
+  /** The agent's checked summary and its steps on this disruption (Phase 4, task 8). */
+  getAgentActivity: (request: { disruptionId: string }) => AgentActivity;
 };
 
 /**

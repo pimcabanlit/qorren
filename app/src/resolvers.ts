@@ -37,7 +37,10 @@ import { findSimilarDecisions } from './planning/similar';
 import { readSetupRecord } from './setup/record';
 import { canRetryNow, computeSetupStatus, shouldRequeue } from './setup/status';
 import type { DataJobStatus, PlantOverview, StartJobResult } from './shared/data';
-import type { DisruptionDetail, DisruptionFormOptions, DisruptionList, RelatedWork, SaveResult, SimilarDecision, WhatIfOptions } from './shared/planning';
+import type { AgentActivity, DisruptionDetail, DisruptionFormOptions, DisruptionList, RelatedWork, SaveResult, SimilarDecision, WhatIfOptions } from './shared/planning';
+import { readAgentActivity } from './rovo/steps';
+import { askCase, kvsRuns, readTestState, scoreAnswer, startRun } from './rovo/test-runs';
+import type { AgentTestResult, AgentTestRun, AgentTestState } from './shared/agent-test';
 import type {
   ActionProposals,
   ActionResult,
@@ -272,6 +275,15 @@ async function getRelatedWorkResolver(request: Request): Promise<RelatedWork> {
   return readRelatedWork(forgeExecute, asUserClient(), asUserGraph, id, { cloudId: request.context?.cloudId, log: (line) => console.log(`[qorren-graph] ${line}`) });
 }
 
+/* Phase 4, task 8: the agent's checked summary and its steps on a disruption. */
+
+async function getAgentActivityResolver(request: Request): Promise<AgentActivity> {
+  if (!(await setupReady())) return { summary: null, steps: [] };
+  const id = payloadOf(request).disruptionId;
+  if (typeof id !== 'string' || id === '' || id.length > 64) return { summary: null, steps: [] };
+  return readAgentActivity(forgeExecute, id);
+}
+
 /*
  * Admin page, Phase 4. jira:adminPage is shown to Jira admins only, but a resolver can be invoked
  * directly, so every write checks the caller's Administer Jira permission first (isJiraAdmin).
@@ -357,6 +369,33 @@ async function unlinkPolicyPageResolver(request: Request): Promise<ActionResult>
   return unlinkPolicyPage(forgeExecute, request.payload);
 }
 
+/* Admin page, Phase 4, task 9: the agent test set. Admins only, reads included: answers are kept. */
+
+const NOT_ADMIN_TEST = { ok: false as const, message: NOT_ADMIN };
+
+async function getAgentTests(): Promise<AgentTestState | null> {
+  if (!(await isAdmin())) return null;
+  return readTestState(kvsRuns);
+}
+
+async function startAgentTestRun(request: Request): Promise<AgentTestResult<AgentTestRun>> {
+  if (!(await isAdmin())) return NOT_ADMIN_TEST;
+  return startRun(kvsRuns, payloadOf(request).label, accountIdOf(request), new Date());
+}
+
+async function askAgentTestCase(request: Request): Promise<AgentTestResult<AgentTestRun>> {
+  if (!(await isAdmin())) return NOT_ADMIN_TEST;
+  const p = payloadOf(request);
+  return askCase(kvsRuns, p.runId, p.caseId, accountIdOf(request), new Date());
+}
+
+async function scoreAgentTestCase(request: Request): Promise<AgentTestResult<AgentTestRun>> {
+  if (!(await setupReady())) return { ok: false, message: NOT_READY };
+  if (!(await isAdmin())) return NOT_ADMIN_TEST;
+  const p = payloadOf(request);
+  return scoreAnswer(kvsRuns, forgeExecute, { runId: p.runId, caseId: p.caseId, answer: p.answer }, new Date());
+}
+
 /* Issue panel. The issue key is the panel's own context, never the payload. */
 
 async function getIssuePanel(request: Request): Promise<IssuePanelData> {
@@ -386,6 +425,7 @@ export const globalPageHandler = makeResolver<GlobalPageResolvers>({
   writeDecisionPage: writeDecisionPageResolver,
   getSimilarDecisions: getSimilarDecisionsResolver,
   getRelatedWork: getRelatedWorkResolver,
+  getAgentActivity: getAgentActivityResolver,
 });
 export const adminPageHandler = makeResolver<AdminPageResolvers>({
   getSetupStatus,
@@ -407,5 +447,9 @@ export const adminPageHandler = makeResolver<AdminPageResolvers>({
   getPolicyTargets,
   linkPolicyPage: linkPolicyPageResolver,
   unlinkPolicyPage: unlinkPolicyPageResolver,
+  getAgentTests,
+  startAgentTestRun,
+  askAgentTestCase,
+  scoreAgentTestCase,
 });
 export const issuePanelHandler = makeResolver<IssuePanelResolvers>({ getIssuePanel });

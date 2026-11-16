@@ -132,7 +132,7 @@ The worked example in the data dictionary, step by step: purchase order line `PO
 | Data access | `@forge/sql` with `sql.prepare(...).bindParams(...)` | The only place SQL is written. Bound parameters only; logical foreign keys checked here |
 | Rovo agent | `rovo:agent` | "Qorren planner": investigates disruptions and explains options through the actions below |
 | Rovo actions | `action` modules | Read engine output, queue runs, prepare forms. None writes to Jira or Confluence |
-| Settings | Forge KVS (`storage:app` scope) | The setup record (see Schema migrations); the Jira project and issue types (`qorren:settings:jira`) and the Confluence space (`qorren:settings:confluence`); later risk thresholds and ranking weights |
+| Settings | Forge KVS (`storage:app` scope) | The setup record (see Schema migrations); the Jira project and issue types (`qorren:settings:jira`) and the Confluence space (`qorren:settings:confluence`); the agent test set's runs (`qorren:agent-test:runs` and `qorren:agent-test:run:<id>`); later risk thresholds and ranking weights |
 | Issue property | `jira:entityProperty` | Indexes the `qorren-link` property (`recordId`, `kind`) on the issues Qorren creates, so a retry finds them with JQL |
 
 UI Kit only: every component comes from `@forge/react` (tables are `DynamicTable`), per `app/AGENTS.md`.
@@ -266,7 +266,7 @@ cost and new ways to fail without changing what the planner or a judge sees.
 | `run-scenarios` | TRIGGER | Queues a fresh set of options for a saved disruption. Writes Qorren scenario rows only |
 | `find-similar-decisions` | GET | Up to 5 past disruptions like this one, scored in code: what was chosen, its KPIs then, the rationale, its follow-up actions and status, the Confluence decision record |
 | `test-what-if` | TRIGGER | Builds a `MANUAL` scenario from up to 3 changes (assign a machine, start no earlier than, run before another operation), computes and validates it, and returns feasibility, violations and KPIs. Writes Qorren scenario rows only |
-| `save-investigation-summary` | CREATE | Saves the agent's summary for a disruption; Qorren checks its numbers before showing it. Writes Qorren SQL only, never Jira or Confluence |
+| `save-investigation-summary` | CREATE | Saves the agent's summary for a disruption; Qorren checks its numbers, tells the agent which did not check, and marks them wherever it shows the summary. Writes Qorren SQL only, never Jira or Confluence |
 
 Every action checks its inputs on the server (IDs must exist in this installation), reads as the user
 where it touches Jira or Confluence, and returns figures as decimal strings with evidence references.
@@ -303,6 +303,14 @@ screens check `rovo.isEnabled()` before offering "Ask Rovo".
   saves. The link's site comes from Jira's `serverInfo`, never from the browser's page URL.
 - The disruption screen has "Ask Rovo" (shown only when `rovo.isEnabled()`), which opens the Qorren
   planner on that disruption with `rovo.open`.
+- **The agent's work on screen (task 8).** The disruption screen ("The agent's work") and the Jira issue
+  panel show the agent's latest saved summary and its newest 25 steps (when, which action in plain words,
+  what it was asked with, Qorren's one-line answer, status and for whom). The summary is checked by
+  `numbers.ts` as the data dictionary describes (Evidence references, Where the number check runs): it says
+  how many numbers matched, and each number that did not is shown in bold red with "(not checked)". The
+  summary is the agent's text, so it is shown as plain text, never as markup. Every step also logs the
+  numbers in its answer (`numbers_json`), because the agent may repeat a number from a validator message
+  or a policy excerpt as well as from a figure.
 
 ### Context engineering
 
@@ -357,6 +365,23 @@ Left to Rovo: summarizing a long chat. Not used: splitting the work across sever
 should call and the figures its answer should contain. Run on the dev site after every prompt, action
 or brief change, and before the video. Results, and the number of action calls per question, are
 recorded in the PR that changes the agent, so a context change has to show it helps.
+
+As built (Phase 4, task 9): 18 questions in `app/src/rovo/test-set.ts`, run from the admin page ("Agent
+test set", Jira admins only, every resolver checks). Rovo has no API to put a question to an agent from
+code, so the admin runs each question by hand: "Ask in Rovo" records the time and opens the Qorren
+planner with the question (`rovo.open`), the admin copies the answer back, and "Score" checks it. The
+question's calls are that admin's steps from the time it was asked until the next question was asked.
+A question passes when the actions it needs answered and none it must not call were called; it made no
+more calls than its budget; the answer says the expected words and states the expected figures (a figure
+in hours counts for its minutes); and every number in the answer passes the number check against what
+those calls returned or the question states. At least 90% must pass. Runs are admin records, not plant
+data, so they live in KVS: an index of the newest 10 runs with their totals, and one value per run with
+its checks and the start of each answer (an answer is scored up to 6,000 characters). The questions assume the demo state: the sample
+plant, the Safety Stock Policy linked to HSG-200, one POL-3001 delay decided with B and a second open;
+none of them makes a what-if the recommended option, so the set can run again. qorren-dev has no Rovo,
+so the set runs on the demo site, one-atlas-cfcv. `app/test/integration/agent-test-set.test.ts` checks on
+the sample plant that an agent answering from the actions alone passes every question within its
+budget.
 
 ### Jira
 
@@ -467,7 +492,7 @@ Forge charges per app per month beyond a free allowance; usage past it is billed
 | --- | --- | --- |
 | Function compute | 200,000 GB-seconds | Small: at 256 MB, that is about 220 hours of function time |
 | Forge SQL | 1 hour of compute, 100,000 requests, 730 GB-hours of storage | The one to watch: multi-row inserts and one read per table per run keep requests low |
-| KVS | 0.1 GB read, 0.1 GB written | Settings and the setup record only |
+| KVS | 0.1 GB read, 0.1 GB written | Settings, the setup record and the agent test set's runs only |
 | Logs | 1 GB | No row-level logging; never log a full Forge context |
 | LLM | No free allowance | Not used: the agent runs on Rovo, which uses the site's Rovo credits, not Qorren's |
 

@@ -1,6 +1,6 @@
 // The Qorren admin page (Jira settings > Apps > Qorren admin): setup status (and running setup again),
 // then plant data (loading the sample plant and importing CSV files), the Jira project Qorren writes
-// to, and Confluence when it is connected.
+// to, Confluence when it is connected, and the agent test set.
 
 import React, { useState } from 'react';
 import ForgeReconciler, {
@@ -13,6 +13,7 @@ import ForgeReconciler, {
 } from '@forge/react';
 import { makeInvoke } from '@forge/bridge';
 import type { AdminPageResolvers } from '../shared/setup';
+import { AgentTestSet } from './components/admin/AgentTestSet';
 import { ConfluenceSetup } from './components/admin/ConfluenceSetup';
 import { JiraSetup } from './components/admin/JiraSetup';
 import { PlantData } from './components/PlantData';
@@ -76,6 +77,7 @@ const App = () => {
       {status.state === 'READY' ? <JiraSetup /> : null}
       {status.state === 'READY' ? <ConfluenceSetup /> : null}
       <RovoStatus />
+      {status.state === 'READY' ? <AgentTestSet /> : null}
     </Stack>
   );
 };

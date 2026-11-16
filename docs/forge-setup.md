@@ -230,6 +230,7 @@ Teamwork Graph check gave way to "Related work" on the disruption screen (`app/s
 | 20 | Qorren admin said "Confluence is not connected" on a site where `forge install list` showed Confluence | `getAppContext().installation.contexts` arrive as plain objects on Forge, not the `ContextAri` objects with `toString()` the type describes, so matching on `String(context)` never found Confluence | `isConfluenceContext` in `app/src/atlassian/client.ts` reads `resourceOwner` or an ARI inside the object (version 4.2.0), and logs the contexts' shape once when it finds none |
 | 21 | `forge lint` refused the new actions: "must NOT have more than 255 characters", "must NOT have more than 10 properties", and "The function key exceeds 23 characters" | An `action`'s and an agent's `description` are capped at 255 characters, an action takes at most 10 inputs, and function keys at most 23 characters (conversation starters: 85). The CLI's schema is in `@forge/manifest/out/schema/manifest-schema.json` | Short action descriptions (detail in the input descriptions and the prompt resource), `propose-disruption` infers the type instead of taking it, and short function keys such as `rovo-brief` |
 | 22 | Rovo showed a "Please review" card with Confirm selected before `test-what-if` and `save-investigation-summary` ran | Rovo asks the user before any action whose `actionVerb` is not `GET`; those two are `TRIGGER` and `CREATE` because they write Qorren rows (never Jira or Confluence) | Kept: the planner sees and confirms each write before it happens |
+| 23 | The build plan asked for the agent test set to run on qorren-dev, and for it to run "automatically" | qorren-dev has no Rovo (lesson 16), and Forge has no API to put a question to a Rovo agent from code: `rovo.open` only opens the chat with a prompt | The test set runs on the demo site, from the admin page: "Ask in Rovo" records the time and opens the chat with the question, the admin pastes the answer back, and Qorren scores it with the agent's logged calls since that time |
 
 ## Observed cost
 
@@ -265,6 +266,9 @@ Checked in the developer console at the end of each phase from Phase 2 on.
 - [x] Phase 4 tasks 5 to 7 on the demo site (Nov 16, Verified): similar decisions, related work with and without a
       Jira issue (the graph read as the user), both Done-when questions in Rovo chat, with `asUser()` inside Rovo actions
 - [ ] Still to see on the site: an infeasible agent what-if (the 3-try stop is covered by tests only)
+- [ ] Phase 4 tasks 8 to 10 on the demo site (needs Pim's go-ahead to deploy): v070 applies when the Qorren page is
+      opened (lesson 13); then the agent's checked summary and steps on the disruption and on QRN-1, and the agent
+      test set's two runs (before and after any prompt change) from the admin page, with the results in the PR
 - [x] Phase 4 tasks 1 to 4 tried on the demo site (Nov 15, Verified): Jira setup twice, B approved and its two actions
       created and linked, the panel on a linked and an unlinked issue, policy links and the decision record page
 - [ ] The decision record's options table has 11 columns, so Confluence squeezes the headers; fewer columns or a

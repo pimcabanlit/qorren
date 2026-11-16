@@ -27,6 +27,7 @@ const handlers = await import('../../src/rovo/handlers');
 const { runAction } = handlers;
 const agent = await import('../../src/rovo/agent');
 const { getDisruptionBrief } = await import('../../src/rovo/brief');
+const { readAgentActivity } = await import('../../src/rovo/steps');
 const { proposeDisruption } = await import('../../src/rovo/propose');
 const { testWhatIf } = await import('../../src/rovo/what-if');
 const { draftFromUrl } = await import('../../src/shared/planning');
@@ -175,6 +176,36 @@ describe.skipIf(!TIDB_URL)('the Rovo actions against TiDB', () => {
     expect(new Set(logged.map((s) => s.account_id))).toEqual(new Set(['planner-1']));
     expect(logged.filter((s) => s.step_status === 'REJECTED').map((s) => s.action_key)).toEqual(['get-disruption-brief', 'test-what-if']);
     expect(logged.filter((s) => s.action_key !== 'get-order-context' && s.action_key !== 'propose-disruption' && s.step_status === 'OK').every((s) => s.disruption_id === first)).toBe(true);
+  });
+
+  it('task 8: a summary with a number no action returned is saved, marked on screen and named in the next brief; the steps match the calls', async () => {
+    // The what-if's validator message (MO-1014 finishes 2,235 minutes late) is in the numbers logged for its step.
+    const [whatIf] = await db.rows<{ numbers_json: string }>("SELECT numbers_json FROM system_agent_step WHERE action_key = 'test-what-if' AND step_status = 'OK'");
+    expect(JSON.parse(whatIf.numbers_json)).toEqual(expect.arrayContaining(['2235', '4780']));
+
+    const saved = await call('save-investigation-summary', agent.saveSummary, {
+      disruption: 'POL-3001',
+      summary: 'MO-1002 is short 7 of HSG-200 (18 hours late delivery). Option A leaves it 120 minutes late; my own estimate was 999.\nMoving MO-1001 to ASM-02 gives 4,780 minutes of lateness.',
+    });
+    expect(saved.summary).toMatch(/1 number is not among what Qorren's actions returned: 999/);
+
+    const activity = await readAgentActivity(db.execute, first);
+    expect(activity.summary).toMatchObject({ unchecked: ['999'], checked: 4, savedBy: 'planner-1' });
+    expect(activity.summary!.segments.filter((x) => x.unchecked).map((x) => x.text)).toEqual(['999']);
+    expect(activity.summary!.segments.map((x) => x.text).join('')).toContain('my own estimate was 999.');
+    const onDisruption = (await steps()).filter((x) => x.disruption_id === first).map((x) => x.action_key).reverse();
+    expect(activity.steps.map((x) => x.actionKey)).toEqual(onDisruption);
+    expect(activity.steps[0]).toMatchObject({ actionKey: 'save-investigation-summary', status: 'OK', accountId: 'planner-1' });
+    expect(activity.steps.every((x) => !(x.input ?? '').includes(first))).toBe(true);
+
+    const brief = await call('get-disruption-brief', getDisruptionBrief, { disruption: 'POL-3001' });
+    expect(JSON.stringify(brief.items)).toContain('do not repeat without checking: 999');
+    // A corrected summary checks clean, and the step's own reply does not make 999 allowed.
+    const fixed = await call('save-investigation-summary', agent.saveSummary, { disruption: 'POL-3001', summary: 'Option A leaves MO-1002 120 minutes late, not 999.' });
+    expect(fixed.summary).toMatch(/999/);
+    const fixedOk = await call('save-investigation-summary', agent.saveSummary, { disruption: 'POL-3001', summary: 'Option A leaves MO-1002 120 minutes late; B leaves none late.' });
+    expect(fixedOk.summary).toMatch(/All 1 number in it match/);
+    expect((await readAgentActivity(db.execute, first)).summary).toMatchObject({ unchecked: [], checked: 1 });
   });
 
   it('related work: the links Qorren keeps, with a plain message while the graph is not set up', async () => {

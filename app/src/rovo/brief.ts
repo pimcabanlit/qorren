@@ -20,9 +20,12 @@ import { DISRUPTION_TYPE_LABELS } from '../shared/planning';
 import { affectedOrderFigures, comparisonFigures, disruptionOf, ok, optionItem, pointer, rejected, type AgentDeps, type Inputs, type Outcome } from './agent';
 import { readPolicyExcerpts } from './policies';
 import { quote, type Figure } from './respond';
-import { latestNote } from './steps';
+import { checkedNote } from './steps';
 
 export const BRIEF_BUDGET = 8_000;
+/** The agent's own notes are not Qorren figures: the step log leaves their numbers out (handlers.ts). */
+export const NOTES_SECTION = '6. Notes from earlier conversations';
+export const NOTES_SOURCE = 'Agent notes';
 const BRIEF_KPIS = ['LATE_ORDERS', 'TOTAL_LATENESS', 'SAFETY_BREACH_QTY', 'OPS_MOVED'];
 
 interface Section {
@@ -103,9 +106,9 @@ export async function getDisruptionBrief(deps: AgentDeps, input: Inputs): Promis
   const optionLines: string[] = [];
   for (const card of [...(disrupted ? [disrupted] : []), ...ranked]) {
     const built = optionItem(card, recommendedId, kpiIds.get(card.scenarioId), runs.get(card.scenarioId) ?? null, 0);
-    figures.push(...built.figures.filter((f) => BRIEF_KPIS.includes(f.figure) || f.figure === 'error_count'));
+    figures.push(...built.figures.filter((f) => BRIEF_KPIS.includes(f.figure) || f.figure === 'error_count' || f.figure === 'rank'));
     const kpis = card.kpis.filter((k) => BRIEF_KPIS.includes(k.name)).map((k) => `${kpiLabel(k.name)} ${formatQty(k.value)} ${k.unit}`);
-    const verdict = card.state !== 'COMPUTED' ? card.state.toLowerCase() : card.feasible ? `feasible, rank ${card.rank}` : `infeasible, ${card.errorCount} errors`;
+    const verdict = card.state !== 'COMPUTED' ? card.state.toLowerCase() : card.feasible ? `feasible, rank ${card.rank}` : `infeasible, ${card.errorCount} error${card.errorCount === 1 ? '' : 's'}`;
     optionLines.push(`${card.name}${card.scenarioId === recommendedId ? ' (recommended)' : ''}: ${verdict}; ${kpis.join(', ')}.`);
   }
   if (detail.recommendation) optionLines.push(`Why: ${detail.recommendation.description}`);
@@ -136,16 +139,19 @@ export async function getDisruptionBrief(deps: AgentDeps, input: Inputs): Promis
         : similar.slice(0, 3).map((s) => {
             const late = s.kpis.find((k) => k.name === 'LATE_ORDERS');
             const open = s.decision.actions.length === 0 ? 'no actions' : s.openActions > 0 ? `${s.openActions} of ${s.decision.actions.length} actions still open` : 'all actions done';
-            return `${s.title}: ${s.match.toLowerCase()}; chose ${s.decision.scenarioName}${late ? ` (late orders ${formatQty(late.value)})` : ''}; ${open}.`;
+            return `${s.title}: ${s.match.charAt(0).toLowerCase()}${s.match.slice(1)}; chose ${s.decision.scenarioName}${late ? ` (late orders ${formatQty(late.value)})` : ''}; ${open}.`;
           }),
     more: Math.max(0, similar.length - 3),
     min: 0,
   };
 
   // 6. The agent's notes from earlier conversations.
-  const note = await latestNote(deps.execute, d.disruptionId);
-  if (note) quoted.push(quote(`Agent notes saved ${formatPlantTime(note.createdAt, zone)}`, note.text, 1_500));
-  const s6: Section = { title: '6. Notes from earlier conversations', lines: [note ? `Saved ${formatPlantTime(note.createdAt, zone)}: see quoted "Agent notes".` : 'None yet.'], more: 0, min: 1 };
+  const note = await checkedNote(deps.execute, d.disruptionId);
+  if (note) quoted.push(quote(`${NOTES_SOURCE} saved ${formatPlantTime(note.createdAt, zone)}`, note.text, 1_500));
+  const noteLine = note
+    ? `Saved ${formatPlantTime(note.createdAt, zone)}: see quoted "Agent notes". ${note.unchecked.length === 0 ? 'Every number in them matches what Qorren returned.' : `Not among what Qorren returned, so do not repeat without checking: ${note.unchecked.join(', ')}.`}`
+    : 'None yet.';
+  const s6: Section = { title: NOTES_SECTION, lines: [noteLine], more: 0, min: 1 };
 
   // 7. Related Jira issues and Confluence pages.
   const related = await readRelatedWork(deps.execute, deps.atl, deps.graph, d.disruptionId, { cloudId: deps.cloudId, log: deps.log });

@@ -215,7 +215,7 @@ export async function proposeDisruption(deps: AgentDeps, input: Inputs): Promise
   const link = site && path ? `${site}${path}?${new URLSearchParams({ [DRAFT_PARAM]: JSON.stringify(draft) }).toString()}` : null;
   return ok(
     {
-      summary: `A ${DISRUPTION_TYPE_LABELS[type].toLowerCase()} disruption form is ready for the planner to check and record in Qorren${missing.length > 0 ? `; still to fill in: ${missing.join(', ')}` : ''}. Nothing is recorded until the planner saves it.`,
+      summary: `The form for a new disruption (${DISRUPTION_TYPE_LABELS[type].toLowerCase()}) is ready for the planner to check and record in Qorren${missing.length > 0 ? `; still to fill in: ${missing.join(', ')}` : ''}. Nothing is recorded until the planner saves it.`,
       items: [{ form, link, missing }],
       total: 1,
       figures: [],

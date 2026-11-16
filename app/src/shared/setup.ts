@@ -20,6 +20,7 @@ import type {
   ProjectIssueTypes,
 } from './integrations';
 import type { PlanningResolvers } from './planning';
+import type { AgentTestResult, AgentTestRun, AgentTestState } from './agent-test';
 
 /** Where the one-time schema setup of this installation stands. */
 export type SetupState = 'SETTING_UP' | 'READY' | 'FAILED';
@@ -72,6 +73,12 @@ export type AdminPageResolvers = SetupResolvers & {
   getPolicyTargets: () => PolicyTargets;
   linkPolicyPage: (request: LinkPolicyRequest) => ActionResult;
   unlinkPolicyPage: (request: { pageId: string; kind: PolicyKind }) => ActionResult;
+  /* Phase 4, task 9: the agent test set. Null for anyone who is not a Jira admin. */
+  getAgentTests: () => AgentTestState | null;
+  startAgentTestRun: (request: { label: string }) => AgentTestResult<AgentTestRun>;
+  /** Records the time; the page then opens the question in Rovo. */
+  askAgentTestCase: (request: { runId: string; caseId: string }) => AgentTestResult<AgentTestRun>;
+  scoreAgentTestCase: (request: { runId: string; caseId: string; answer: string }) => AgentTestResult<AgentTestRun>;
 };
 
 /** Resolver functions behind the Jira issue panel. The issue comes from the panel's context. */

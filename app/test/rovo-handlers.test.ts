@@ -64,6 +64,23 @@ describe('runAction', () => {
     expect((run.mock.calls[0] as unknown as [{ contextIssueKey: unknown }])[0].contextIssueKey).toBeNull();
   });
 
+  it("logs every number in the answer, but not the ones in the agent's own notes", async () => {
+    const answer: Outcome = {
+      ...done,
+      response: {
+        summary: 'Brief: 2 affected orders.',
+        items: [{ section: '3. Options', lines: ['A: Late orders 1 COUNT, Total lateness 120 MINUTES.'] }, { section: '6. Notes from earlier conversations', lines: ['Not among what Qorren returned: 999.'] }],
+        total: 2,
+        figures: [],
+        more: [],
+        quoted: [{ source: 'Safety Stock Policy (page 1, version 2), section "Rules"', text: 'Keep 5 days of stock.' }, { source: 'Agent notes saved Dec 8', text: 'It is 999 minutes late.' }],
+      },
+    };
+    await runAction('get-disruption-brief', async () => answer, {}, ctx, { execute });
+    const numbers = JSON.parse(steps()[0].params.at(-1) as string) as string[];
+    expect(numbers.sort()).toEqual(['1', '120', '2', '5']);
+  });
+
   it('turns a failure into one plain sentence and logs an ERROR step', async () => {
     const out = await runAction('find-affected-orders', async () => { throw new Error('SQL exploded: secret detail'); }, {}, ctx, { execute });
     expect(out.summary).toBe('Qorren hit a problem answering that. Try again in a moment.');

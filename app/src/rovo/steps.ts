@@ -8,6 +8,8 @@
 import { insertRows, select, type Execute } from '../data/db';
 import { newId } from '../data/ids';
 import { nowText, optText, text, timeText, type Row } from '../planning/values';
+import type { AgentActivity } from '../shared/planning';
+import { AllowedNumbers, checkNumbers, numberValues, type CheckedText } from './numbers';
 import type { Figure } from './respond';
 
 export const STEP_RETENTION_DAYS = 90;
@@ -15,6 +17,11 @@ const CLEANUP_BATCH = 100;
 /** TEXT holds 65,535 bytes; figures past this are left out of the log (the count says so). */
 const FIGURES_JSON_MAX = 60_000;
 export const AGENT_TEXT_MAX = 4_000;
+/** Numbers kept per step in numbers_json. */
+const NUMBERS_MAX = 2_000;
+/** A planner's steps that were not about one disruption (such as get-order-context) count toward a
+ * summary's check when they came this long before it. */
+export const LOOSE_STEP_WINDOW_MS = 2 * 3_600_000;
 
 export type StepStatus = 'OK' | 'REJECTED' | 'ERROR';
 
@@ -26,13 +33,15 @@ export interface Step {
   inputSummary: string | null;
   resultSummary: string;
   figures: Figure[];
+  /** Every number in the answer, canonical (numbers.ts). */
+  numbers?: string[];
   agentText?: string | null;
   status: StepStatus;
 }
 
 const COLUMNS = [
   'agent_step_id', 'plant_id', 'disruption_id', 'account_id', 'action_key', 'input_summary', 'result_summary', 'figures_json', 'agent_text', 'step_status',
-  'created_at',
+  'created_at', 'numbers_json',
 ] as const;
 
 /** Figures as JSON that fits the column: whole figures only, dropped from the end. */
@@ -63,6 +72,7 @@ export async function logStep(execute: Execute, step: Step, now: Date): Promise<
       step.agentText ? step.agentText.slice(0, AGENT_TEXT_MAX) : null,
       step.status,
       nowText(now),
+      step.numbers && step.numbers.length > 0 ? JSON.stringify(step.numbers.slice(0, NUMBERS_MAX)) : null,
     ],
   ]);
   // The clean-up is housekeeping: if it fails, the step is still written and the next one tries again.
@@ -91,4 +101,116 @@ export async function latestNote(execute: Execute, disruptionId: string): Promis
   );
   if (!row || optText(row.agent_text) === null) return null;
   return { text: text(row.agent_text), accountId: text(row.account_id), createdAt: timeText(row.created_at) };
+}
+
+/* --- The checked summary and the step list (Phase 4, task 8) ------------------------------------- */
+
+export interface StepView {
+  stepId: string;
+  actionKey: string;
+  accountId: string;
+  inputSummary: string | null;
+  resultSummary: string;
+  status: StepStatus;
+  createdAt: string;
+}
+
+export interface CheckedNote extends AgentNote, CheckedText {}
+
+const STEP_FIELDS = 'agent_step_id, action_key, account_id, input_summary, result_summary, step_status, created_at';
+
+const stepView = (r: Row): StepView => ({
+  stepId: text(r.agent_step_id),
+  actionKey: text(r.action_key),
+  accountId: text(r.account_id),
+  inputSummary: optText(r.input_summary),
+  resultSummary: text(r.result_summary),
+  status: text(r.step_status) as StepStatus,
+  createdAt: timeText(r.created_at),
+});
+
+/** The newest steps on a disruption, newest first. */
+export async function recentSteps(execute: Execute, disruptionId: string, limit = 25): Promise<StepView[]> {
+  const rows = await select<Row>(
+    execute,
+    `SELECT ${STEP_FIELDS} FROM system_agent_step WHERE disruption_id = ? ORDER BY created_at DESC, agent_step_id DESC LIMIT ${Math.max(1, Math.min(100, Math.floor(limit)))}`,
+    [disruptionId],
+  );
+  return rows.map(stepView);
+}
+
+/** The numbers some steps gave the agent: figures, numbers in their answers, and their inputs. */
+export function allowedValuesFromRows(rows: Row[]): string[] {
+  const values: string[] = [];
+  for (const r of rows) {
+    values.push(...parseList(r.figures_json).map((f) => (f && typeof f === 'object' && 'value' in f ? String((f as { value: unknown }).value) : '')).filter((v) => v !== ''));
+    values.push(...parseList(r.numbers_json).filter((v): v is string => typeof v === 'string'));
+    values.push(...numberValues([text(r.result_summary), optText(r.input_summary) ?? '']));
+  }
+  return values;
+}
+
+export const allowedFromRows = (rows: Row[]): AllowedNumbers => new AllowedNumbers(allowedValuesFromRows(rows));
+
+function parseList(value: unknown): unknown[] {
+  if (typeof value !== 'string' || value === '') return [];
+  try {
+    const parsed: unknown = JSON.parse(value);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * The numbers the agent had been given on a disruption up to a moment: every step on that disruption,
+ * and the same planner's steps that were about no disruption (such as an order's context) in the
+ * LOOSE_STEP_WINDOW_MS before.
+ */
+export async function allowedNumbers(execute: Execute, disruptionId: string, accountId: string, until: string): Promise<AllowedNumbers> {
+  const from = nowText(new Date(Date.parse(`${until.replace(' ', 'T')}Z`) - LOOSE_STEP_WINDOW_MS));
+  const rows = await select<Row>(
+    execute,
+    // A saved summary's own step is left out: its answer repeats the numbers that did not check.
+    "SELECT figures_json, numbers_json, result_summary, input_summary FROM system_agent_step WHERE step_status = 'OK' AND action_key <> 'save-investigation-summary' AND created_at <= ? " +
+      'AND (disruption_id = ? OR (disruption_id IS NULL AND account_id = ? AND created_at >= ?)) ORDER BY created_at DESC LIMIT 500',
+    [until, disruptionId, accountId, from],
+  );
+  return allowedFromRows(rows);
+}
+
+/** The latest saved summary on a disruption, with every number in it checked. */
+export async function checkedNote(execute: Execute, disruptionId: string): Promise<CheckedNote | null> {
+  const note = await latestNote(execute, disruptionId);
+  if (!note) return null;
+  const allowed = await allowedNumbers(execute, disruptionId, note.accountId, note.createdAt);
+  return { ...note, ...checkNumbers(note.text, allowed) };
+}
+
+/** What the disruption screen and the Jira issue panel show of the agent: its checked summary and steps. */
+export async function readAgentActivity(execute: Execute, disruptionId: string): Promise<AgentActivity> {
+  const [note, steps] = await Promise.all([checkedNote(execute, disruptionId), recentSteps(execute, disruptionId)]);
+  return {
+    summary: note ? { segments: note.segments, checked: note.checked, unchecked: note.unchecked, savedBy: note.accountId, savedAt: note.createdAt } : null,
+    steps: steps.map((s) => ({
+      stepId: s.stepId,
+      actionKey: s.actionKey,
+      accountId: s.accountId,
+      // The disruption is the one on screen; its ID adds nothing there.
+      input: s.inputSummary ? s.inputSummary.replace(/\bdisruption=\S+\s*/g, '').trim() || null : null,
+      result: s.resultSummary,
+      status: s.status,
+      createdAt: s.createdAt,
+    })),
+  };
+}
+
+/** One planner's steps in a time window [from, to), oldest first: what the agent test set scores. */
+export async function stepsForAccount(execute: Execute, accountId: string, from: string, to: string): Promise<Row[]> {
+  return select<Row>(
+    execute,
+    'SELECT action_key, step_status, result_summary, input_summary, figures_json, numbers_json, created_at FROM system_agent_step ' +
+      'WHERE created_at >= ? AND created_at < ? AND account_id = ? ORDER BY created_at, agent_step_id LIMIT 100',
+    [from, to, accountId],
+  );
 }

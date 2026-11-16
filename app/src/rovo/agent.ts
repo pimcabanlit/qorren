@@ -19,13 +19,14 @@ import type { GraphRequest } from '../graph/related';
 import { getDisruption } from '../planning/read';
 import { rankableSet, recomputeDisruption, type PushScenarioRun } from '../planning/scenarios';
 import { findSimilarDecisions } from '../planning/similar';
-import { optText, text, timeText, type Row } from '../planning/values';
+import { nowText, optText, text, timeText, type Row } from '../planning/values';
 import { formatPlantTime, formatQty, kpiLabel } from '../shared/format';
 import type { DisruptionDetail, ScenarioCard } from '../shared/planning';
 import { readPolicyExcerpts } from './policies';
 import { resolveDisruption, type DisruptionRef } from './resolve';
 import { figure, itemLimit, plain, quote, type ActionResponse, type Figure } from './respond';
-import { AGENT_TEXT_MAX, type StepStatus } from './steps';
+import { checkNumbers } from './numbers';
+import { AGENT_TEXT_MAX, allowedNumbers, type StepStatus } from './steps';
 
 export interface AgentDeps {
   execute: Execute;
@@ -251,6 +252,8 @@ export interface OptionItem {
 /** One scenario card as the agent reads it, with its KPI figures. */
 export function optionItem(card: ScenarioCard, recommendedId: string | null, kpiIds: Map<string, string> | undefined, runId: string | null, problems = 3): { item: OptionItem; figures: Figure[] } {
   const figures: Figure[] = card.kpis.map((k) => figure(k.name, k.value, k.unit, 'schedule_kpi', kpiIds?.get(k.name) ?? null, 'kpi_value', runId, card.name));
+  // The rank is worked out from the stored KPIs when the scenarios are read (data dictionary, Ranking alternatives).
+  if (card.rank !== null) figures.push(figure('rank', card.rank, 'RANK', 'schedule_scenario', card.scenarioId, 'rank', runId, card.name));
   if (card.state === 'COMPUTED') {
     figures.push(figure('error_count', card.errorCount, 'COUNT', 'schedule_constraint_violation', card.scenarioId, 'severity', runId, card.name));
     figures.push(figure('warning_count', card.warningCount, 'COUNT', 'schedule_constraint_violation', card.scenarioId, 'severity', runId, card.name));
@@ -523,12 +526,14 @@ export async function saveSummary(deps: AgentDeps, input: Inputs): Promise<Outco
   const raw = typeof input.summary === 'string' ? input.summary.trim().replace(/^([`"'])([\s\S]*)\1$/, '$2').trim() : '';
   if (raw === '') return rejected('Pass the summary to save.', summaryInput, d);
   if (raw.length > AGENT_TEXT_MAX) return rejected(`Keep the summary to ${AGENT_TEXT_MAX.toLocaleString('en-US')} characters; this one has ${raw.length.toLocaleString('en-US')}.`, summaryInput, d);
+  // The same check Qorren runs when it shows the summary, so the agent can correct it now.
+  const check = checkNumbers(raw, await allowedNumbers(deps.execute, d.disruptionId, deps.accountId, nowText(deps.now())));
+  const verdict =
+    check.unchecked.length === 0
+      ? `All ${check.checked} number${check.checked === 1 ? '' : 's'} in it match what Qorren's actions returned.`
+      : `${check.unchecked.length} number${check.unchecked.length === 1 ? ' is' : 's are'} not among what Qorren's actions returned: ${check.unchecked.join(', ')}. Qorren marks ${check.unchecked.length === 1 ? 'it' : 'them'} as not checked. If ${check.unchecked.length === 1 ? 'it is a mistake' : 'they are mistakes'}, save a corrected summary.`;
   return {
-    ...ok(
-      plain('Saved. Qorren shows it on the disruption with its numbers checked against the figures the actions returned, and starts the next conversation on this disruption from it.'),
-      d,
-      summaryInput,
-    ),
+    ...ok(plain(`Saved. ${verdict} Qorren shows it on the disruption and starts the next conversation on this disruption from it.`), d, summaryInput),
     agentText: raw,
   };
 }
