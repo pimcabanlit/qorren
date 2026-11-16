@@ -127,7 +127,7 @@ The worked example in the data dictionary, step by step: purchase order line `PO
 | --- | --- | --- |
 | Plant overview, disruption and comparison screens | `jira:globalPage` (UI Kit) | Main place to work: orders, imports, quality issues, disruptions, scenarios, decisions |
 | Issue panel | `jira:issuePanel` (UI Kit) | On a disruption or action issue: linked disruption, affected orders, scenario and decision |
-| Admin page | `jira:adminPage` (UI Kit) | Setup status, Jira project setup, Confluence space link, sample plant, import, settings |
+| Admin page | `jira:adminPage` (UI Kit) | Setup progress while setup runs or after it fails; once setup is done, four tabs: Plant data (sample plant, import), Jira (project setup), Confluence (space link, policy pages), Rovo agent (whether Rovo is on, the agent test set) |
 | Resolvers | `function` behind each UI module | Short reads and confirmed writes; 25-second limit. Never run the engine |
 | Queue and consumer | `@forge/events` queue, `consumer` module | Background jobs: schema migrations, imports, raw-to-core, engine runs. Up to 900 seconds with `timeoutSeconds` |
 | Lifecycle trigger | `trigger` on `avi:forge:installed:app` and `avi:forge:upgraded:app` | Queues the schema migration; retries with back-off if the queue push fails |
