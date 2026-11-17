@@ -1,4 +1,4 @@
-// "Show the working": the rows behind a figure on the Options and Scenario analysis tabs, and the rows
+// "Show the working": the rows behind a figure under Options and Scenario analysis, and the rows
 // behind an affected order. Shared by the resolvers (src/planning/working.ts, order-impact.ts) and the
 // UI Kit frontend. Nothing here is calculated again by a model: every row is read from what the engine
 // stored for the option's calculation run, and the figure is added up again in code as a check.

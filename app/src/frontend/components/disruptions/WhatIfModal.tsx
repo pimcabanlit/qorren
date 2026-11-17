@@ -1,4 +1,4 @@
-// "Try a change" (the Modal; its ModalTransition is in DisruptionDetail, on the Scenario analysis tab):
+// "Try a change" (the Modal; its ModalTransition is in DisruptionDetail, under Scenario analysis):
 // up to three changes of the planner's own on top of the original plan with the disruption. Qorren
 // schedules them like any other option and the validator decides whether the result is feasible, so a
 // change that breaks a rule (a machine that cannot run the operation, or is down) comes back infeasible

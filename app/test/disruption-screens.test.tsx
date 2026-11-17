@@ -16,7 +16,7 @@ import type { AgentActivity, DisruptionDetail, DisruptionFormOptions, Disruption
 // a Button by its text and call its onClick. DynamicTable and SectionMessage also render what they
 // were given in props, so their text is searchable.
 const UI_KIT = [
-  'Bleed', 'Box', 'Button', 'ButtonGroup', 'Checkbox', 'DatePicker', 'EmptyState', 'ErrorMessage', 'Heading', 'HelperMessage', 'Inline', 'Label', 'List',
+  'Bleed', 'Box', 'Button', 'Pressable', 'ButtonGroup', 'Checkbox', 'DatePicker', 'EmptyState', 'ErrorMessage', 'Heading', 'HelperMessage', 'Inline', 'Label', 'List',
   'Link', 'ListItem', 'LoadingButton', 'Lozenge', 'Modal', 'ModalBody', 'ModalFooter', 'ModalHeader', 'ModalTitle', 'ModalTransition', 'Select',
   'Spinner', 'Stack', 'Tab', 'TabList', 'TabPanel', 'Tabs', 'Text', 'TextArea', 'Textfield', 'TimePicker', 'Tooltip', 'Icon', 'User', 'UserPicker',
 ];
@@ -162,7 +162,24 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** Opens the listed disruption (d-old); the fixture answers for it. */
+/** The rows of a disruption's side menu, their labels, and the one open. */
+const menuRows = () => renderer.root.findAll((n) => is(n, 'Pressable'));
+const menuLabels = () => menuRows().map((n) => textOf(n).trim());
+const openSection = async (label: string) => {
+  const row = menuRows().find((n) => textOf(n).trim().startsWith(label));
+  if (!row) throw new Error(`no section ${label}`);
+  await act(async () => row.props.onClick());
+  await flush();
+};
+const openedSection = () => textOf(menuRows().find((n) => n.findAll((t) => is(t, 'Text') && t.props.color === 'color.text.selected').length > 0)!).trim();
+
+/** Opens every section once, so all of them are drawn (the closed ones hidden), then the first again. */
+async function visitAll() {
+  const labels = menuLabels();
+  for (const label of [...labels.slice(1), labels[0]]) await openSection(label);
+}
+
+/** Opens the listed disruption (d-old), with every section drawn; the fixture answers for it. */
 async function open(detail: DisruptionDetail) {
   handlers.getDisruption = () => detail;
   await act(async () => {
@@ -170,6 +187,7 @@ async function open(detail: DisruptionDetail) {
   });
   await act(async () => button(renderer, 'Open').props.onClick());
   await flush();
+  await visitAll();
 }
 
 describe('the Disruptions tab', () => {
@@ -203,20 +221,20 @@ describe('the Disruptions tab', () => {
 
     expect(calls.find((c) => c.name === 'recordDisruption')?.payload).toEqual({ plantId: PLANT, type: 'MATERIAL_DELAY', purchaseOrderLineId: 'pol-3001', deltaMinutes: 1080, jiraIssueKey: 'QOR-7' });
     expect(all(renderer)).toContain('Working out the options');
-    expect(all(renderer)).toContain('Computing');
 
     computed = true;
     await act(async () => {
       vi.advanceTimersByTime(5_000);
     });
     await flush();
+    await openSection('Options');
     const text = all(renderer);
     expect(text).toContain('Recommended option: Option B · Earliest due date first');
     expect(text).not.toContain('Working out the options');
     // B's row: rank 1, feasible, 100% on time, 0 lateness, 2 moved, 1,920 minutes shifted.
-    const rowB = renderer.root.find((n) => is(n, 'row') && textOf(n).includes('Option B · Earliest due date first'));
-    expect(textOf(rowB).replace(/\s+/g, ' ')).toBe('Option B · Earliest due date first 1 Feasible 0 0 min 0 2 1,920 min 100% 41.3% 0 min None');
-    const rowA = renderer.root.find((n) => is(n, 'row') && textOf(n).includes('Option A · Keep the sequence'));
+    const rowB = renderer.root.find((n) => is(n, 'row') && textOf(n).includes('B · Earliest due date first'));
+    expect(textOf(rowB).replace(/\s+/g, ' ')).toBe('B · Earliest due date first 1 Feasible 0 0 min 0 2 1,920 min 100% 41.3% 0 min None');
+    const rowA = renderer.root.find((n) => is(n, 'row') && textOf(n).includes('A · Keep the sequence'));
     expect(textOf(rowA)).toContain('960 min');
     expect(textOf(rowA)).toContain('50%');
     // The original plan is not ranked and its problems are listed, errors first.
@@ -224,7 +242,8 @@ describe('the Disruptions tab', () => {
     expect(text).toContain('1 error, 1 warning');
     expect(text).toContain('MO-1002 op 10 needs 7 HSG-200');
     expect(text).toContain('Short of HSG-200');
-    expect(text).toContain('0 of 20 what-ifs used');
+    await visitAll();
+    expect(all(renderer)).toContain('0 of 20 what-ifs used');
   });
 
   it('refuses the form without sending it when a field is missing', async () => {
@@ -301,14 +320,37 @@ describe('the Disruptions tab', () => {
     expect(all(renderer)).toContain('No feasible option');
   });
 
-  it('labels what happened and the state of the options, and splits the rest into tabs', async () => {
+  it('labels what happened and the state of the options, and splits the rest into a grouped side menu', async () => {
     await open(COMPUTED);
     const text = all(renderer);
     expect(text).toMatch(/What happened\s+POL-3001 \(HSG-200\) 1,080 minutes late/);
-    expect(text).toMatch(/Options:\s+Computed/);
-    const tabs = renderer.root.findAll((n) => is(n, 'Tab')).map((n) => textOf(n).trim());
-    expect(tabs).toEqual(['Affected orders (1)', 'Options', 'Scenario analysis (0)', 'Similar decisions', 'Related work', "Agent's work", 'Final approval']);
-    expect(renderer.root.find((n) => is(n, 'Tabs') && n.props.id === 'qorren-disruption-tabs').props.selected).toBe(0);
+    expect(text).not.toContain('Options:');
+    expect(menuLabels()).toEqual(['Affected orders (1)', 'Options', 'Scenario analysis (0)', 'Similar decisions', 'Related work', "Agent's work", 'Final approval']);
+    for (const heading of ['What happened', 'Compare', 'Context', 'Decide']) {
+      expect(renderer.root.findAll((n) => is(n, 'Text') && n.props.size === 'large' && n.props.weight === 'bold' && textOf(n).trim() === heading)).toHaveLength(1);
+    }
+    expect(openedSection()).toBe('Affected orders (1)');
+  });
+
+  it('draws a section only once it is opened, keeps it drawn but hidden after, and hides and shows the menu', async () => {
+    handlers.getDisruption = () => COMPUTED;
+    await act(async () => {
+      renderer = TestRenderer.create(<Disruptions />);
+    });
+    await act(async () => button(renderer, 'Open').props.onClick());
+    await flush();
+    const hasOptionsTable = () => renderer.root.findAll((n) => is(n, 'DynamicTable') && n.props.label === 'Options side by side').length > 0;
+    expect(hasOptionsTable()).toBe(false);
+    await openSection('Options');
+    expect(openedSection()).toBe('Options');
+    expect(hasOptionsTable()).toBe(true);
+    await openSection('Affected orders');
+    expect(hasOptionsTable()).toBe(true);
+
+    await act(async () => button(renderer, 'Hide menu').props.onClick());
+    expect(menuRows()).toHaveLength(0);
+    await act(async () => button(renderer, 'Show menu · Affected orders (1)').props.onClick());
+    expect(menuLabels()).toHaveLength(7);
   });
 
   it('explains a risk level on hover from its three checks and the reason, and what risk means on its column', async () => {
@@ -346,12 +388,12 @@ describe('the Disruptions tab', () => {
 
   it('keeps what-ifs off the options table and lists them newest first under Scenario analysis, each change written once', async () => {
     await open(WITH_WHAT_IFS);
-    expect(rowsOf('Options side by side').map((r) => r.split(' ')[0])).toEqual(['Original', 'Option', 'Option']);
+    expect(rowsOf('Options side by side').map((r) => r.split(' · ')[0].split(' ')[0])).toEqual(['Original', 'B', 'A']);
     const whatIfs = rowsOf('What-ifs, newest first');
     expect(whatIfs).toHaveLength(2);
     expect(whatIfs[0]).toBe('What-if 2 MO-1002 op 10 (ASM) on CNC-01 Nov 15, 2026, 19:00 Infeasible 1 error');
     expect(whatIfs[1]).toMatch(/^What-if 1 MO-1001 op 10 \(ASM\) on ASM-02 Nov 15, 2026, 18:00 3 Feasible 2 4,780 min 0 57 None$/);
-    expect(renderer.root.findAll((n) => is(n, 'Tab')).map((n) => textOf(n).trim())).toContain('Scenario analysis (2)');
+    expect(menuLabels()).toContain('Scenario analysis (2)');
     // Nothing is new until the planner makes a what-if on this screen.
     expect(renderer.root.findAll((n) => is(n, 'Lozenge') && textOf(n).trim() === 'New')).toHaveLength(0);
     expect(all(renderer)).toContain('2 of 20 what-ifs used');
@@ -369,7 +411,7 @@ describe('the Disruptions tab', () => {
     await choose(renderer, 'qorren-change-0-machine', 'cnc-01');
     await act(async () => button(renderer, 'Work it out').props.onClick());
     await flush();
-    expect(renderer.root.find((n) => is(n, 'Tabs') && n.props.id === 'qorren-disruption-tabs').props.selected).toBe(2);
+    expect(openedSection()).toMatch(/^Scenario analysis /);
     expect(all(renderer)).toContain('Working out What-if 2');
 
     computed = true;
