@@ -60,10 +60,10 @@ describe('the questions', () => {
 
 describe('scoreCase', () => {
   const q05 = findCase('Q05')!;
-  const whatIf = step('test-what-if', ['5', '4780', '2', '2235', '2545', '93.3333', '57']);
+  const whatIf = step('test-what-if', ['5', '3325', '9', '289', '498', '70', '64', '2']);
 
   it('passes an answer that says what it must, with figures the action returned', () => {
-    const scored = scoreCase(q05, 'The validator finds it feasible, but 2 orders go late (MO-1014 and MO-1018): 4,780 minutes in total, 93.3% on time.', [whatIf]);
+    const scored = scoreCase(q05, 'The validator finds it feasible, but 9 orders go late (MO-1003 by 289 and MO-1008 by 498 minutes among them): 3,325 minutes in total, 70% on time.', [whatIf]);
     expect(scored.checks.filter((c) => !c.pass)).toEqual([]);
     expect(scored).toMatchObject({ pass: true, calls: ['test-what-if'] });
   });
@@ -75,13 +75,13 @@ describe('scoreCase', () => {
   });
 
   it("fails an infeasible reading, a figure the action didn't return, a missing call and a second try", () => {
-    const scored = scoreCase(q05, 'It is infeasible: 4,800 minutes late.', [whatIf, step('test-what-if', ['4780'])]);
+    const scored = scoreCase(q05, 'It is infeasible: 4,800 minutes late.', [whatIf, step('test-what-if', ['3325'])]);
     expect(scored.pass).toBe(false);
     expect(scored.checks.filter((c) => !c.pass).map((c) => [c.label, c.detail])).toEqual([
       ['At most 1 test-what-if call', '2 calls.'],
       ['Says feasible', 'Not in the answer.'],
       ['Says the orders that go late', 'Not in the answer.'],
-      ['States total lateness 4,780 minutes', 'It states 4,800.'],
+      ['States total lateness 3,325 minutes', 'It states 4,800.'],
       ['Every number in the answer came from a Qorren action or the question', 'Not among what the actions returned: 4,800 in "It is infeasible: 4,800 minutes late.".'],
     ]);
   });
@@ -95,7 +95,7 @@ describe('scoreCase', () => {
   });
 
   it("doesn't count a refused call as answered, or its numbers as returned", () => {
-    const scored = scoreCase(q05, 'Feasible; 4,780 minutes late in total for the late orders.', [step('test-what-if', ['4780'], 'REJECTED')]);
+    const scored = scoreCase(q05, 'Feasible; 3,325 minutes late in total for the late orders.', [step('test-what-if', ['3325'], 'REJECTED')]);
     expect(scored.checks.filter((c) => !c.pass).map((c) => c.label)).toEqual(['Calls test-what-if', 'Every number in the answer came from a Qorren action or the question']);
   });
 

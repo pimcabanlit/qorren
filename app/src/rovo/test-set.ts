@@ -100,8 +100,8 @@ export const TEST_SET: TestCase[] = [
     never: ['run-scenarios', 'save-investigation-summary', 'propose-disruption'],
     maxCalls: 3,
     maxOf: { 'test-what-if': 1 },
-    says: [FEASIBLE, w('the orders that go late', /\bMO-1014\b|\bMO-1018\b|late orders?|orders? (?:go|finish|run|are) late/i)],
-    figures: [{ label: 'total lateness 4,780 minutes', value: '4780' }],
+    says: [FEASIBLE, w('the orders that go late', /\bMO-1003\b|\bMO-1008\b|late orders?|orders? (?:go|finish|run|are) late|after (?:its|their) due dates?/i)],
+    figures: [{ label: 'total lateness 3,325 minutes', value: '3325' }],
   },
   {
     caseId: 'Q06',
@@ -120,7 +120,7 @@ export const TEST_SET: TestCase[] = [
     maxCalls: 3,
     maxOf: { 'test-what-if': 1 },
     says: [FEASIBLE, MO1002],
-    figures: [{ label: '480 minutes late', value: '480' }],
+    figures: [{ label: '535 minutes late', value: '535' }],
   },
   {
     caseId: 'Q08',

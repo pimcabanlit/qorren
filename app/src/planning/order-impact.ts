@@ -341,6 +341,8 @@ export async function getOrderImpact(execute: Execute, disruptionId: unknown, or
     const isPlaced = Number(o.sequence_no) > 0;
     const start = timeText(o.scheduled_start);
     const end = timeText(o.scheduled_end);
+    const pausedAt = optTimeText(o.paused_at);
+    const resumedAt = optTimeText(o.resumed_at);
     const busiest = isPlaced ? busiestShift(optText(o.equipment_id), start, end, shifts) : null;
     return {
       operation: operationName(o),
@@ -354,6 +356,7 @@ export async function getOrderImpact(execute: Execute, disruptionId: unknown, or
       changeoverMinutes: Number(o.changeover_minutes),
       runMinutes: Number(o.run_minutes),
       placed: isPlaced,
+      pause: pausedAt && resumedAt ? { start: pausedAt, end: resumedAt } : null,
       status: text(o.operation_status),
       busiestShift: busiest && {
         start: busiest.start,

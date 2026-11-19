@@ -98,13 +98,14 @@ describe.skipIf(!TIDB_URL)('decisions, Jira actions and Confluence against TiDB'
     expect(await count('decision_record')).toBe(1);
   });
 
-  it('lists the follow-up actions code works out for B: confirm POL-3001, resequence ASM-01', async () => {
+  it('lists the follow-up actions code works out for B: confirm POL-3001, resequence ASM-01 and the test stand', async () => {
     proposals = (await getActionProposals(db.execute, store, decisionId))!;
     expect(proposals.jiraReady).toBe(false);
     expect(proposals.disruptionIssue).toMatchObject({ key: null, typeName: 'Material Shortage', summary: 'POL-3001 (HSG-200) 1,080 minutes late' });
     expect(proposals.actions.map((a) => [a.type, a.summary])).toEqual([
       ['CONTACT_SUPPLIER', 'Confirm the new arrival of POL-3001 (HSG-200) with SUP-CAST'],
       ['UPDATE_SCHEDULE', 'Resequence ASM-01: 8 operations change order'],
+      ['UPDATE_SCHEDULE', 'Resequence TST-01: 30 operations change order'],
     ]);
     expect(proposals.actions[1].description).toMatch(/^Run ASM-01 as planned in Option B · Earliest due date first: MO-1002/);
     expect(proposals.actions.every((a) => a.dueDate && /^\d{4}-\d{2}-\d{2}$/.test(a.dueDate))).toBe(true);
@@ -157,9 +158,10 @@ describe.skipIf(!TIDB_URL)('decisions, Jira actions and Confluence against TiDB'
     expect(await count('system_integration_mapping', "target_system = 'JIRA'")).toBe(3);
   });
 
-  it('creates nothing more when confirmed again', async () => {
+  it('creates nothing more when the same actions are confirmed again', async () => {
     atl.calls = [];
-    const again = await confirmActions(db.execute, atl, store, { decisionId, actions: proposals.actions.map((a) => ({ key: a.key, ownerId: null, dueDate: null })) }, 'planner-1', now, fast);
+    const same = proposals.actions.slice(0, 2).map((a) => ({ key: a.key, ownerId: null, dueDate: null }));
+    const again = await confirmActions(db.execute, atl, store, { decisionId, actions: same }, 'planner-1', now, fast);
     expect(again.ok).toBe(true);
     expect(again.created).toEqual([]);
     expect(atl.writes()).toEqual([]);

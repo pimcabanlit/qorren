@@ -29,6 +29,16 @@ export function overlap(a1: Minutes, a2: Minutes, b1: Minutes, b2: Minutes): num
   return Math.max(0, Math.min(a2, b2) - Math.max(a1, b1));
 }
 
+/** The spans an operation runs in: [start, end), or the two either side of its pause. */
+export function runSpans(s: { start: Minutes; end: Minutes; pause?: { start: Minutes; end: Minutes } | null }): Array<[Minutes, Minutes]> {
+  return s.pause ? [[s.start, s.pause.start], [s.pause.end, s.end]] : [[s.start, s.end]];
+}
+
+/** Minutes an operation runs within [from, to), leaving out its pause. */
+export function runOverlap(s: { start: Minutes; end: Minutes; pause?: { start: Minutes; end: Minutes } | null }, from: Minutes, to: Minutes): number {
+  return runSpans(s).reduce((sum, [a, b]) => sum + overlap(a, b, from, to), 0);
+}
+
 /** `1,080 minutes` style number text for messages. */
 export function minutesText(n: number): string {
   return `${n.toLocaleString('en-US')} minute${n === 1 ? '' : 's'}`;

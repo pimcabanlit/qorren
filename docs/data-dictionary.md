@@ -851,6 +851,8 @@ cannot run away.
 | `baseline_equipment_id` | VARCHAR(64) | Yes | | **New.** Machine in the baseline plan |
 | `operation_status` | VARCHAR(32) | No | | `PLANNED`, `FEASIBLE`, `INFEASIBLE` |
 | `created_at` | DATETIME | No | | Created |
+| `paused_at` | DATETIME | Yes | | **Added in 0.5.0 (migration v071).** For an operation that had started when its machine broke down: when it stopped. Empty otherwise |
+| `resumed_at` | DATETIME | Yes | | **Added in 0.5.0 (migration v072).** When it started again on the same machine after the repair, to finish its remaining minutes by `scheduled_end` |
 
 **schedule_constraint_violation.**
 
@@ -1213,11 +1215,32 @@ differ, the engine looks up the rule for `(work_center, from, to)`, then `(work_
 `(work_center, *, to)`, then `(work_center, *, *)`. No rule means no changeover time. Same category means
 no changeover.
 
+**Scheduling the options** (from 0.5.0). Each option places operations one at a time. Of the operations
+that are ready (predecessors, child orders and materials done), it takes the one that can start
+soonest on a capable machine, so a machine that still works never sits idle while a job is ready for
+it; ties go by the strategy's key. `KEEP_SEQUENCE` keeps the plan's order (baseline start), on the same
+machines. `EARLIEST_DUE_DATE` takes the earliest due date first, `PRIORITY_FIRST` the highest priority
+(1 first), both on the same machines. `REASSIGN_EQUIPMENT` keeps the plan's order but lets each
+operation take whichever capable machine finishes it soonest. Only a what-if (`MANUAL`) keeps every
+operation at or after its baseline start.
+
+**Work that has started** (from 0.5.0). When a disruption takes a machine down
+(`EQUIPMENT_UNAVAILABLE`), the plan is frozen at the earliest window start: every operation whose
+baseline start is before it had started, and keeps its machine and start time in every option; nothing
+else starts before it. A started operation whose machine goes down while it runs pauses at the window
+start and resumes on the same machine when the machine is back (`paused_at`, `resumed_at`); its end
+moves by the length of the pause. If the rest can't run in the first working block after the repair, or
+the machine is down to the horizon end, the operation is scheduled again like the others. Other effects
+freeze nothing.
+
 **Hard constraints (an `ERROR` makes a scenario infeasible).**
 
 1. No operation starts before all its components are allocated (no stockout).
 2. No machine runs two operations at once, and no machine is loaded beyond its available time.
-3. No operation runs outside a working shift, during downtime, or during an `EQUIPMENT_UNAVAILABLE` window.
+3. No operation runs outside a working shift, during downtime, or during an `EQUIPMENT_UNAVAILABLE` window
+   (a paused operation's pause is not running time). After a machine goes down, an operation that had
+   started keeps its machine and start, nothing else starts before the window start, and only a started
+   operation may pause (each a `CALENDAR` error).
 4. No operation starts before its predecessor in the same order finishes plus that predecessor's transfer
    time, and no parent order starts before its child orders finish plus transfer time. (The scheduler
    also waits an operation's `queue_minutes` after its predecessor; the validator checks transfer time
@@ -1391,6 +1414,19 @@ and on TiDB every figure of every option and what-if of two disruptions adds up 
    capacity risk; a shift with no working time is shown as the machine being down).
 5. **Its finish:** due date, expected completion, lateness or slack (`fact_order_delivery_risk`).
 
+**Before and after an option** (from 0.5.0; `app/src/planning/timeline.ts`). Selecting an option's (or
+what-if's) name draws its `schedule_operation` rows next to the original plan's, machine by machine, over
+three working days: back-to-back `core_work_calendar` shifts make one day, and nights and days off are left
+out, so each width is a share of the working time shown. The view starts on the working day of the first
+thing that changes, or of the breakdown. It shows the machines where an operation moves, pauses, can't run
+as planned, or the machine is down (at most 8). Each job shows its order number: grey when unchanged, blue
+when the option moves it (another machine, start or end), teal when it pauses for a repair (`paused_at`,
+`resumed_at`), outlined in red when its order finishes late (`fact_order_delivery_risk`) or, in the
+original plan, when the engine marked it infeasible. A machine's `EQUIPMENT_UNAVAILABLE` window is a red
+band under its row. Under the drawing, every changed operation is listed (at most 25, the rest counted)
+with its machine and times before and after, and a note when it pauses or its order goes late. The original
+plan, selected on its own, is drawn alone with its clashes.
+
 **Limits.** At most 100 rows are listed per figure (the rest are counted). More than 5,000 rows for one
 figure, or for one component's stock, are not read at all: the screen says so instead of adding up part
 of them.
@@ -1529,8 +1565,10 @@ MO-1002 is short 7 units at its start: a `MATERIAL` `ERROR`, so the existing pla
 B ranks first (fewer late orders). The recommendation says so with references to these rows. The planner
 approves B in Qorren (`decision_record`, `decided_by` from the Forge context), and only then are the
 follow-up Jira actions created, after the planner confirms them: "Confirm the new arrival of POL-3001
-(HSG-200) with SUP-CAST" (`CONTACT_SUPPLIER`) and "Resequence ASM-01: 8 operations change order"
-(`UPDATE_SCHEDULE`), each linked to the disruption's Material Shortage issue.
+(HSG-200) with SUP-CAST" (`CONTACT_SUPPLIER`) and, on the sample plant, "Resequence ASM-01: 8 operations
+change order" and "Resequence TST-01: 30 operations change order" (`UPDATE_SCHEDULE`), each linked to the
+disruption's Material Shortage issue. (On the sample plant the swap leaves ASM-01 free on the afternoon
+of Dec 8, so B pulls Dec 9 work forward into it, and the test stand's order follows.)
 
 ## Demo dataset requirements
 
@@ -1568,13 +1606,28 @@ transfer times, child orders before parents, every order on time).
 | Multi-level BOM | `P-100` → `MA-15` → `ST-15` (a phantom stator) → `LAM-S`, `CU-WIRE`, `VARNISH` |
 | Shared component | `MA-15` in four pumps; `SEAL-K`, `BRG-S`, `BOLT-M8` across products |
 | Two delayable lines, one supplier | `POL-3001` (`HSG-200`, the worked example) and `POL-3002` (`HSG-300`), both from `SUP-CAST`; `POL-3002` arrives six hours before the order that needs it |
-| Machine outage | `ASM-02`, Dec 8 06:00–22:00 (`OPEN`); `MAS-02` planned maintenance Dec 15 |
-| Two competing orders | `MO-1001` and `MO-1002` on `ASM-01`, sharing `HSG-200`; `ASM-01` is kept free on Dec 9 |
+| Machine outage | The demo breakdown is recorded in Qorren: `ASM-02` down Dec 9 10:00–18:00 (below). In the data: an `ASM-02` gearbox repair on Nov 20 (`RESOLVED`, before the horizon) and `MAS-02` planned maintenance Dec 15 |
+| Two competing orders | `MO-1001` and `MO-1002` on `ASM-01`, sharing `HSG-200`; both assembly machines and the test stand are fully booked on Dec 8 and 9 |
 | Limited-capacity work center | `WC-TEST` with one test stand, `TST-01`, which carries the most load |
 | Customer priorities | 1 to 5 on the 20 open customer lines and their orders |
 | Changeover between categories | `PUMP_STD` ↔ `PUMP_HD` on `WC-TEST`; impeller ↔ housing on `WC-MACH`; motor sizes on `WC-WIND`, `WC-MASM` |
 | Subassembly orders linked to parents | `MO-2001`–`MO-2006` (motors), `MO-3001`–`MO-3004` (machined parts) |
 | Alternative machine | `ASM-02` at efficiency 0.8 for the `P-100` and `P-200` assembly; `WND-02`, `MAS-02`, `CNC-02` elsewhere |
+
+**The demo breakdown** (`app/test/engine/breakdown.test.ts`). `ASM-02` breaks down on Dec 9 at 10:00 and
+is repaired by 18:00: one `EQUIPMENT_UNAVAILABLE` effect. In the original plan five assembly operations on
+`ASM-02` (`MO-1003`, `MO-1009`, `MO-1008`, `MO-1004`, `MO-1011`) clash with it, so the plan is infeasible.
+`MO-1003` had started at 08:37: in every option it pauses at 10:00 and resumes at 18:00, ending 18:27.
+Work that started before 10:00 never moves.
+
+| Option | What changes | Late orders |
+| --- | --- | --- |
+| A · Keep the sequence | The jobs behind `MO-1003` on `ASM-02` wait for the repair; the test stand runs what is ready | `MO-1008` 185, `MO-1009` 20 minutes |
+| B · Earliest due date first | Each free machine runs the ready job due soonest | `MO-1008` 90 minutes |
+| C · Highest priority first | Each free machine runs the ready job with the highest priority | `MO-1008` 45, `MO-1009` 20 minutes |
+| D · Move to other machines | `MO-1009`, `MO-1008` and `MO-1011` move to `ASM-01`; `MO-1020` moves to `ASM-02` after the repair | `MO-1003` 35 minutes |
+
+All four are feasible; they rank D, B, C, A.
 
 ## Changes from v1.0
 

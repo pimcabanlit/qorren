@@ -2,6 +2,7 @@
 // both the backend (src/resolvers.ts, src/planning) and the UI Kit frontend, so a mismatch fails the
 // type check. Quantities travel as DECIMAL strings and times as UTC `YYYY-MM-DD HH:MM:SS` text.
 
+import type { OptionTimeline } from './timeline';
 import type { FigureWorking, OrderImpact } from './working';
 import type { ActionProposals, ActionView, ConfirmActionsRequest, ConfirmActionsResult, DecideRequest, DecisionStatus, DecisionView } from './integrations';
 
@@ -377,6 +378,8 @@ export type PlanningResolvers = {
   getFigureWorking: (request: { scenarioId: string; kpi: string }) => FigureWorking | null;
   /** Show the working: an affected order's rows in the original plan of the current set. */
   getOrderImpact: (request: { disruptionId: string; orderId: string }) => OrderImpact | null;
+  /** Before and after: an option's schedule next to the original plan, machine by machine. */
+  getOptionTimeline: (request: { scenarioId: string }) => OptionTimeline | null;
 };
 
 /**

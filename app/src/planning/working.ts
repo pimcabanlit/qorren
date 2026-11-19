@@ -50,6 +50,9 @@ export interface OperationInput {
   baselineStart: string | null;
   changeoverMinutes: number;
   category: string | null;
+  /** For an operation that had started when its machine broke down: when it stopped and resumed. */
+  pausedAt?: string | null;
+  resumedAt?: string | null;
 }
 
 export interface MachineInput {
@@ -174,6 +177,9 @@ export function workOrders(kpi: 'LATE_ORDERS' | 'TOTAL_LATENESS' | 'ON_TIME_RATE
 
 /* Operations: operations moved, start times shifted and changeover time. */
 
+/** `2026-12-09 10:00 UTC` for a stored time, as the engine writes times in its own messages. */
+const shortTime = (stored: string) => `${stored.slice(0, 16)} UTC`;
+
 function operationRows(operations: OperationInput[]): FigureOperationRow[] {
   // What ran just before each operation on its machine, by the machine sequence of this scenario.
   const before = new Map<OperationInput, OperationInput>();
@@ -222,12 +228,18 @@ export function workOperations(kpi: 'OPS_MOVED' | 'START_SHIFT_MINUTES' | 'CHANG
   if (kpi === 'OPS_MOVED') {
     const moved = all.filter((o) => o.moved).sort((a, b) => Number(a.placed) - Number(b.placed) || (b.shiftMinutes ?? 0) - (a.shiftMinutes ?? 0) || label(a, b));
     const rest = all.length - moved.length;
+    // An operation paused by the breakdown keeps its machine and start, so it isn't counted; say so.
+    const paused = operations
+      .filter((o) => o.pausedAt && o.resumedAt)
+      .map((o) => `${o.operation} had started on ${o.machine ?? 'its machine'}; it pauses at ${shortTime(o.pausedAt!)} and resumes at ${shortTime(o.resumedAt!)}, after the repair.`);
     return {
       value: units(moved.length),
       part: null,
       whole: null,
       rows: { kind: 'OPERATIONS', rows: moved },
-      rest: rest === 0 ? '' : rest === 1 ? '1 other operation keeps its machine and start.' : `${rest.toLocaleString('en-US')} other operations keep their machine and start.`,
+      rest: [rest === 0 ? '' : rest === 1 ? '1 other operation keeps its machine and start.' : `${rest.toLocaleString('en-US')} other operations keep their machine and start.`, ...paused]
+        .filter((x) => x !== '')
+        .join(' '),
     };
   }
   if (kpi === 'START_SHIFT_MINUTES') {
@@ -353,7 +365,7 @@ export function operationName(r: Row): string {
 
 export const OPERATION_COLUMNS =
   'so.production_order_id, so.equipment_id, so.baseline_equipment_id, so.sequence_no, so.scheduled_start, so.scheduled_end, so.baseline_start, ' +
-  'so.setup_minutes, so.changeover_minutes, so.run_minutes, so.operation_status, po.order_number, ro.sequence_no AS op_seq, ro.operation_code, ' +
+  'so.setup_minutes, so.changeover_minutes, so.run_minutes, so.operation_status, so.paused_at, so.resumed_at, po.order_number, ro.sequence_no AS op_seq, ro.operation_code, ' +
   'w.work_center_code, e.equipment_code, be.equipment_code AS baseline_code, i.item_category';
 
 export const OPERATION_JOINS =
@@ -375,6 +387,8 @@ export function operationInput(r: Row): OperationInput {
     baselineStart: optTimeText(r.baseline_start),
     changeoverMinutes: Number(r.changeover_minutes),
     category: optText(r.item_category),
+    pausedAt: optTimeText(r.paused_at),
+    resumedAt: optTimeText(r.resumed_at),
   };
 }
 

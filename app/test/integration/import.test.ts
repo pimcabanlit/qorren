@@ -108,7 +108,7 @@ describe.skipIf(!TIDB_URL)('import against TiDB', () => {
       "SELECT import_batch_id FROM system_import_batch WHERE entity_type = 'raw_production_order'",
     );
     const oldRaw = await db.rows('SELECT * FROM raw_production_order WHERE import_batch_id = ? ORDER BY raw_row_id', [oldBatch.import_batch_id]);
-    const changed = original.text.replace('MO-1005,P-300,5.0000,0.0000,2026-12-10 06:00,2026-12-10 20:30,2026-12-11 22:00,3,', 'MO-1005,P-300,5.0000,0.0000,2026-12-10 06:00,2026-12-10 20:30,2026-12-11 22:00,1,');
+    const changed = original.text.replace('MO-1005,P-300,5.0000,0.0000,2026-12-09 08:35,2026-12-09 21:31,2026-12-10 22:00,3,', 'MO-1005,P-300,5.0000,0.0000,2026-12-09 08:35,2026-12-09 21:31,2026-12-10 22:00,1,');
     expect(changed).not.toBe(original.text);
 
     const [result] = await runDataJob(db.execute, [{ ...original, text: changed }], { sourceSystem: 'SAMPLE', startedBy: null, clock });

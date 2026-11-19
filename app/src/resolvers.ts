@@ -33,8 +33,10 @@ import { readHome } from './planning/home';
 import { readIssuePanel } from './planning/issue-panel';
 import { getDisruption, getDisruptionFormOptions, getWhatIfOptions, listDisruptions } from './planning/read';
 import { getOrderImpact } from './planning/order-impact';
+import { getOptionTimeline } from './planning/timeline';
 import { getFigureWorking } from './planning/working';
 import type { FigureWorking, OrderImpact } from './shared/working';
+import type { OptionTimeline } from './shared/timeline';
 import { createWhatIf, recomputeDisruption, type ScenarioRunBody } from './planning/scenarios';
 import { asUserGraph, readRelatedWork } from './graph/related';
 import { findSimilarDecisions } from './planning/similar';
@@ -301,6 +303,11 @@ async function getFigureWorkingResolver(request: Request): Promise<FigureWorking
   return getFigureWorking(forgeExecute, p.scenarioId, p.kpi);
 }
 
+async function getOptionTimelineResolver(request: Request): Promise<OptionTimeline | null> {
+  if (!(await setupReady())) return null;
+  return getOptionTimeline(forgeExecute, payloadOf(request).scenarioId);
+}
+
 async function getOrderImpactResolver(request: Request): Promise<OrderImpact | null> {
   if (!(await setupReady())) return null;
   const p = payloadOf(request);
@@ -452,6 +459,7 @@ export const globalPageHandler = makeResolver<GlobalPageResolvers>({
   getAgentActivity: getAgentActivityResolver,
   getFigureWorking: getFigureWorkingResolver,
   getOrderImpact: getOrderImpactResolver,
+  getOptionTimeline: getOptionTimelineResolver,
 });
 export const adminPageHandler = makeResolver<AdminPageResolvers>({
   getSetupStatus,

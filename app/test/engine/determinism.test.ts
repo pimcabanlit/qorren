@@ -6,7 +6,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { workingBlocks } from '../../src/engine/calendar';
-import { computeScenario } from '../../src/engine/engine';
+import { computeScenario, freezeTime } from '../../src/engine/engine';
 import { explode } from '../../src/engine/explosion';
 import { applyEffects } from '../../src/engine/overlay';
 import { units } from '../../src/engine/qty';
@@ -78,18 +78,29 @@ function simpleCheck(model: PlantModel, effects: Effect[], result: ScenarioResul
   const view = applyEffects(model, effects);
   const blocks = workingBlocks(model.shifts);
   const ops = new Map(model.operations.map((o) => [o.id, o]));
+  // The plan can't change before the first machine outage struck.
+  const outages = effects.flatMap((e) => (e.type === 'EQUIPMENT_UNAVAILABLE' ? [e.start] : []));
+  const freeze = outages.length > 0 ? Math.min(model.planningEnd, Math.max(model.planningStart, ...[Math.min(...outages)])) : model.planningStart;
   for (const s of result.operations) {
     if (!s.placed || !s.equipmentId) {
       problems.push(`${s.operationId} not placed`);
       continue;
     }
     const op = ops.get(s.operationId)!;
+    const started = op.baselineStart !== null && op.baselineEquipmentId !== null && op.baselineStart < freeze;
+    if (started && (s.start !== op.baselineStart || s.equipmentId !== op.baselineEquipmentId)) problems.push(`${s.operationId} had started but moved`);
+    if (!started && s.start < freeze) problems.push(`${s.operationId} starts before the outage`);
+    if (s.pause && !started) problems.push(`${s.operationId} pauses without having started`);
     if (!(model.capable.get(op.routingOperationId) ?? []).some((c) => c.equipmentId === s.equipmentId)) problems.push(`${s.operationId} on ${s.equipmentId}`);
     if (!model.machines.get(s.equipmentId)?.active) problems.push(`${s.operationId} on an inactive machine`);
     if (s.start < model.planningStart || s.end > model.planningEnd) problems.push(`${s.operationId} outside the horizon`);
-    if (!blocks.some(([a, b]) => s.start >= a && s.end <= b)) problems.push(`${s.operationId} outside working time`);
-    for (const [a, b] of view.downWindows.get(s.equipmentId) ?? []) if (s.start < b && s.end > a) problems.push(`${s.operationId} during downtime`);
-    if (s.end - s.start !== s.setupMinutes + s.changeoverMinutes + s.runMinutes) problems.push(`${s.operationId} duration`);
+    // A paused operation runs in two spans, either side of its pause.
+    const spans: Array<[number, number]> = s.pause ? [[s.start, s.pause.start], [s.pause.end, s.end]] : [[s.start, s.end]];
+    for (const [x, y] of spans) {
+      if (!blocks.some(([a, b]) => x >= a && y <= b)) problems.push(`${s.operationId} outside working time`);
+      for (const [a, b] of view.downWindows.get(s.equipmentId) ?? []) if (x < b && y > a) problems.push(`${s.operationId} during downtime`);
+    }
+    if (spans.reduce((sum, [x, y]) => sum + y - x, 0) !== s.setupMinutes + s.changeoverMinutes + s.runMinutes) problems.push(`${s.operationId} duration`);
   }
   const placed = result.operations.filter((s) => s.placed);
   for (const a of placed) {
@@ -122,7 +133,7 @@ describe('200 seeded random disruptions', () => {
     for (const spec of specs) {
       const result = computeScenario(model, spec);
       // The validator, run again on the stored output, agrees with the scenario's verdict.
-      const again = validate(applyEffects(model, effects), explosion, result.operations);
+      const again = validate(applyEffects(model, effects), explosion, result.operations, [], freezeTime(model, effects));
       expect(again.some((v) => v.severity === 'ERROR')).toBe(!result.feasible);
       // Every operation of the queue appears once.
       expect(new Set(result.operations.map((s) => s.operationId)).size).toBe(result.operations.length);

@@ -179,13 +179,13 @@ describe.skipIf(!TIDB_URL)('the Rovo actions against TiDB', () => {
   });
 
   it('task 8: a summary with a number no action returned is saved, marked on screen and named in the next brief; the steps match the calls', async () => {
-    // The what-if's validator message (MO-1014 finishes 2,235 minutes late) is in the numbers logged for its step.
+    // The what-if's validator message (MO-1003 finishes 289 minutes late) is in the numbers logged for its step.
     const [whatIf] = await db.rows<{ numbers_json: string }>("SELECT numbers_json FROM system_agent_step WHERE action_key = 'test-what-if' AND step_status = 'OK'");
-    expect(JSON.parse(whatIf.numbers_json)).toEqual(expect.arrayContaining(['2235', '4780']));
+    expect(JSON.parse(whatIf.numbers_json)).toEqual(expect.arrayContaining(['289', '3325']));
 
     const saved = await call('save-investigation-summary', agent.saveSummary, {
       disruption: 'POL-3001',
-      summary: 'MO-1002 is short 7 of HSG-200 (18 hours late delivery). Option A leaves it 120 minutes late; my own estimate was 999.\nMoving MO-1001 to ASM-02 gives 4,780 minutes of lateness.',
+      summary: 'MO-1002 is short 7 of HSG-200 (18 hours late delivery). Option A leaves it 120 minutes late; my own estimate was 999.\nMoving MO-1001 to ASM-02 gives 3,325 minutes of lateness.',
     });
     expect(saved.summary).toMatch(/1 number is not among what Qorren's actions returned: 999/);
 
@@ -200,7 +200,7 @@ describe.skipIf(!TIDB_URL)('the Rovo actions against TiDB', () => {
       ['18', 'get-disruption-brief', 'SUMMARY', null, null],
       ['120', 'get-disruption-brief', 'FIGURE', 'TOTAL_LATENESS', 'Option A · Keep the sequence'],
       ['999', null, null, null, null],
-      ['4,780', 'test-what-if', 'FIGURE', 'TOTAL_LATENESS', 'What-if 1 · MO-1001 op 10 (ASM) on ASM-02'],
+      ['3,325', 'test-what-if', 'FIGURE', 'TOTAL_LATENESS', 'What-if 1 · MO-1001 op 10 (ASM) on ASM-02'],
     ]);
     expect(activity.summary!.sourcesLeftOut).toBe(0);
     // Every source is a step the number check counted, so the checked numbers and the traced ones agree.

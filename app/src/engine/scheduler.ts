@@ -4,7 +4,9 @@
 // How it works (a serial "dispatch" schedule):
 // - An operation is ready once the operation before it in its order, and for an order's first
 //   operation the last operation of each child order, has been placed.
-// - Of the ready operations, the one with the smallest strategy key goes next. It is placed at the
+// - Of the ready operations, the one that can start soonest goes next; of those that can start at the
+//   same time, the one with the smallest strategy key. So a machine doesn't wait for a late job while
+//   another is ready for it (FIXED keeps the plan's own times). It is placed at the
 //   earliest time on its machine that is after everything already placed on that machine, after its
 //   predecessors plus their transfer time, inside one block of working time with no downtime, within
 //   each shift's capacity, and, for an order's first operation, when all its materials can be taken
@@ -13,8 +15,8 @@
 //   queue time is a wait after the operation before it, on top of that one's transfer time.
 //
 // Strategies:
-// - KEEP_SEQUENCE: baseline machines, baseline order, never earlier than the baseline start (so only
-//   what has to move moves).
+// - KEEP_SEQUENCE: baseline machines, baseline order. A job may start earlier than planned when its
+//   machine is free and it is ready, so no machine waits for a job stuck behind the disruption.
 // - EARLIEST_DUE_DATE: baseline machines, operations by order due date, as early as possible.
 // - PRIORITY_FIRST: baseline machines, operations by priority (an order inherits a higher priority
 //   from the order it feeds), then due date, as early as possible.
@@ -22,15 +24,23 @@
 //   finishes it first.
 // - FIXED (the BASELINE and DISRUPTION scenarios): every operation exactly where the baseline plan has
 //   it, with no checks; the validator then shows what no longer works.
-// - MANUAL: KEEP_SEQUENCE with the planner's changes as extra rules. A change that breaks a hard
+// - MANUAL: KEEP_SEQUENCE with the planner's changes as extra rules, and never earlier than the
+//   baseline start, so a what-if changes only what the planner asked. A change that breaks a hard
 //   constraint is still applied: the validator reports it.
+//
+// Frozen work (every strategy but FIXED): a rescheduled plan can't change the past. `frozenUntil` is
+// when the disruption struck (engine.ts, `freezeTime`). An operation planned to start before then has
+// started: it keeps its machine and start time. If its machine goes down while it runs, it pauses there
+// and runs its remaining minutes on the same machine once the machine is back (the first block of
+// working time long enough for them); if the machine never comes back within the horizon, it is
+// rescheduled like the rest. Nothing else may start before `frozenUntil`.
 
 import { changeoverMinutes, machineIntervals, shiftCapacity, workingShifts, type Interval } from './calendar';
 import { isSchedulable, type Explosion, type OrderNeed } from './explosion';
 import { MaterialBook } from './material';
 import type { ScenarioView } from './overlay';
 import { runMinutes, UNIT } from './qty';
-import { overlap } from './time';
+import { overlap, runOverlap } from './time';
 import type { AutoStrategy, Change, Item, Minutes, Operation, Order, RoutingOperation, ScheduledOperation, Shift } from './types';
 
 export type ScheduleMode = { kind: 'FIXED' } | { kind: 'STRATEGY'; strategy: AutoStrategy } | { kind: 'MANUAL'; changes: Change[] };
@@ -59,7 +69,7 @@ type Placement = { start: Minutes; setup: number; changeover: number; run: numbe
 
 const MAX_PLACEMENT_STEPS = 1_000;
 
-export function schedule(view: ScenarioView, explosion: Explosion, mode: ScheduleMode): ScheduledOperation[] {
+export function schedule(view: ScenarioView, explosion: Explosion, mode: ScheduleMode, frozenUntil: Minutes = view.model.planningStart): ScheduledOperation[] {
   const { model } = view;
   const orders = model.orders.filter(isSchedulable);
   const orderById = new Map(orders.map((o) => [o.id, o]));
@@ -118,15 +128,22 @@ export function schedule(view: ScenarioView, explosion: Explosion, mode: Schedul
 
   const strategy: AutoStrategy | 'FIXED' = mode.kind === 'STRATEGY' ? mode.strategy : mode.kind === 'FIXED' ? 'FIXED' : 'KEEP_SEQUENCE';
   const LAST = Number.MAX_SAFE_INTEGER;
+  // A what-if moves nothing earlier than planned except what the planner asked for; the strategies
+  // let a free machine take the next ready job rather than stand idle.
+  const keepsBaselineStart = mode.kind === 'MANUAL';
+  const isFrozen = (j: Job) =>
+    strategy !== 'FIXED' && j.op.baselineStart !== null && j.op.baselineEquipmentId !== null && j.op.baselineStart < frozenUntil;
   const key = (j: Job): Array<number | string> => {
     const tail = [j.order.number, j.op.sequenceNo, j.op.id];
+    // Work that has started goes first, in its planned order, so nothing takes its place.
+    if (isFrozen(j)) return [0, j.op.baselineStart!, ...tail];
     switch (strategy) {
       case 'EARLIEST_DUE_DATE':
-        return [j.order.due, inheritedPriority(j.order), ...tail];
+        return [1, j.order.due, inheritedPriority(j.order), ...tail];
       case 'PRIORITY_FIRST':
-        return [inheritedPriority(j.order), j.order.due, ...tail];
+        return [1, inheritedPriority(j.order), j.order.due, ...tail];
       default:
-        return [j.op.baselineStart ?? LAST, ...tail];
+        return [1, j.op.baselineStart ?? LAST, ...tail];
     }
   };
   const compare = (a: Array<number | string>, b: Array<number | string>): number => {
@@ -229,14 +246,14 @@ export function schedule(view: ScenarioView, explosion: Explosion, mode: Schedul
     return { failed: 'no start time could be settled within the planning horizon' };
   };
 
-  const commit = (j: Job, equipmentId: string, p: { start: Minutes; setup: number; changeover: number; run: number }) => {
-    const end = p.start + p.setup + p.changeover + p.run;
+  const commit = (j: Job, equipmentId: string, p: { start: Minutes; setup: number; changeover: number; run: number }, pause: { start: Minutes; end: Minutes } | null = null) => {
+    const end = p.start + p.setup + p.changeover + p.run + (pause ? pause.end - pause.start : 0);
     const state = machineState(equipmentId);
     state.lastEnd = Math.max(state.lastEnd, end);
     state.lastCategory = j.item?.category ?? null;
     const load = loads.get(equipmentId)!;
     shifts.forEach((s, k) => {
-      load[k] += overlap(p.start, end, s.start, s.end);
+      load[k] += runOverlap({ start: p.start, end, pause }, s.start, s.end);
     });
     if (j.needs.length > 0) book.commit(j.needs, p.start);
     j.result = {
@@ -248,7 +265,31 @@ export function schedule(view: ScenarioView, explosion: Explosion, mode: Schedul
       setupMinutes: p.setup,
       changeoverMinutes: p.changeover,
       runMinutes: p.run,
+      ...(pause ? { pause } : {}),
     };
+  };
+
+  /**
+   * A started operation where it was planned, pausing if its machine goes down under it. Returns false
+   * when it can't finish on that machine within the horizon, so it is rescheduled instead.
+   */
+  const placeFrozen = (j: Job): boolean => {
+    const equipmentId = j.op.baselineEquipmentId!;
+    const start = j.op.baselineStart!;
+    const d = durations(j, equipmentId);
+    const total = d.setup + d.changeover + d.run;
+    const block = machineState(equipmentId).intervals.find(([a, b]) => start >= a && start < b);
+    // Runs as planned: it fits before its machine stops (or the plan had it outside working time,
+    // which the validator reports).
+    if (!block || start + total <= block[1]) {
+      commit(j, equipmentId, { start, ...d });
+      return true;
+    }
+    const remaining = total - (block[1] - start);
+    const resume = earliestWindow(equipmentId, block[1], remaining);
+    if (resume === null || resume + remaining > model.planningEnd) return false;
+    commit(j, equipmentId, { start, ...d }, { start: block[1], end: resume });
+    return true;
   };
 
   const base = (j: Job): ScheduledOperation => ({
@@ -286,9 +327,14 @@ export function schedule(view: ScenarioView, explosion: Explosion, mode: Schedul
     if (strategy === 'FIXED' && j.op.baselineStart !== null && j.op.baselineEquipmentId !== null) {
       return commit(j, j.op.baselineEquipmentId, { start: j.op.baselineStart, ...durations(j, j.op.baselineEquipmentId) });
     }
+    if (isFrozen(j) && placeFrozen(j)) return;
 
-    const keepsBaseline = strategy === 'KEEP_SEQUENCE' || strategy === 'REASSIGN_EQUIPMENT' || strategy === 'FIXED';
-    const lowerBound = Math.max(ready, keepsBaseline ? (j.op.baselineStart ?? model.planningStart) : model.planningStart, notBefore.get(j.op.id) ?? model.planningStart);
+    const lowerBound = Math.max(
+      ready,
+      frozenUntil,
+      keepsBaselineStart ? (j.op.baselineStart ?? model.planningStart) : model.planningStart,
+      notBefore.get(j.op.id) ?? model.planningStart,
+    );
 
     const options = optionsFor(j);
     if (options.length === 0) return unplaced(j, 'no machine is listed as able to run it');
@@ -318,10 +364,43 @@ export function schedule(view: ScenarioView, explosion: Explosion, mode: Schedul
   const done = (j: Job | null) => j === null || j.result !== undefined;
   const depsDone = (j: Job) => done(j.prev) && j.childLasts.every(done);
   const followsDone = (j: Job) => (mustFollow.get(j.op.id) ?? []).every((id) => !jobByOp.has(id) || done(jobByOp.get(id)!));
-  const pick = (ok: (j: Job) => boolean): Job | undefined => {
-    let best: Job | undefined;
-    for (const j of pending) if (ok(j) && (!best || compare(key(j), key(best)) < 0)) best = j;
+  // When a job could start: after its predecessors and lower bound, when one of its machines is free
+  // and in working time, and when its materials are there. An estimate for choosing the next job;
+  // placing it settles the exact time.
+  const estimate = (j: Job): number => {
+    if (isFrozen(j) || strategy === 'FIXED' || !j.routing) return 0;
+    const preds = [j.prev, ...j.childLasts].filter((p): p is Job => p !== null);
+    if (preds.some((p) => !p.result?.placed)) return 0;
+    const queue = j.prev ? j.routing.queueMinutes : 0;
+    const lowerBound = Math.max(
+      model.planningStart,
+      frozenUntil,
+      ...preds.map((p) => p.result!.end + (p.routing?.transferMinutes ?? 0) + queue),
+      keepsBaselineStart ? (j.op.baselineStart ?? model.planningStart) : model.planningStart,
+      notBefore.get(j.op.id) ?? model.planningStart,
+    );
+    let best = LAST;
+    for (const equipmentId of optionsFor(j)) {
+      let t: number | null = Math.max(lowerBound, machineState(equipmentId).lastEnd);
+      if (j.needs.length > 0) {
+        const m = book.earliest(j.needs, t);
+        if ('shortItemId' in m) continue;
+        t = Math.max(t, m.time);
+      }
+      t = earliestWindow(equipmentId, t, 0);
+      if (t !== null) best = Math.min(best, t);
+    }
     return best;
+  };
+  const pick = (ok: (j: Job) => boolean): Job | undefined => {
+    let best: { job: Job; rank: Array<number | string> } | undefined;
+    for (const j of pending) {
+      if (!ok(j)) continue;
+      const k = key(j);
+      const rank = [k[0], estimate(j), ...k.slice(1)];
+      if (!best || compare(rank, best.rank) < 0) best = { job: j, rank };
+    }
+    return best?.job;
   };
   while (pending.size > 0) {
     // A PLACE_BEFORE that contradicts the order of operations can't be honoured; it is then dropped

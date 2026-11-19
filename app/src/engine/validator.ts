@@ -8,7 +8,9 @@
 //   2. CAPACITY: no machine runs two operations at once or is loaded beyond its available time; an
 //      operation is at least its setup, changeover and run time; every operation is placed.
 //   3. CALENDAR / DOWNTIME: nothing runs outside a working shift, during downtime or during an
-//      EQUIPMENT_UNAVAILABLE window.
+//      EQUIPMENT_UNAVAILABLE window (an operation paused by a breakdown runs only either side of its
+//      pause), and nothing is moved before the disruption struck: an operation that had started by
+//      then keeps its machine and start, and no other starts before then.
 //   4. SEQUENCE: nothing starts before its predecessor in the order has finished plus its transfer
 //      time, and no parent order starts before its child orders have.
 //   5. EQUIPMENT: every operation runs on a machine listed for it.
@@ -19,10 +21,16 @@ import { isSchedulable, type Explosion } from './explosion';
 import { allocate, project, type TimedNeeds } from './material';
 import type { ScenarioView } from './overlay';
 import { qtyText, runMinutes, UNIT } from './qty';
-import { minutesText, overlap, timeText } from './time';
-import type { Change, Operation, Order, ScheduledOperation, Violation } from './types';
+import { minutesText, runOverlap, runSpans, timeText } from './time';
+import type { Change, Minutes, Operation, Order, ScheduledOperation, Violation } from './types';
 
-export function validate(view: ScenarioView, explosion: Explosion, schedule: ScheduledOperation[], changes: Change[] = []): Violation[] {
+export function validate(
+  view: ScenarioView,
+  explosion: Explosion,
+  schedule: ScheduledOperation[],
+  changes: Change[] = [],
+  frozenUntil: Minutes = view.model.planningStart,
+): Violation[] {
   const { model } = view;
   const violations: Violation[] = [];
   const orders = new Map(model.orders.map((o) => [o.id, o]));
@@ -103,7 +111,7 @@ export function validate(view: ScenarioView, explosion: Explosion, schedule: Sch
         operationId: s.operationId,
         description: `${label} runs ${timeText(s.start)} to ${timeText(s.end)}, outside the planning horizon (${timeText(model.planningStart)} to ${timeText(model.planningEnd)}).`,
       });
-    } else if (s.end > s.start && !blocks.some(([bs, be]) => s.start >= bs && s.end <= be)) {
+    } else if (s.end > s.start && !runSpans(s).every(([a, b]) => b <= a || blocks.some(([bs, be]) => a >= bs && b <= be))) {
       error({
         constraintType: 'CALENDAR',
         entityType: 'ORDER',
@@ -112,7 +120,7 @@ export function validate(view: ScenarioView, explosion: Explosion, schedule: Sch
         description: `${label} runs ${timeText(s.start)} to ${timeText(s.end)}, outside working shifts.`,
       });
     }
-    const down = (view.downWindows.get(s.equipmentId) ?? []).reduce((sum, [ws, we]) => sum + overlap(s.start, s.end, ws, we), 0);
+    const down = (view.downWindows.get(s.equipmentId) ?? []).reduce((sum, [ws, we]) => sum + runOverlap(s, ws, we), 0);
     if (down > 0) {
       error({
         constraintType: 'DOWNTIME',
@@ -121,6 +129,54 @@ export function validate(view: ScenarioView, explosion: Explosion, schedule: Sch
         operationId: s.operationId,
         minutes: down,
         description: `${label} runs ${minutesText(down)} while ${machineCode(s.equipmentId)} is down or unavailable.`,
+      });
+    }
+  }
+
+  // What happened before the disruption struck can't change: work that had started stays where it was
+  // (it may pause on its machine), and nothing else starts before then.
+  if (frozenUntil > model.planningStart) {
+    for (const s of seen.values()) {
+      const op = operations.get(s.operationId)!;
+      const label = opLabel(op, s.operationId);
+      const started = op.baselineStart !== null && op.baselineEquipmentId !== null && op.baselineStart < frozenUntil;
+      if (started && !(s.placed && s.start === op.baselineStart && s.equipmentId === op.baselineEquipmentId)) {
+        error({
+          constraintType: 'CALENDAR',
+          entityType: 'ORDER',
+          entityId: s.orderId,
+          operationId: s.operationId,
+          description: `${label} had started on ${machineCode(op.baselineEquipmentId)} at ${timeText(op.baselineStart!)}, before the disruption at ${timeText(frozenUntil)}, so it can't be moved.`,
+        });
+      } else if (!started && s.placed && s.start < frozenUntil) {
+        error({
+          constraintType: 'CALENDAR',
+          entityType: 'ORDER',
+          entityId: s.orderId,
+          operationId: s.operationId,
+          minutes: frozenUntil - s.start,
+          description: `${label} starts at ${timeText(s.start)}, before the disruption at ${timeText(frozenUntil)}, when the plan can no longer change.`,
+        });
+      }
+      if (s.pause && !started) {
+        error({
+          constraintType: 'CALENDAR',
+          entityType: 'ORDER',
+          entityId: s.orderId,
+          operationId: s.operationId,
+          description: `${label} pauses, but only an operation that had started when the disruption struck can pause.`,
+        });
+      }
+    }
+  } else {
+    for (const s of seen.values()) {
+      if (!s.pause) continue;
+      error({
+        constraintType: 'CALENDAR',
+        entityType: 'ORDER',
+        entityId: s.orderId,
+        operationId: s.operationId,
+        description: `${opLabel(operations.get(s.operationId), s.operationId)} pauses, but only an operation that had started when the disruption struck can pause.`,
       });
     }
   }
@@ -144,14 +200,15 @@ export function validate(view: ScenarioView, explosion: Explosion, schedule: Sch
         const efficiency = (model.capable.get(op.routingOperationId) ?? []).find((c) => c.equipmentId === equipmentId)?.efficiency ?? UNIT;
         const changeover = changeoverMinutes(view, machine?.workCenterId ?? op.workCenterId, previousCategory, category);
         const needed = routing.setupMinutes + changeover + runMinutes(routing.runMinutesPerUnit, order.remainingQty, efficiency);
-        if (s.end - s.start < needed) {
+        const has = runOverlap(s, s.start, s.end);
+        if (has < needed) {
           error({
             constraintType: 'CAPACITY',
             entityType: 'ORDER',
             entityId: s.orderId,
             operationId: s.operationId,
-            minutes: needed - (s.end - s.start),
-            description: `${opLabel(op, s.operationId)} has ${minutesText(s.end - s.start)} on ${machineCode(equipmentId)} but needs ${minutesText(needed)} (setup, changeover and run).`,
+            minutes: needed - has,
+            description: `${opLabel(op, s.operationId)} has ${minutesText(has)} on ${machineCode(equipmentId)} but needs ${minutesText(needed)} (setup, changeover and run).`,
           });
         }
       }
@@ -170,7 +227,7 @@ export function validate(view: ScenarioView, explosion: Explosion, schedule: Sch
       }
     });
     for (const shift of shifts) {
-      const load = list.reduce((sum, s) => sum + overlap(s.start, s.end, shift.start, shift.end), 0);
+      const load = list.reduce((sum, s) => sum + runOverlap(s, shift.start, shift.end), 0);
       const capacity = shiftCapacity(view, equipmentId, shift);
       if (load > capacity) {
         error({

@@ -1,7 +1,7 @@
 // Formatting for the plant screens (src/shared/format.ts).
 
 import { describe, expect, it } from 'vitest';
-import { formatKpi, formatPlantTime, formatQty, kpiLabel, plantTimeToUtc, tableLabel, utcToPlantTime } from '../src/shared/format';
+import { formatKpi, formatPlantTime, formatWindow, formatQty, kpiLabel, plantTimeToUtc, tableLabel, utcToPlantTime } from '../src/shared/format';
 
 describe('formatting', () => {
   it('drops trailing zeros from DECIMAL text without rounding', () => {
@@ -20,6 +20,14 @@ describe('formatting', () => {
     expect(formatPlantTime('2026-12-08 06:00:00')).toBe('Dec 8, 2026, 06:00 UTC');
     expect(formatPlantTime('2026-12-08 06:00:00', 'Mars/Base')).toBe('Dec 8, 2026, 06:00 UTC');
     expect(formatPlantTime(undefined, 'UTC')).toBe('');
+  });
+
+  it('says a window in plain words: one day, across days, with no end, in the plant zone', () => {
+    expect(formatWindow('2026-12-09 10:00:00', '2026-12-09 18:00:00', 'UTC')).toBe('Dec 9, 2026, 10 AM to 6 PM');
+    expect(formatWindow('2026-11-16 11:20:00', '2026-12-08 18:00:00', 'UTC')).toBe('Nov 16, 2026, 11:20 AM to Dec 8, 2026, 6 PM');
+    expect(formatWindow('2026-12-09 00:00:00', null, 'UTC')).toBe('from Dec 9, 2026, 12 AM, until further notice');
+    expect(formatWindow('2026-12-09 02:00:00', '2026-12-09 10:00:00', 'Asia/Manila')).toBe('Dec 9, 2026, 10 AM to 6 PM');
+    expect(formatWindow('2026-12-09 10:00:00', '2026-12-09 12:30:00')).toBe('Dec 9, 2026, 10 AM to 12:30 PM UTC');
   });
 
   it('names a raw table the way the screens do', () => {

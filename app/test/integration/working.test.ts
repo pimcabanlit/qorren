@@ -1,5 +1,6 @@
 // "Show the working" against a real TiDB (see test/support/tidb.ts): the sample plant, the worked
-// example (POL-3001 1,080 minutes late) and an ASM-02 breakdown, each computed by the job code with two
+// example (POL-3001 1,080 minutes late), ASM-02 down for good and the demo's 8-hour ASM-02 breakdown on
+// Dec 9, each computed by the job code with two
 // what-ifs. For every option and what-if, and every figure, the rows read back from SQL must add up to
 // the stored figure; and MO-1002's working must show, row by row, why it is short.
 
@@ -10,6 +11,7 @@ import { recordDisruption } from '../../src/planning/disruptions';
 import { getOrderImpact } from '../../src/planning/order-impact';
 import { getDisruption, getWhatIfOptions } from '../../src/planning/read';
 import { computeScenarios, createWhatIf, type ScenarioRunBody } from '../../src/planning/scenarios';
+import { getOptionTimeline } from '../../src/planning/timeline';
 import { getFigureWorking } from '../../src/planning/working';
 import { SAMPLE_PLANT_FILES } from '../../src/sample/files.generated';
 import type { DisruptionDetail } from '../../src/shared/planning';
@@ -57,6 +59,7 @@ describe.skipIf(!TIDB_URL)('show the working against TiDB', () => {
     const asm02 = await id('core_equipment', 'equipment_id', 'equipment_code', 'ASM-02');
     disruptions.push(await record({ type: 'MATERIAL_DELAY', purchaseOrderLineId: pol, deltaMinutes: 1_080 }));
     disruptions.push(await record({ type: 'EQUIPMENT_FAILURE', equipmentId: asm02, windowStart: '2026-12-08 06:00' }));
+    disruptions.push(await record({ type: 'EQUIPMENT_FAILURE', equipmentId: asm02, windowStart: '2026-12-09 10:00', windowEnd: '2026-12-09 18:00' }));
     for (const d of disruptions) details.push((await getDisruption(db.execute, d, now))!);
   }, 300_000);
   afterAll(async () => {
@@ -80,7 +83,7 @@ describe.skipIf(!TIDB_URL)('show the working against TiDB', () => {
         }
       }
     }
-    expect(checked).toBe(2 * 7 * 8);
+    expect(checked).toBe(3 * 7 * 8);
   });
 
   it("lists option A's late order and the original plan's stock below safety level, for the late delivery", async () => {
@@ -103,6 +106,38 @@ describe.skipIf(!TIDB_URL)('show the working against TiDB', () => {
     expect(rows.every((o) => !o.onTime && o.expectedCompletion === null)).toBe(true);
     const moved = (await getFigureWorking(db.execute, optionB.scenarioId, 'OPS_MOVED'))!;
     expect(moved.rows.kind === 'OPERATIONS' && moved.rows.rows.some((o) => o.why.startsWith('Could not be placed'))).toBe(true);
+  });
+
+  it('says which started job pauses for the 8-hour breakdown, and when it resumes', async () => {
+    for (const name of ['Option A · Keep the sequence', 'Option D · Move to other machines']) {
+      const option = details[2].scenarios.find((s) => s.name === name)!;
+      const moved = (await getFigureWorking(db.execute, option.scenarioId, 'OPS_MOVED'))!;
+      expect(moved.rest, name).toContain('MO-1003 op 10 (ASM) had started on ASM-02; it pauses at 2026-12-09 10:00 UTC and resumes at 2026-12-09 18:00 UTC, after the repair.');
+    }
+    const [paused] = await db.rows<{ paused_at: string; resumed_at: string }>(
+      "SELECT DATE_FORMAT(paused_at, '%Y-%m-%d %H:%i') AS paused_at, DATE_FORMAT(resumed_at, '%Y-%m-%d %H:%i') AS resumed_at FROM schedule_operation WHERE scenario_id = ? AND paused_at IS NOT NULL",
+      [details[2].scenarios.find((s) => s.name === 'Option B · Earliest due date first')!.scenarioId],
+    );
+    expect(paused).toEqual({ paused_at: '2026-12-09 10:00', resumed_at: '2026-12-09 18:00' });
+  });
+
+  it('draws each option before and after from the stored schedule, with the pause and the late order', async () => {
+    const optionD = details[2].scenarios.find((s) => s.name === 'Option D · Move to other machines')!;
+    const d = (await getOptionTimeline(db.execute, optionD.scenarioId))!;
+    expect(d.isOriginal).toBe(false);
+    expect(d.days.map((x) => x.label)).toEqual(['Dec 9, 2026, 6 AM to 10 PM', 'Dec 10, 2026, 6 AM to 10 PM', 'Dec 11, 2026, 6 AM to 10 PM']);
+    expect(d.after!.map((r) => r.machine)).toEqual(['ASM-01', 'ASM-02', 'TST-01']);
+    expect(d.summary).toBe(`${optionD.kpis.find((k) => k.name === 'OPS_MOVED')!.value.replace('.0000', '')} operations move to another machine or time, and 1 operation pauses for the repair. Late: MO-1003 by 35 min.`);
+    expect(d.downtime).toEqual(['ASM-02 down Dec 9, 2026, 10 AM to 6 PM']);
+    expect(d.changes.find((c) => c.operation === 'MO-1003 op 10 (ASM)')?.note).toBe('Paused Dec 9, 2026, 10 AM to 6 PM for the repair; MO-1003 finishes 35 min late');
+    const original = details[2].scenarios.find((s) => s.type === 'DISRUPTION')!;
+    const o = (await getOptionTimeline(db.execute, original.scenarioId))!;
+    expect(o).toMatchObject({ isOriginal: true, after: null });
+    expect(o.summary).toBe("5 operations can't run as planned once the disruption is applied (outlined in red).");
+    // A what-if is drawn against the same original plan.
+    const whatIf = details[0].scenarios.find((s) => s.strategy === 'MANUAL')!;
+    expect((await getOptionTimeline(db.execute, whatIf.scenarioId))?.isOriginal).toBe(false);
+    expect(await getOptionTimeline(db.execute, 'no-such-scenario')).toBeNull();
   });
 
   it("shows MO-1002's working: short 7 HSG-200 because POL-3001 arrives 1,080 minutes later", async () => {
