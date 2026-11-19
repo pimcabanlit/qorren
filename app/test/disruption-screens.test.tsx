@@ -682,23 +682,30 @@ describe('show the working', () => {
       scenarioName: 'Original plan',
       isOriginal: true,
       timezone: 'UTC',
-      days: [{ label: 'Dec 9, 2026, 6 AM to 10 PM', width: '100.000%' }],
-      before: [
+      machines: ['ASM-02'],
+      days: [
         {
-          machine: 'ASM-02',
-          segments: [
-            { kind: 'BAR', width: '20.000%', bar: bar('1014', 'SAME'), showLabel: true },
-            { kind: 'BAR', width: '30.000%', bar: bar('1003', 'CLASH'), showLabel: true },
-            { kind: 'GAP', width: '50.000%' },
+          label: 'Dec 9, 2026, 6 AM to 10 PM',
+          tab: 'Dec 9',
+          changed: 0,
+          before: [
+            {
+              machine: 'ASM-02',
+              segments: [
+                { kind: 'BAR', width: '20.000%', bar: bar('1014', 'SAME'), showLabel: true },
+                { kind: 'BAR', width: '30.000%', bar: bar('1003', 'CLASH'), showLabel: true },
+                { kind: 'GAP', width: '50.000%' },
+              ],
+              down: [
+                { kind: 'GAP', width: '25.000%' },
+                { kind: 'DOWN', width: '50.000%' },
+                { kind: 'GAP', width: '25.000%' },
+              ],
+            },
           ],
-          down: [
-            { kind: 'GAP', width: '25.000%' },
-            { kind: 'DOWN', width: '50.000%' },
-            { kind: 'GAP', width: '25.000%' },
-          ],
+          after: null,
         },
       ],
-      after: null,
       summary: "1 operation can't run as planned once the disruption is applied (outlined in red).",
       downtime: ['ASM-02 down Dec 9, 2026, 10 AM to 6 PM'],
       changes: [],

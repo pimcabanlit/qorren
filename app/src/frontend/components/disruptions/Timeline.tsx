@@ -1,21 +1,21 @@
 // "Before and after" (a Modal; its ModalTransition is in DisruptionDetail). Selecting an option on
 // Options or Scenario analysis shows its schedule next to the original plan, machine by machine, over
-// the working days around the disruption: what stays, what moves, what pauses for a repair, and which
-// orders finish late; then each changed operation in words, before and after. Nights and days off are
-// left out, so each day is one stretch of working time. The layout is worked out in code
+// the working days around the disruption, one day per tab: what stays, what moves, what pauses for a
+// repair, and which orders finish late; then each changed operation in words, before and after. Nights
+// and days off are left out, so each day is one stretch of working time, and a day on its own is wide
+// enough for every job to carry its order number. The layout is worked out in code
 // (src/planning/timeline.ts) from the stored schedule.
 
 import React, { useEffect, useState } from 'react';
-import { Box, Button, DynamicTable, Heading, Inline, Modal, ModalBody, ModalFooter, ModalHeader, ModalTitle, Spinner, Stack, Text, xcss } from '@forge/react';
-import type { OptionTimeline, TimelineBar, TimelineRow, TimelineSegment } from '../../../shared/timeline';
+import { Box, Button, DynamicTable, Heading, Inline, Modal, ModalBody, ModalFooter, ModalHeader, ModalTitle, Spinner, Stack, Tab, TabList, TabPanel, Tabs, Text, xcss } from '@forge/react';
+import { tabText, type OptionTimeline, type TimelineBar, type TimelineRow, type TimelineSegment } from '../../../shared/timeline';
 import { failed, invoke } from '../../invoke';
 import { tableHead } from '../table-head';
 
 const LABEL_WIDTH = '72px';
 const label = xcss({ width: LABEL_WIDTH, minWidth: LABEL_WIDTH });
 const track = xcss({ flexGrow: 1, minWidth: '0px', overflow: 'hidden' });
-const day = (width: string) =>
-  xcss({ width, minWidth: '0px', overflow: 'hidden', borderLeftWidth: 'border.width', borderLeftStyle: 'solid', borderLeftColor: 'color.border', paddingInlineStart: 'space.050' });
+const dayHeader = xcss({ borderLeftWidth: 'border.width', borderLeftStyle: 'solid', borderLeftColor: 'color.border', paddingInlineStart: 'space.050' });
 const gap = (width: string) => xcss({ width, minWidth: '0px', height: '28px' });
 
 const BAR_COLORS = {
@@ -37,7 +37,6 @@ const barBox = (width: string, bar: TimelineBar) =>
     borderWidth: outlined(bar) ? 'border.width.selected' : 'border.width',
     borderStyle: 'solid',
     borderColor: outlined(bar) ? 'color.border.danger' : 'color.border.inverse',
-    paddingInline: 'space.025',
     paddingBlockStart: 'space.025',
   });
 const pauseBox = (width: string) =>
@@ -51,6 +50,8 @@ const pauseBox = (width: string) =>
     borderBottomWidth: 'border.width',
     borderBottomStyle: 'dashed',
     borderColor: 'color.border.accent.teal',
+    overflow: 'hidden',
+    paddingBlockStart: 'space.025',
   });
 const downBox = (width: string) =>
   xcss({ width, minWidth: '0px', height: '20px', overflow: 'hidden', backgroundColor: 'color.background.danger.subtler', borderRadius: 'radius.small', paddingInline: 'space.050' });
@@ -100,31 +101,47 @@ export const TimelineModal = ({ scenarioId, onClose }: Props) => {
   );
 };
 
-export const TimelineBody = ({ timeline }: { timeline: OptionTimeline }) => (
-  <Stack space="space.300">
-    <Stack space="space.100">
-      <Text weight="semibold">{timeline.summary}</Text>
-      {timeline.downtime.length > 0 ? <Text>{`${timeline.downtime.join('; ')}.`}</Text> : null}
+export const TimelineBody = ({ timeline }: { timeline: OptionTimeline }) => {
+  const [day, setDay] = useState(0);
+  return (
+    <Stack space="space.300">
+      <Stack space="space.100">
+        <Text weight="semibold">{timeline.summary}</Text>
+        {timeline.downtime.length > 0 ? <Text>{`${timeline.downtime.join('; ')}.`}</Text> : null}
+        <Text size="small" color="color.text.subtle">
+          One working day per tab; nights and days off are left out. Each job shows its order number.
+        </Text>
+        <Legend isOriginal={timeline.isOriginal} />
+      </Stack>
+      {timeline.machines.length === 0 ? (
+        <Text>Nothing changes on any machine in this plan.</Text>
+      ) : (
+        <Tabs id="qorren-timeline-days" selected={day} onChange={(index: number) => setDay(index)}>
+          <TabList>
+            {timeline.days.map((d) => (
+              <Tab key={d.label}>{tabText(d, timeline.isOriginal)}</Tab>
+            ))}
+          </TabList>
+          {timeline.days.map((d) => (
+            <TabPanel key={d.label}>
+              <Box paddingBlockStart="space.200">
+                <Stack space="space.300">
+                  <Panel title={timeline.isOriginal ? 'The original plan' : 'Before: the original plan'} day={d.label} rows={d.before} />
+                  {d.after ? <Panel title={`After: ${timeline.scenarioName}`} day={d.label} rows={d.after} /> : null}
+                </Stack>
+              </Box>
+            </TabPanel>
+          ))}
+        </Tabs>
+      )}
+      {timeline.changesOutside > 0 || timeline.machinesLeftOut > 0 ? <Text size="small">{outsideText(timeline)}</Text> : null}
+      {timeline.changes.length > 0 ? <Changes timeline={timeline} /> : null}
       <Text size="small" color="color.text.subtle">
-        Working hours only: nights and days off are left out. Each job shows its order number.
+        {`Read from ${timeline.source.tables.join(', ')}${timeline.source.calculationRunId ? `, calculation run ${timeline.source.calculationRunId}` : ''}. Drawn in code from the engine's stored schedule, not by the agent.`}
       </Text>
-      <Legend isOriginal={timeline.isOriginal} />
     </Stack>
-    {timeline.before.length === 0 ? (
-      <Text>Nothing changes on any machine in this plan.</Text>
-    ) : (
-      <>
-        <Panel title={timeline.isOriginal ? 'The original plan' : 'Before: the original plan'} rows={timeline.before} timeline={timeline} />
-        {timeline.after ? <Panel title={`After: ${timeline.scenarioName}`} rows={timeline.after} timeline={timeline} /> : null}
-      </>
-    )}
-    {timeline.changesOutside > 0 || timeline.machinesLeftOut > 0 ? <Text size="small">{outsideText(timeline)}</Text> : null}
-    {timeline.changes.length > 0 ? <Changes timeline={timeline} /> : null}
-    <Text size="small" color="color.text.subtle">
-      {`Read from ${timeline.source.tables.join(', ')}${timeline.source.calculationRunId ? `, calculation run ${timeline.source.calculationRunId}` : ''}. Drawn in code from the engine's stored schedule, not by the agent.`}
-    </Text>
-  </Stack>
-);
+  );
+};
 
 export function outsideText(t: OptionTimeline): string {
   const parts: string[] = [];
@@ -159,7 +176,7 @@ const Legend = ({ isOriginal }: { isOriginal: boolean }) => {
   );
 };
 
-const Panel = ({ title, rows, timeline }: { title: string; rows: TimelineRow[]; timeline: OptionTimeline }) => (
+const Panel = ({ title, day, rows }: { title: string; day: string; rows: TimelineRow[] }) => (
   <Stack space="space.100">
     <Heading as="h4" size="xsmall">
       {title}
@@ -167,15 +184,11 @@ const Panel = ({ title, rows, timeline }: { title: string; rows: TimelineRow[]; 
     <Inline space="space.0" alignBlock="end">
       <Box xcss={label} />
       <Box xcss={track}>
-        <Inline space="space.0">
-          {timeline.days.map((d) => (
-            <Box key={d.label} xcss={day(d.width)}>
-              <Text size="small" color="color.text.subtle">
-                {d.label}
-              </Text>
-            </Box>
-          ))}
-        </Inline>
+        <Box xcss={dayHeader}>
+          <Text size="small" color="color.text.subtle">
+            {day}
+          </Text>
+        </Box>
       </Box>
     </Inline>
     {rows.map((r) => (
@@ -209,7 +222,13 @@ const Segment = ({ segment, isDownRow = false }: { segment: TimelineSegment; isD
     case 'GAP':
       return <Box xcss={isDownRow ? downGap(segment.width) : gap(segment.width)} />;
     case 'PAUSE':
-      return <Box xcss={pauseBox(segment.width)} />;
+      return (
+        <Box xcss={pauseBox(segment.width)}>
+          <Text size="small" color="color.text.accent.teal" align="center">
+            {`${segment.label} paused`}
+          </Text>
+        </Box>
+      );
     case 'DOWN':
       return (
         <Box xcss={downBox(segment.width)}>

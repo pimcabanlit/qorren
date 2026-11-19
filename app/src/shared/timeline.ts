@@ -1,7 +1,8 @@
 // "Before and after": an option's schedule next to the original plan, machine by machine, over the
 // working days around the disruption. Shared by the resolver (src/planning/timeline.ts) and the UI Kit
 // frontend. Positions are worked out in code from the stored schedule_operation rows: each width is a
-// share of the working time shown (nights and days off are left out), as a CSS percentage string.
+// share of one working day (nights and days off are left out), as a CSS percentage string. Each day is
+// drawn on its own tab, so that a job of half an hour is still wide enough to carry its order number.
 
 /** At most this many working days (blocks of back-to-back shifts) are shown. */
 export const TIMELINE_DAYS = 3;
@@ -29,7 +30,8 @@ export interface TimelineBar {
 export type TimelineSegment =
   | { kind: 'GAP'; width: string }
   | { kind: 'BAR'; width: string; bar: TimelineBar; showLabel: boolean }
-  | { kind: 'PAUSE'; width: string }
+  /** A job stopped for the repair; `label` is its order number, written in the band (its running parts can be short). */
+  | { kind: 'PAUSE'; width: string; label: string }
   | { kind: 'DOWN'; width: string };
 
 export interface TimelineRow {
@@ -39,10 +41,17 @@ export interface TimelineRow {
   down: TimelineSegment[] | null;
 }
 
+/** One working day of the view, shown on its own tab so that bars are wide enough to carry their order number. */
 export interface TimelineDay {
   /** `Dec 9, 2026, 6 AM to 10 PM`. */
   label: string;
-  width: string;
+  /** `Dec 9`, for the tab. */
+  tab: string;
+  /** One row per machine shown, in the order of `machines`; widths are shares of this day's working time. */
+  before: TimelineRow[];
+  after: TimelineRow[] | null;
+  /** Changed operations drawn on this day. */
+  changed: number;
 }
 
 /** One operation the option changes, in words, for the list under the view. */
@@ -61,8 +70,8 @@ export interface OptionTimeline {
   isOriginal: boolean;
   timezone: string;
   days: TimelineDay[];
-  before: TimelineRow[];
-  after: TimelineRow[] | null;
+  /** The machines drawn, the same on every day; empty when nothing changes. */
+  machines: string[];
   /** In words: what changes and what goes late, such as "13 operations move … Late: MO-1003 by 35 min." */
   summary: string;
   /** The disruption's machine windows in words, such as "ASM-02 down Dec 9, 2026, 10 AM to 6 PM". */
@@ -74,4 +83,10 @@ export interface OptionTimeline {
   changesOutside: number;
   machinesLeftOut: number;
   source: { calculationRunId: string | null; tables: string[] };
+}
+
+/** A day's tab: `Dec 9 · 21 changes`. The original plan alone has no changes to count. */
+export function tabText(d: TimelineDay, isOriginal: boolean): string {
+  if (isOriginal || d.changed === 0) return d.tab;
+  return `${d.tab} · ${d.changed} ${d.changed === 1 ? 'change' : 'changes'}`;
 }
