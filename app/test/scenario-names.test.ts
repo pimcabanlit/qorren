@@ -33,12 +33,14 @@ describe('scenario names', () => {
     const older = 'B · Earliest due date first is the best feasible option: 0 late orders. It ranks first of 4 feasible options. The disrupted plan cannot run as it is: 1 error, 1 warning.';
     const current =
       'Earliest due date first is the best feasible option: 0 late orders. It ranks first of 4 feasible options. ' +
-      "Keeping the original plan is not an option: it breaks 1 rule, so it can't run. It also has 1 smaller problem. The details are under the original plan in Options.";
+      "Keeping the original plan is not an option: it breaks 1 rule, so it can't run. It also has 1 smaller problem. The details are under the original plan in Scenario Analysis.";
     expect(currentRecommendationText(older)).toBe(current);
     expect(currentRecommendationText(`Option ${older.replace('The disrupted plan', 'The original plan')}`)).toBe(current);
     expect(currentRecommendationText(current)).toBe(current);
+    // Sets computed before 0.5.1 pointed to the section by its old name, Options.
+    expect(currentRecommendationText(current.replace('in Scenario Analysis.', 'in Options.'))).toBe(current);
     expect(currentRecommendationText('x. The original plan cannot run as it is: 2 errors.')).toBe(
-      "x. Keeping the original plan is not an option: it breaks 2 rules, so it can't run. The details are under the original plan in Options.",
+      "x. Keeping the original plan is not an option: it breaks 2 rules, so it can't run. The details are under the original plan in Scenario Analysis.",
     );
   });
 });

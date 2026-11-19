@@ -91,18 +91,27 @@ The worked example in the data dictionary, step by step: purchase order line `PO
    alternatives ranked. Rows are written in multi-row inserts; the run is marked `COMPLETED` last.
 6. **Compared.** The disruption page has its side menu at the top left, under the breadcrumbs, styled like
    Jira's sidebar: groups that fold under a chevron, an icon for each section and count badges. The menu, the title and the
-   actions stay put while the open section scrolls (UI Kit has no sticky position and drops vh and calc(), so the menu and the
-   section each get a height in pixels worked out from the screen's, and scroll on their own). Beside it sit the title, "Ask Rovo" (the primary button) and "Review and approve", and
-   below them the open section. It opens on Disruption Issue, under the menu group Overview: what happened,
-   its type, when it was recorded, its Jira work item and any notes, each a box with an icon on a tile, the
-   fact in bold and what it is under it, like the boxes on Jira's summary page. The menu splits the rest so
+   actions stay put while the open section scrolls (UI Kit has no sticky position and drops vh and calc(), so the menu and each
+   section get a height in pixels worked out from the browser window's (the screen's where the window's isn't known), less the
+   browser's bars except in full screen (known from the browser's display mode), read again every second so F11 or a resized
+   window is followed, and scroll on their own: a section opens at its top). Beside it sit the title, "Ask Rovo" (the primary button) and "Review and approve", and
+   below them the open section. The menu has four groups: Overview (Disruption Issue, Affected orders),
+   Analyze (Scenario Analysis, Custom Scenario), Knowledge (Similar Cases, Related work, Agent's work) and
+   Decide (Final approval). It opens on Disruption Issue: what happened, its type, when it was recorded,
+   its Jira work item and any notes, each a box with an icon on a tile, the fact in bold and what it is
+   under it, like the boxes on Jira's summary page. Under them, "From disruption to decision in 3 steps"
+   (see what breaks, compare the scenarios, approve and act), each an illustration (SVGs bundled with the
+   app, shown with UI Kit's Image), where this disruption stands on it and a button to its section. Here
+   the title would repeat the first box, so "Ask Rovo" and "Review and approve" take its place; every other
+   section keeps the title. The menu splits the rest so
    the planner reads one thing at a time: Affected orders (order, item, due, priority and what breaks; the
-   order number, in the link colour, opens its working), Options (first the recommended option as the
-   "Initial Insight" green card with four figures against the original plan; then the original plan,
-   unranked, and the four options in plain words with their KPIs, the best ranked first and the best figure
+   order number, in the link colour, opens its working), Scenario Analysis (first the recommended option as the
+   "Initial Insight" green card with four figures against the original plan; then, in a card of its own so
+   the two don't read as one, "Options side by side": the original plan, unranked, and the four options in plain words with their KPIs, the best ranked first and the best figure
    in bold; selecting an option's name draws its schedule before and after, machine by machine, one working
-   day per tab, with the jobs that move, pause for a repair or go late; then the violations), Scenario analysis (the
-   what-ifs, newest first), Similar decisions (such as an earlier delay from the same supplier, with what
+   day per tab, with the jobs that move, pause for a repair or go late; then the violations, in the same
+   card), Custom Scenario (the
+   what-ifs, newest first), Similar Cases (such as an earlier delay from the same supplier, with what
    was chosen and whether its follow-up actions were done), Related work (issues and pages from Teamwork
    Graph and the stored links), Agent's work (Rovo's summary in a purple card), and Final approval (a
    progress tracker: approve an option, create the Jira actions, write the decision record). Tooltips give

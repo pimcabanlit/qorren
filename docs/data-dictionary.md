@@ -1370,7 +1370,7 @@ The agent test set (architecture.md, Agent test set) runs the same check on the 
 
 ## Show the working
 
-Any figure under Options and Scenario analysis on the disruption screen, and any affected order, can be selected to list the
+Any figure under Scenario Analysis and Custom Scenario on the disruption screen, and any affected order, can be selected to list the
 rows it comes from. Nothing new is stored and nothing is worked out by a model: the rows are read from the
 scenario's latest `COMPLETED` calculation run (its `fact_*` rows) and its `schedule_operation` rows. No
 schema change. Code: `app/src/planning/working.ts` (a figure) and `app/src/planning/order-impact.ts` (an
