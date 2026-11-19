@@ -6,8 +6,8 @@
 // header (the title and actions) sits beside it, above the open section. UI Kit's Sidebar is
 // for an app's routed pages, so this is built from Pressable rows. A section is drawn once it has been
 // opened and is then only hidden, so it keeps its state and doesn't load again, as it did under Tabs.
-// The menu stays put while the section scrolls: UI Kit allows no sticky position, so the menu and the
-// section each fill the rest of the window (PINNED_HEIGHT) and scroll on their own.
+// The menu, the title and the actions stay put while the section scrolls: UI Kit allows no sticky
+// position, so the menu and the section each fill the rest of the window and scroll on their own.
 
 import React, { useState } from 'react';
 import { Badge, Box, Button, Icon, Inline, Pressable, Stack, Text, xcss } from '@forge/react';
@@ -31,10 +31,16 @@ export interface NavGroup<K extends string> {
 
 /**
  * The window's height less what sits above the menu: Jira's top bar (48px) and the breadcrumbs with the
- * space under them (48px). The menu and the section are each at most this tall, so Jira's page doesn't
- * scroll and only the section does.
+ * space under them (48px). The menu and the column beside it are each at most this tall, so Jira's page
+ * doesn't scroll.
  */
-export const PINNED_HEIGHT = 'calc(100vh - 96px)';
+const PINNED_HEIGHT = 'calc(100vh - 96px)';
+/**
+ * The open section's height under a one-line header (the title and actions, 32px, and the space under it,
+ * 16px), so only the section scrolls. A taller header, such as one with a "Working out the options"
+ * message, makes the whole column scroll instead, which still keeps the menu in place.
+ */
+const SECTION_HEIGHT = 'calc(100vh - 144px)';
 
 const menu = xcss({
   maxHeight: PINNED_HEIGHT,
@@ -66,6 +72,7 @@ const rowSelected = xcss({
 /** The open section takes the rest of the width, and may shrink below its tables' natural width. */
 const body = xcss({ flexGrow: 1, minWidth: '0' });
 const pinnedBody = xcss({ flexGrow: 1, minWidth: '0', maxHeight: PINNED_HEIGHT, overflowY: 'auto' });
+const pinnedSection = xcss({ maxHeight: SECTION_HEIGHT, overflowY: 'auto' });
 const hidden = xcss({ display: 'none' });
 
 interface Props<K extends string> {
@@ -97,7 +104,7 @@ export function SectionNav<K extends string>({ groups, selected, onSelect, heade
     <Box xcss={open ? pinnedBody : body}>
       <Stack space="space.200">
         {header ?? null}
-        <Box>
+        <Box xcss={open && header ? pinnedSection : undefined}>
           {sections
             .filter((s) => s.key === selected || visited.has(s.key))
             .map((s) => (
