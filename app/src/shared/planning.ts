@@ -38,9 +38,18 @@ export function currentScenarioName(stored: string): string {
  * A recommendation's text, with the names of older sets brought up to date (see currentScenarioName).
  * Sets computed before Nov 16 also ended "The original plan cannot run as it is: 1 error, 1 warning.";
  * that is shown in plain words. The kinds of problem weren't stored with it, so they aren't named.
+ * The text is written when the best option changes, so a what-if that computes later without beating it
+ * leaves the stored count of feasible options behind: given the set's count now, the text says that.
  */
-export function currentRecommendationText(stored: string): string {
-  return stored
+export function currentRecommendationText(stored: string, feasibleCount?: number): string {
+  const counted =
+    feasibleCount === undefined || feasibleCount < 1
+      ? stored
+      : stored.replace(
+          /It ranks first of [\d,]+ feasible options\. |It is the only feasible option\. /,
+          feasibleCount === 1 ? 'It is the only feasible option. ' : `It ranks first of ${feasibleCount.toLocaleString('en-US')} feasible options. `,
+        );
+  return counted
     .replace(/^([A-D]) · /, 'Option $1 · ')
     .replace(/\bThe disrupted plan\b/g, 'The original plan')
     .replace(/The original plan cannot run as it is: ([\d,]+) errors?(?:, ([\d,]+) warnings?)?\./, (_, errors: string, warnings?: string) => {

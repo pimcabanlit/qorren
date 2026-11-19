@@ -308,7 +308,7 @@ export async function getDisruption(execute: Execute, disruptionId: unknown, now
     state: setState(cards.filter((c) => c.strategy !== 'MANUAL').map((c) => c.state)),
     scenarios: cards,
     affectedOrders: root && rootCard?.state === 'COMPUTED' ? await affectedOrders(execute, text(root.scenario_id)) : [],
-    recommendation: rec ? { scenarioId: text(rec.scenario_id), description: currentRecommendationText(text(rec.description)) } : null,
+    recommendation: rec ? { scenarioId: text(rec.scenario_id), description: currentRecommendationText(text(rec.description), ranked.length) } : null,
     whatIfsUsed: Math.min(Number(whatIfs?.n ?? 0), WHAT_IF_LIMITS.perDisruption),
     decided: cards.some((c) => c.decision === 'APPROVED'),
     decisions: await readDecisions(execute, id, timezone),

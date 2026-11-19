@@ -145,13 +145,17 @@ export const Tiles = ({ children }: { children: React.ReactNode }) => (
   </Inline>
 );
 
-const field = xcss({ minWidth: '200px', flexGrow: 1 });
+const field = xcss({ width: '200px' });
+const wideField = xcss({ width: '100%' });
 
-/** Label and value pairs, like a Jira work item's fields. */
-export const Fields = ({ items }: { items: Array<{ label: string; value: React.ReactNode }> }) => (
+/**
+ * Label and value pairs, like a Jira work item's fields: short ones side by side in even columns, a wide
+ * one (a sentence or a list) on a row of its own.
+ */
+export const Fields = ({ items }: { items: Array<{ label: string; value: React.ReactNode; wide?: boolean }> }) => (
   <Inline space="space.300" rowSpace="space.200" shouldWrap>
     {items.map((f) => (
-      <Box key={f.label} xcss={field}>
+      <Box key={f.label} xcss={f.wide ? wideField : field}>
         <Stack space="space.050">
           <Text size="small" weight="medium" color="color.text.subtle">
             {f.label}

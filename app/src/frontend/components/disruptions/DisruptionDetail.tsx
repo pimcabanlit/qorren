@@ -336,11 +336,15 @@ export const DisruptionDetailView = ({ disruptionId }: Props) => {
       <Card>
         <Fields
           items={[
-            { label: 'What happened', value: detail.effects.length > 1 ? <List type="unordered">{detail.effects.map((e) => <ListItem key={e}>{e}</ListItem>)}</List> : (detail.effects[0] ?? detail.title) },
+            {
+              label: 'What happened',
+              value: detail.effects.length > 1 ? <List type="unordered">{detail.effects.map((e) => <ListItem key={e}>{e}</ListItem>)}</List> : (detail.effects[0] ?? detail.title),
+              wide: true,
+            },
             { label: 'Type', value: DISRUPTION_TYPE_LABELS[detail.type] },
             { label: 'Recorded', value: formatPlantTime(detail.createdAt, zone) },
             { label: 'Jira work item', value: detail.jiraIssueKey ? <Link href={`/browse/${detail.jiraIssueKey}`}>{detail.jiraIssueKey}</Link> : 'None yet' },
-            ...(detail.description ? [{ label: 'Notes', value: detail.description }] : []),
+            ...(detail.description ? [{ label: 'Notes', value: detail.description, wide: true }] : []),
           ]}
         />
       </Card>
