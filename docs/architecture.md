@@ -108,7 +108,7 @@ The worked example in the data dictionary, step by step: purchase order line `PO
    order number, in the link colour, opens its working), Scenario Analysis (first the recommended option as the
    "Initial Insight" green card with four figures against the original plan; then, in a card of its own so
    the two don't read as one, "Options side by side": the original plan, unranked, and the four options in plain words with their KPIs, the best ranked first and the best figure
-   in bold; selecting an option's name draws its schedule before and after, machine by machine, one working
+   in bold; selecting an option's name draws its schedule before and after (each in a card of its own), machine by machine, one working
    day per tab, with the jobs that move, pause for a repair or go late; then the violations, in the same
    card), Custom Scenario (the
    what-ifs, newest first), Similar Cases (such as an earlier delay from the same supplier, with what

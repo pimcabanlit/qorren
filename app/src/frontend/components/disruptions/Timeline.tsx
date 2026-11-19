@@ -1,7 +1,8 @@
 // "Before and after" (a Modal; its ModalTransition is in DisruptionDetail). Selecting an option on
 // Options or Scenario analysis shows its schedule next to the original plan, machine by machine, over
 // the working days around the disruption, one day per tab: what stays, what moves, what pauses for a
-// repair, and which orders finish late; then each changed operation in words, before and after. Nights
+// repair, and which orders finish late; then each changed operation in words, before and after. Before and
+// after each sit in a card of their own. Nights
 // and days off are left out, so each day is one stretch of working time, and a day on its own is wide
 // enough for every job to carry its order number. The layout is worked out in code
 // (src/planning/timeline.ts) from the stored schedule.
@@ -10,6 +11,7 @@ import React, { useEffect, useState } from 'react';
 import { Box, Button, DynamicTable, Heading, Inline, Modal, ModalBody, ModalFooter, ModalHeader, ModalTitle, Spinner, Stack, Tab, TabList, TabPanel, Tabs, Text, xcss } from '@forge/react';
 import { tabText, type OptionTimeline, type TimelineBar, type TimelineRow, type TimelineSegment } from '../../../shared/timeline';
 import { failed, invoke } from '../../invoke';
+import { Card } from '../page';
 import { tableHead } from '../table-head';
 
 const LABEL_WIDTH = '72px';
@@ -129,8 +131,8 @@ export const TimelineBody = ({ timeline }: { timeline: OptionTimeline }) => {
             <TabPanel key={d.label}>
               <Box xcss={dayPanel} paddingBlockStart="space.200">
                 <Stack space="space.300">
-                  <Panel title={timeline.isOriginal ? 'The original plan' : 'Before: the original plan'} day={d.label} rows={d.before} />
-                  {d.after ? <Panel title={`After: ${timeline.scenarioName}`} day={d.label} rows={d.after} /> : null}
+                  <Panel title={timeline.isOriginal ? 'The original plan' : 'Before: the original plan'} day={d.label} rows={d.before} testId="qorren-timeline-before" />
+                  {d.after ? <Panel title={`After: ${timeline.scenarioName}`} day={d.label} rows={d.after} testId="qorren-timeline-after" /> : null}
                 </Stack>
               </Box>
             </TabPanel>
@@ -179,45 +181,48 @@ const Legend = ({ isOriginal }: { isOriginal: boolean }) => {
   );
 };
 
-const Panel = ({ title, day, rows }: { title: string; day: string; rows: TimelineRow[] }) => (
-  <Stack space="space.100">
-    <Heading as="h4" size="xsmall">
-      {title}
-    </Heading>
-    <Inline space="space.0" alignBlock="end">
-      <Box xcss={label} />
-      <Box xcss={track}>
-        <Box xcss={dayHeader}>
-          <Text size="small" color="color.text.subtle">
-            {day}
-          </Text>
-        </Box>
-      </Box>
-    </Inline>
-    {rows.map((r) => (
-      <Inline key={r.machine} space="space.0" alignBlock="start">
-        <Box xcss={label} paddingBlockStart="space.050">
-          <Text weight="semibold">{r.machine}</Text>
-        </Box>
+/** One plan for the day, in a card of its own, so before and after don't read as one chart. */
+const Panel = ({ title, day, rows, testId }: { title: string; day: string; rows: TimelineRow[]; testId: string }) => (
+  <Card testId={testId}>
+    <Stack space="space.100">
+      <Heading as="h4" size="xsmall">
+        {title}
+      </Heading>
+      <Inline space="space.0" alignBlock="end">
+        <Box xcss={label} />
         <Box xcss={track}>
-          <Stack space="space.025">
-            <Inline space="space.0">
-              {r.segments.map((s, i) => (
-                <Segment key={i} segment={s} />
-              ))}
-            </Inline>
-            {r.down ? (
-              <Inline space="space.0">
-                {r.down.map((s, i) => (
-                  <Segment key={i} segment={s} isDownRow />
-                ))}
-              </Inline>
-            ) : null}
-          </Stack>
+          <Box xcss={dayHeader}>
+            <Text size="small" color="color.text.subtle">
+              {day}
+            </Text>
+          </Box>
         </Box>
       </Inline>
-    ))}
-  </Stack>
+      {rows.map((r) => (
+        <Inline key={r.machine} space="space.0" alignBlock="start">
+          <Box xcss={label} paddingBlockStart="space.050">
+            <Text weight="semibold">{r.machine}</Text>
+          </Box>
+          <Box xcss={track}>
+            <Stack space="space.025">
+              <Inline space="space.0">
+                {r.segments.map((s, i) => (
+                  <Segment key={i} segment={s} />
+                ))}
+              </Inline>
+              {r.down ? (
+                <Inline space="space.0">
+                  {r.down.map((s, i) => (
+                    <Segment key={i} segment={s} isDownRow />
+                  ))}
+                </Inline>
+              ) : null}
+            </Stack>
+          </Box>
+        </Inline>
+      ))}
+    </Stack>
+  </Card>
 );
 
 const Segment = ({ segment, isDownRow = false }: { segment: TimelineSegment; isDownRow?: boolean }) => {
