@@ -128,7 +128,7 @@ export const DisruptionsPage = ({ draft = null, onDraftDone }: { draft?: Disrupt
 
   const header = (
     <PageHeader
-      breadcrumbs={[{ text: 'Qorren', route: { page: 'overview' } }, { text: 'Disruptions', route: { page: 'disruptions' } }]}
+      breadcrumbs={[{ text: 'Qorren', route: { page: 'overview' } }]}
       title="Disruptions"
       description={DISRUPTIONS_DESCRIPTION}
       actions={

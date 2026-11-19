@@ -153,16 +153,15 @@ export const DisruptionDetailView = ({ disruptionId }: Props) => {
     }
   };
 
-  const crumbs = (last: string) => [
+  const crumbs = [
     { text: 'Qorren', route: { page: 'overview' } as const },
     { text: 'Disruptions', route: { page: 'disruptions' } as const },
-    { text: last, route: { page: 'disruption', disruptionId } as const },
   ];
 
   if (loadError) {
     return (
       <Stack space="space.300">
-        <PageHeader breadcrumbs={crumbs('Disruption')} title="Disruption" />
+        <PageHeader breadcrumbs={crumbs} title="Disruption" />
         <SectionMessage appearance="error" title="Something went wrong">
           <Text>{loadError}</Text>
         </SectionMessage>
@@ -173,7 +172,7 @@ export const DisruptionDetailView = ({ disruptionId }: Props) => {
   if (detail === null) {
     return (
       <Stack space="space.300">
-        <PageHeader breadcrumbs={crumbs('Disruption')} title="Disruption not found" />
+        <PageHeader breadcrumbs={crumbs} title="Disruption not found" />
         <SectionMessage appearance="warning" title="Disruption not found">
           <Text>It may have been removed. Go back to the list to see the current disruptions.</Text>
         </SectionMessage>
@@ -309,7 +308,7 @@ export const DisruptionDetailView = ({ disruptionId }: Props) => {
   return (
     <Stack space="space.300">
       <PageHeader
-        breadcrumbs={crumbs(detail.jiraIssueKey ?? 'Disruption')}
+        breadcrumbs={crumbs}
         title={detail.title}
         meta={
           <>

@@ -253,7 +253,7 @@ describe('the Disruptions page', () => {
     expect(row).toBe('– CNC-02 down from Dec 9, 2026, 06:00 UTC Machine down Needs decision 1 Option B · Earliest due date first Nov 14, 2026, 16:00');
     expect(renderer.root.find((n) => is(n, 'Lozenge') && textOf(n).trim() === 'Needs decision').props.appearance).toBe('warning');
     expect(all(renderer)).toContain('Newest first · 1 of 1');
-    expect(renderer.root.findAll((n) => is(n, 'BreadcrumbsItem')).map((n) => n.props.text)).toEqual(['Qorren', 'Disruptions']);
+    expect(renderer.root.findAll((n) => is(n, 'BreadcrumbsItem')).map((n) => n.props.text)).toEqual(['Qorren']);
   });
 
   it('filters the list by search, type, status and open, and clears the filters from the empty view', async () => {
@@ -449,7 +449,7 @@ describe('the Disruptions page', () => {
       expect(renderer.root.findAll((n) => is(n, 'Text') && n.props.size === 'small' && n.props.weight === 'bold' && textOf(n).trim() === heading)).toHaveLength(1);
     }
     expect(openedSection()).toBe('Affected orders 1');
-    expect(renderer.root.findAll((n) => is(n, 'BreadcrumbsItem')).map((n) => n.props.text)).toEqual(['Qorren', 'Disruptions', 'QOR-7']);
+    expect(renderer.root.findAll((n) => is(n, 'BreadcrumbsItem')).map((n) => n.props.text)).toEqual(['Qorren', 'Disruptions']);
     expect(renderer.root.find((n) => is(n, 'Heading') && n.props.as === 'h1').children.join('')).toBe(COMPUTED.title);
   });
 

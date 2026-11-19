@@ -1,12 +1,13 @@
 // The Qorren global page in Jira (Apps > Qorren): the planner's main screen. Until the installation's
 // tables are ready it shows setup progress. Then Jira's sidebar lists Qorren's pages (manifest.yml,
 // sections) and the router shows the one the address names (router.tsx, components/Pages.tsx). Each page
-// draws its own header, so the page uses the basic layout. A link from the Rovo agent's
+// draws its own header, so the page uses the basic layout. That layout leaves a 40px margin on the left
+// and none on the right, so the page keeps the same 40px clear on its right. A link from the Rovo agent's
 // propose-disruption carries a draft in its address (shared/planning.ts, draftFromUrl): the app then
 // opens the Disruptions page with the record dialog filled in from it, for the planner to check and save.
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import ForgeReconciler, { SectionMessage, Spinner, Text, useProductContext } from '@forge/react';
+import ForgeReconciler, { Box, SectionMessage, Spinner, Text, useProductContext } from '@forge/react';
 import { draftFromUrl, type DisruptionDraft } from '../shared/planning';
 import { Pages } from './components/Pages';
 import { SetupProgress } from './components/SetupProgress';
@@ -61,6 +62,8 @@ const App = () => {
 
 ForgeReconciler.render(
   <React.StrictMode>
-    <App />
+    <Box paddingInlineEnd="space.500">
+      <App />
+    </Box>
   </React.StrictMode>,
 );

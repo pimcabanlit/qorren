@@ -31,6 +31,10 @@ function useHref(): (route: Route) => string | undefined {
 
 interface PageHeaderProps {
   title: string;
+  /**
+   * The pages above this one, not the page itself: the title names it, as on Jira's own pages. UI Kit's
+   * Breadcrumbs put a separator after the last item too, so the trail reads on into the title.
+   */
   breadcrumbs?: Crumb[];
   /** Lozenges and short facts under the title. */
   meta?: React.ReactNode;

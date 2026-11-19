@@ -146,10 +146,7 @@ const Orders = ({ overview }: { overview: PlantOverview }) => {
 export const ProductionOrdersPage = () => (
   <Stack space="space.300">
     <PageHeader
-      breadcrumbs={[
-        { text: 'Qorren', route: { page: 'overview' } },
-        { text: 'Production orders', route: { page: 'orders' } },
-      ]}
+      breadcrumbs={[{ text: 'Qorren', route: { page: 'overview' } }]}
       title="Production orders"
       description="The plant's production orders as imported: what is due, how much is left to make, and which order each one feeds."
     />
@@ -235,10 +232,7 @@ const Imports = ({ overview }: { overview: PlantOverview }) => {
 export const ImportsPage = () => (
   <Stack space="space.300">
     <PageHeader
-      breadcrumbs={[
-        { text: 'Qorren', route: { page: 'overview' } },
-        { text: 'Imports and data quality', route: { page: 'imports' } },
-      ]}
+      breadcrumbs={[{ text: 'Qorren', route: { page: 'overview' } }]}
       title="Imports and data quality"
       description="Every plant data import, and the rows it rejected or warned about. A Jira admin imports files from Jira settings > Apps > Qorren admin."
     />
