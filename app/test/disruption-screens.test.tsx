@@ -78,6 +78,7 @@ const { Panel } = await import('../src/frontend/issue-panel');
 const { AgentTestSet } = await import('../src/frontend/components/admin/AgentTestSet');
 const { rovoReference } = await import('../src/frontend/components/disruptions/Context');
 const { GetStarted } = await import('../src/frontend/components/admin/GetStarted');
+const { TimelineBody } = await import('../src/frontend/components/disruptions/Timeline');
 const { Routed } = await import('../src/frontend/global-page');
 const { useNavigation } = await import('../src/frontend/router');
 type Route = import('../src/frontend/routing').Route;
@@ -796,8 +797,55 @@ describe('show the working', () => {
     expect(text).toContain('1003');
     expect(text).toContain('Down');
     expect(text).not.toContain('ASM-02 down');
+    // The original plan alone: one card, no "after".
+    const before = renderer.root.find((n) => n.props.testId === 'qorren-timeline-before' && is(n, 'Box'));
+    expect(textOf(before)).toContain('The original plan');
+    expect(textOf(before)).toContain('1003');
+    expect(renderer.root.findAll((n) => n.props.testId === 'qorren-timeline-after')).toHaveLength(0);
     await act(async () => button(renderer, 'Close').props.onClick());
     expect(renderer.root.findAll((n) => is(n, 'Modal'))).toHaveLength(0);
+  });
+
+  it('draws before and after in two cards, so the two plans read apart', async () => {
+    const segments = (label: string, state: 'SAME' | 'MOVED') => [
+      { kind: 'BAR' as const, width: '40.000%', bar: { label, state, late: false }, showLabel: true },
+      { kind: 'GAP' as const, width: '60.000%' },
+    ];
+    const timeline: OptionTimeline = {
+      scenarioName: 'Move to other machines',
+      isOriginal: false,
+      timezone: 'UTC',
+      machines: ['ASM-01'],
+      days: [
+        {
+          label: 'Dec 9, 2026, 6 AM to 10 PM',
+          tab: 'Dec 9',
+          changed: 1,
+          before: [{ machine: 'ASM-01', segments: segments('1018', 'SAME'), down: null }],
+          after: [{ machine: 'ASM-01', segments: segments('1009', 'MOVED'), down: null }],
+        },
+      ],
+      summary: '1 operation moves.',
+      changes: [],
+      moreChanges: 0,
+      changesOutside: 0,
+      machinesLeftOut: 0,
+      source: { calculationRunId: 'run-1', tables: ['schedule_operation'] },
+    };
+    let view!: ReactTestRenderer;
+    await act(async () => {
+      view = TestRenderer.create(<TimelineBody timeline={timeline} />);
+    });
+    const card = (testId: string) => view.root.find((n) => n.props.testId === testId && is(n, 'Box'));
+    const before = card('qorren-timeline-before');
+    const after = card('qorren-timeline-after');
+    expect(textOf(before)).toContain('Before: the original plan');
+    expect(textOf(before)).toContain('1018');
+    expect(textOf(before)).not.toContain('1009');
+    expect(textOf(after)).toContain('After: Move to other machines');
+    expect(textOf(after)).toContain('1009');
+    expect(textOf(after)).not.toContain('Before: the original plan');
+    for (const c of [before, after]) expect(c.props.xcss).toMatchObject({ borderStyle: 'solid', borderColor: 'color.border' });
   });
 
   it('says so plainly when the rows do not add up to the figure shown', async () => {
