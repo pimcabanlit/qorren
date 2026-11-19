@@ -55,19 +55,24 @@ vi.mock('@forge/bridge', () => ({
   router: { navigate: async (to: unknown) => void navigated.push(to) },
   // No view.createHistory here, so the router keeps routes in memory.
   view: {},
-  showFlag: (options: { title: string }) => void flags.push(options.title),
+  showFlag: (options: { title: string; description?: string }) => {
+    flags.push(options.title);
+    flagDescriptions.push(options.description ?? '');
+  },
   rovo: { isEnabled: async () => rovoEnabled, open: async (payload: unknown) => void rovoOpened.push(payload) },
 }));
 let rovoEnabled = false;
 const rovoOpened: unknown[] = [];
 const navigated: unknown[] = [];
 const flags: string[] = [];
+const flagDescriptions: string[] = [];
 
 const { RouterProvider } = await import('../src/frontend/router');
 const { Pages } = await import('../src/frontend/components/Pages');
 const { filterDisruptions, NO_FILTERS } = await import('../src/frontend/components/disruptions/Disruptions');
 const { Panel } = await import('../src/frontend/issue-panel');
 const { AgentTestSet } = await import('../src/frontend/components/admin/AgentTestSet');
+const { rovoReference } = await import('../src/frontend/components/disruptions/Context');
 const { GetStarted } = await import('../src/frontend/components/admin/GetStarted');
 const { Routed } = await import('../src/frontend/global-page');
 const { useNavigation } = await import('../src/frontend/router');
@@ -195,6 +200,7 @@ beforeEach(() => {
   calls.length = 0;
   navigated.length = 0;
   flags.length = 0;
+  flagDescriptions.length = 0;
   handlers = {
     listDisruptions: () => LIST,
     getDisruptionFormOptions: () => FORM,
@@ -791,7 +797,7 @@ describe('what surrounds a disruption: similar decisions, related work and Rovo'
     expect(text).toContain('Teamwork Graph, linked to QRN-1');
   });
 
-  it('offers "Ask Rovo" only when Rovo is on, and opens the Qorren planner on this disruption', async () => {
+  it('offers "Ask Rovo" only when Rovo is on, and opens the Qorren planner without sending a question', async () => {
     await open(COMPUTED);
     expect(renderer.root.findAll((n) => is(n, 'Button') && textOf(n).trim() === 'Ask Rovo')).toHaveLength(0);
     act(() => renderer.unmount());
@@ -799,7 +805,17 @@ describe('what surrounds a disruption: similar decisions, related work and Rovo'
     await open(COMPUTED);
     expect(button(renderer, 'Ask Rovo').props.appearance).toBe('primary');
     await act(async () => button(renderer, 'Ask Rovo').props.onClick());
-    expect(rovoOpened).toEqual([expect.objectContaining({ type: 'forge', agentKey: 'qorren-agent', agentName: 'Qorren planner', prompt: expect.stringContaining(`Qorren disruption ${COMPUTED.disruptionId}`) })]);
+    // No prompt: rovo.open would send it at once, and the planner wants to type their own question.
+    expect(rovoOpened).toEqual([{ type: 'forge', agentKey: 'qorren-agent', agentName: 'Qorren planner' }]);
+    expect(flags).toEqual(['Qorren planner is open in Rovo']);
+    expect(flagDescriptions[0]).toContain('mention QOR-7');
+  });
+
+  it('names the disruption for Rovo by its Jira issue, or else the plant code it is about', () => {
+    expect(rovoReference('QOR-7', ['POL-3001 (HSG-200) 1,080 minutes late'])).toBe('QOR-7');
+    expect(rovoReference(null, ['POL-3001 (HSG-200) 1,080 minutes late'])).toBe('POL-3001');
+    expect(rovoReference(null, ['No active effects'])).toBeNull();
+    expect(rovoReference(null, [])).toBeNull();
   });
 
   it("opens the form filled in from the agent's draft, says it came from a link, and records only when the planner saves", async () => {

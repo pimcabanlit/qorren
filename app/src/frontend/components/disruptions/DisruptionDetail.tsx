@@ -360,7 +360,7 @@ export const DisruptionDetailView = ({ disruptionId }: Props) => {
         title={detail.title}
         actions={
           <>
-            <AskRovo disruptionId={detail.disruptionId} title={detail.title} />
+            <AskRovo jiraIssueKey={detail.jiraIssueKey} effects={detail.effects} />
             {canDecide ? <Button onClick={() => setSection('APPROVAL')}>Review and approve</Button> : null}
           </>
         }
