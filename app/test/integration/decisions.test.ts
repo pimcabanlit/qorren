@@ -191,10 +191,11 @@ describe.skipIf(!TIDB_URL)('decisions, Jira actions and Confluence against TiDB'
     expect(onAction.scenario?.kpis.find((k) => k.name === 'LATE_ORDERS')?.value).toBe('0.0000');
     expect(onAction.affectedOrders.map((o) => o.orderNumber)).toEqual(['MO-1002']);
     expect(onAction.affectedTotal).toBe(1);
-    // The original plan's figures, for "Original plan: …" under each of the chosen option's.
+    // "Original plan: …" goes under the chosen option's figures only when the original plan can run. Here it
+    // can't (MO-1002 is short of HSG-200), and its figures would describe a plan that can't happen.
     const original = (await getDisruption(db.execute, disruptionId, now))!.scenarios.find((s) => s.type === 'DISRUPTION')!;
-    expect(onAction.scenario?.originalKpis).toEqual(original.kpis);
-    expect(onAction.scenario?.originalKpis.length).toBeGreaterThan(0);
+    expect(original.feasible).toBe(false);
+    expect(onAction.scenario?.originalKpis).toEqual([]);
     const onDisruption = await readIssuePanel(db.execute, 'QRN-1', now);
     expect(onDisruption).toMatchObject({ state: 'LINKED', role: 'DISRUPTION', action: null });
     if (onDisruption.state !== 'LINKED') throw new Error('expected linked');
