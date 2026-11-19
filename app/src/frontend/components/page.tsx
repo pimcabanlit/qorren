@@ -151,14 +151,15 @@ const wideField = xcss({ width: '100%' });
 
 /**
  * Label and value pairs, like a Jira work item's fields: short ones side by side in even columns, a wide
- * one (a sentence or a list) on a row of its own.
+ * one (a sentence or a list) on a row of its own. Each label sits close above its value, in bold and a size
+ * larger, and the pairs keep more space between them than within, so each reads as one group.
  */
 export const Fields = ({ items }: { items: Array<{ label: string; value: React.ReactNode; wide?: boolean }> }) => (
-  <Inline space="space.300" rowSpace="space.200" shouldWrap>
+  <Inline space="space.400" rowSpace="space.300" shouldWrap>
     {items.map((f) => (
       <Box key={f.label} xcss={f.wide ? wideField : field}>
-        <Stack space="space.050">
-          <Text size="small" weight="medium" color="color.text.subtle">
+        <Stack space="space.075">
+          <Text size="large" weight="bold">
             {f.label}
           </Text>
           {typeof f.value === 'string' ? <Text>{f.value}</Text> : f.value}

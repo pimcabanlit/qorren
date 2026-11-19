@@ -313,20 +313,25 @@ describe('the Disruptions page', () => {
     expect(renderer.root.findAll((n) => is(n, 'Modal'))).toHaveLength(0);
     expect(calls.find((c) => c.name === 'getDisruption')?.payload).toEqual({ disruptionId: 'd-new' });
     expect(all(renderer)).toContain('Working out the options');
-    expect(renderer.root.find((n) => is(n, 'Lozenge') && textOf(n).trim() === 'Computing').props.appearance).toBe('information');
 
     computed = true;
     await act(async () => {
       vi.advanceTimersByTime(5_000);
     });
     await flush();
+    // The case overview holds the details only; the engine's answer is under Options, below the table.
+    expect(renderer.root.findAll((n) => n.props.testId === 'qorren-headline')).toHaveLength(0);
+    expect(button(renderer, 'Review and approve').props.appearance).toBeUndefined();
+    await openSection('Options');
     const headline = renderer.root.find((n) => n.props.testId === 'qorren-headline' && is(n, 'Box'));
-    expect(textOf(headline)).toContain('Recommended');
+    expect(textOf(headline)).toContain('Initial Insight');
+    expect(textOf(headline)).not.toContain('Recommended');
     expect(textOf(headline)).toContain('Option B · Earliest due date first');
     expect(textOf(headline)).toContain('Ranked 1 of 2 feasible options');
     expect(textOf(headline).replace(/\s+/g, ' ')).toContain('Late orders 0 Original plan: 1');
-    expect(button(renderer, 'Review and approve').props.appearance).toBe('primary');
-    await openSection('Options');
+    const optionsText = all(renderer);
+    expect(optionsText.indexOf('Initial Insight')).toBeGreaterThan(optionsText.indexOf('The best figure among the feasible options is in bold.'));
+    expect(optionsText.indexOf('Initial Insight')).toBeLessThan(optionsText.indexOf('Problems the validator found'));
     const text = all(renderer);
     expect(text).not.toContain('Working out the options');
     // B's row: rank 1, feasible, 100% on time, 0 lateness, 2 moved, 1,920 minutes shifted.
@@ -373,8 +378,8 @@ describe('the Disruptions page', () => {
 
   it('tries a change and reads the disruption again', async () => {
     await open(COMPUTED);
-    // Offered in the page header and under Scenario analysis.
-    expect(buttons(renderer, 'Try a change')).toHaveLength(2);
+    // Offered under Scenario analysis only, not in the page header.
+    expect(buttons(renderer, 'Try a change')).toHaveLength(1);
     await act(async () => buttons(renderer, 'Try a change')[0].props.onClick());
     await flush();
     await choose(renderer, 'qorren-change-0-type', 'ASSIGN_EQUIPMENT');
@@ -401,7 +406,7 @@ describe('the Disruptions page', () => {
 
   it('turns "Try a change" off once 20 what-ifs are used, or while computing', async () => {
     await open({ ...COMPUTED, whatIfsUsed: 20 });
-    expect(buttons(renderer, 'Try a change').map((b) => b.props.isDisabled)).toEqual([true, true]);
+    expect(buttons(renderer, 'Try a change').map((b) => b.props.isDisabled)).toEqual([true]);
     expect(all(renderer)).toContain('20 of 20 what-ifs used');
     act(() => renderer.unmount());
     await open(COMPUTING);
@@ -434,7 +439,6 @@ describe('the Disruptions page', () => {
   it('says so when no option is feasible', async () => {
     await open({ ...COMPUTED, recommendation: null, scenarios: COMPUTED.scenarios.map((s) => ({ ...s, feasible: false, rank: null })) });
     expect(all(renderer)).toContain('None of the options keeps to every rule');
-    expect(renderer.root.find((n) => is(n, 'Lozenge') && textOf(n).trim() === 'No feasible option').props.appearance).toBe('danger');
     expect(buttons(renderer, 'Review and approve')).toHaveLength(0);
   });
 
@@ -454,7 +458,11 @@ describe('the Disruptions page', () => {
     // The menu and the title share the top row: the header is drawn inside the menu's layout, above the open section.
     const nav = renderer.root.find((n) => n.props.groups !== undefined && n.props.onSelect !== undefined);
     expect(nav.findAll((n) => is(n, 'Heading') && n.props.as === 'h1')).toHaveLength(1);
-    expect(nav.findAll((n) => n.props.testId === 'qorren-headline')).not.toHaveLength(0);
+    // No status line under the title: the page header has no lozenges.
+    expect(nav.findAll((n) => is(n, 'Lozenge') && ['Needs decision', 'Machine down', 'Late delivery'].includes(textOf(n).trim()))).toHaveLength(0);
+    // Each field's label is bold and a size larger than its value.
+    const label = renderer.root.find((n) => is(n, 'Text') && textOf(n).trim() === 'Jira work item');
+    expect(label.props).toMatchObject({ size: 'large', weight: 'bold' });
     expect(renderer.root.find((n) => is(n, 'Heading') && n.props.as === 'h1').children.join('')).toBe(COMPUTED.title);
   });
 
@@ -780,6 +788,7 @@ describe('what surrounds a disruption: similar decisions, related work and Rovo'
     act(() => renderer.unmount());
     rovoEnabled = true;
     await open(COMPUTED);
+    expect(button(renderer, 'Ask Rovo').props.appearance).toBe('primary');
     await act(async () => button(renderer, 'Ask Rovo').props.onClick());
     expect(rovoOpened).toEqual([expect.objectContaining({ type: 'forge', agentKey: 'qorren-agent', agentName: 'Qorren planner', prompt: expect.stringContaining(`Qorren disruption ${COMPUTED.disruptionId}`) })]);
   });

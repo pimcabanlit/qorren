@@ -90,11 +90,12 @@ The worked example in the data dictionary, step by step: purchase order line `PO
    scheduler, checks each against the five hard constraints. KPIs are computed and the feasible
    alternatives ranked. Rows are written in multi-row inserts; the run is marked `COMPLETED` last.
 6. **Compared.** The disruption page has its grouped side menu, with count badges, at the top left, under
-   the breadcrumbs. Beside it sit the title, its one status, "Ask Rovo", "Try a change" and "Review and
-   approve", and below them the open section. It opens on Case overview: what happened, and the
-   recommended option (Option B) in a green card with four figures against the original plan. The menu
-   splits the rest so the planner reads one thing at a time: Affected orders, Options (the original plan, options
-   A to D, their KPIs and violations, B ranked first, the best figure in bold), Scenario analysis (the
+   the breadcrumbs. Beside it sit the title, "Ask Rovo" (the primary button) and "Review and approve", and
+   below them the open section. It opens on Case overview: what happened, its type, when it was recorded and
+   its Jira work item, each under a bold label. The menu splits the rest so the planner reads one thing at a
+   time: Affected orders, Options (the original plan, options A to D, their KPIs, B ranked first, the best
+   figure in bold; below the table, the recommended option (Option B) as the "Initial Insight" green card with
+   four figures against the original plan; then the violations), Scenario analysis (the
    what-ifs, newest first), Similar decisions (such as an earlier delay from the same supplier, with what
    was chosen and whether its follow-up actions were done), Related work (issues and pages from Teamwork
    Graph and the stored links), Agent's work (Rovo's summary in a purple card), and Final approval (a
