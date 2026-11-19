@@ -49,12 +49,17 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 export const OverviewPage = () => {
   const { list, loadError } = useDisruptionList();
   const { home, error: homeError } = useHome();
-  const { openDialog, dialog } = useRecordDialog(null);
-  const zone = home?.plant?.timezone ?? (list?.plants.length === 1 ? list.plants[0].timezone : undefined);
+  const { openDialog, dialog } = useRecordDialog(null, undefined, list?.plants);
+  // One plant: its time zone, as on the Disruptions page. Several: UTC, so a time never reads in another plant's zone.
+  const plants = list?.plants ?? [];
+  const zone = plants.length === 1 ? plants[0].timezone : undefined;
 
-  const description = home?.plant
-    ? `${home.plant.name}. Times are in the plant's time zone, ${home.plant.timezone}.`
-    : 'What needs your attention across the plant.';
+  const description =
+    plants.length === 1
+      ? `${plants[0].name}. Times are in the plant's time zone, ${plants[0].timezone}.`
+      : plants.length > 1
+        ? `${plants.length} plants. Times are in UTC.`
+        : 'What needs your attention across the plant.';
 
   const header = (
     <PageHeader

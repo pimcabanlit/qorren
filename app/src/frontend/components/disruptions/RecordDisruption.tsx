@@ -88,9 +88,11 @@ interface Props {
   draft?: DisruptionDraft | null;
   onClose: () => void;
   onRecorded: (disruptionId: string) => void;
+  /** The plants, when the page has already read them, so the dialog doesn't read the list again. */
+  plants?: DisruptionList['plants'];
 }
 
-export const RecordDisruptionModal = ({ draft, onClose, onRecorded }: Props) => {
+export const RecordDisruptionModal = ({ draft, onClose, onRecorded, plants: known }: Props) => {
   const [plants, setPlants] = useState<DisruptionList['plants']>();
   const [plantId, setPlantId] = useState<string>();
   const [options, setOptions] = useState<DisruptionFormOptions>();
@@ -100,14 +102,20 @@ export const RecordDisruptionModal = ({ draft, onClose, onRecorded }: Props) => 
   const [loadError, setLoadError] = useState<string>();
 
   useEffect(() => {
+    const use = (list: DisruptionList['plants']) => {
+      setPlants(list);
+      const drafted = list.find((p) => p.plantId === draft?.plantId);
+      if (drafted) setPlantId(drafted.plantId);
+      else if (list.length === 1) setPlantId(list[0].plantId);
+    };
+    if (known) {
+      use(known);
+      return;
+    }
     invoke('listDisruptions')
-      .then((list) => {
-        setPlants(list.plants);
-        const drafted = list.plants.find((p) => p.plantId === draft?.plantId);
-        if (drafted) setPlantId(drafted.plantId);
-        else if (list.plants.length === 1) setPlantId(list.plants[0].plantId);
-      })
+      .then((list) => use(list.plants))
       .catch((error: unknown) => setLoadError(failed('load the plants', error)));
+    // The plants are read once, when the dialog opens.
   }, []);
 
   useEffect(() => {

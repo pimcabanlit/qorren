@@ -228,7 +228,7 @@ export const DisruptionDetailView = ({ disruptionId }: Props) => {
                   <Text>
                     The original plan is the plan as it was scheduled, checked against the disruption. Options A to D are four ways to reschedule around it.
                   </Text>
-                  <Comparison scenarios={options} onShow={showFigure} />
+                  <Comparison scenarios={options} recommendedId={detail.recommendation?.scenarioId} onShow={showFigure} />
                   <Text size="small" color="color.text.subtle">{`${RANKING_HINT} Your what-ifs are ranked with them, under Scenario analysis. The best figure among the feasible options is in bold.`}</Text>
                   <Text size="small" color="color.text.subtle">{SHOW_FIGURE_HINT}</Text>
                 </Stack>
@@ -376,7 +376,7 @@ export const DisruptionDetailView = ({ disruptionId }: Props) => {
           label="Recommended"
           scenario={recommended}
           original={original}
-          note={`Ranked 1 of ${feasibleCount} feasible option${feasibleCount === 1 ? '' : 's'} by Qorren's engine, and checked by its validator.`}
+          note={`Ranked ${recommended.rank ?? 1} of ${feasibleCount} feasible option${feasibleCount === 1 ? '' : 's'} by Qorren's engine, and checked by its validator.`}
           description={detail.recommendation.description}
           onShow={showFigure}
         />
@@ -652,14 +652,15 @@ const kpiHead = (columns: string[]) => columns.map((name) => ({ key: name, conte
 /** An option's place in the ranking, as a badge: the first is the blue one. */
 const RankBadge = ({ rank }: { rank: number | null }) => (rank === null ? null : <Badge appearance={rank === 1 ? 'primary' : 'default'}>{rank}</Badge>);
 
-const Comparison = ({ scenarios, onShow }: { scenarios: ScenarioCard[]; onShow: ShowFigure }) => {
+/** The options side by side; the recommended one's row is highlighted (a what-if can outrank them all). */
+const Comparison = ({ scenarios, recommendedId, onShow }: { scenarios: ScenarioCard[]; recommendedId?: string; onShow: ShowFigure }) => {
   const best = bestValues(scenarios, KPI_COLUMNS);
-  const first = scenarios.findIndex((s) => s.rank === 1);
+  const recommended = scenarios.findIndex((s) => s.scenarioId === recommendedId);
   return (
     <WideTable>
       <DynamicTable
         label="Options side by side"
-        highlightedRowIndex={first >= 0 ? first : undefined}
+        highlightedRowIndex={recommended >= 0 ? recommended : undefined}
         head={tableHead([
           { key: 'option', content: 'Option' },
           { key: 'rank', content: <Hint label="Rank" hint={RANKING_HINT} /> },
@@ -670,7 +671,7 @@ const Comparison = ({ scenarios, onShow }: { scenarios: ScenarioCard[]; onShow: 
         rows={scenarios.map((s) => ({
           key: s.scenarioId,
           cells: [
-            { key: 'option', content: <Text weight={s.rank === 1 ? 'bold' : 'regular'}>{optionName(s.name)}</Text> },
+            { key: 'option', content: <Text weight={s.scenarioId === recommendedId ? 'bold' : 'regular'}>{optionName(s.name)}</Text> },
             { key: 'rank', content: <RankBadge rank={s.rank} /> },
             { key: 'feasible', content: feasibility(s) },
             ...kpiCells(s, KPI_COLUMNS, onShow, best),

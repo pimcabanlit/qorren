@@ -14,16 +14,24 @@ import { RouterProvider, useNavigation } from './router';
 import { useSetupStatus } from './useSetupStatus';
 
 /** The pages, after sending a draft from the address to the Disruptions page once. */
-const Routed = ({ urlDraft }: { urlDraft: DisruptionDraft | null }) => {
-  const { navigate } = useNavigation();
+export const Routed = ({ urlDraft }: { urlDraft: DisruptionDraft | null }) => {
+  const { route, navigate } = useNavigation();
   const [draft, setDraft] = useState<DisruptionDraft | null>(null);
   const handled = useRef<DisruptionDraft | null>(null);
+  /** True once the Disruptions page has shown the draft, so leaving it (Jira's sidebar is outside the dialog) drops the draft. */
+  const shown = useRef(false);
   useEffect(() => {
     if (!urlDraft || handled.current === urlDraft) return;
     handled.current = urlDraft;
+    shown.current = false;
     setDraft(urlDraft);
     navigate({ page: 'disruptions' }, { replace: true });
   }, [urlDraft, navigate]);
+  useEffect(() => {
+    if (!draft) return;
+    if (route.page === 'disruptions') shown.current = true;
+    else if (shown.current) setDraft(null);
+  }, [draft, route]);
   return <Pages draft={draft} onDraftDone={() => setDraft(null)} />;
 };
 

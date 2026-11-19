@@ -79,7 +79,7 @@ export function useDisruptionList(): { list?: DisruptionList; loadError?: string
  * The record dialog, opened by a button or by the agent's link; on save it opens the new disruption.
  * `onDraftDone` is told when a dialog filled from the agent's draft is closed or saved.
  */
-export function useRecordDialog(draft: DisruptionDraft | null, onDraftDone?: () => void) {
+export function useRecordDialog(draft: DisruptionDraft | null, onDraftDone?: () => void, plants?: DisruptionList['plants']) {
   const { navigate } = useNavigation();
   const [open, setOpen] = useState(draft !== null);
   // The agent's draft fills the form once; closing or saving it clears it.
@@ -101,6 +101,7 @@ export function useRecordDialog(draft: DisruptionDraft | null, onDraftDone?: () 
       {open ? (
         <RecordDisruptionModal
           draft={formDraft}
+          plants={plants}
           onClose={close}
           onRecorded={(disruptionId) => {
             close();
@@ -118,7 +119,7 @@ const searchField = xcss({ width: '260px' });
 
 export const DisruptionsPage = ({ draft = null, onDraftDone }: { draft?: DisruptionDraft | null; onDraftDone?: () => void }) => {
   const { list, loadError } = useDisruptionList();
-  const { openDialog, dialog } = useRecordDialog(draft, onDraftDone);
+  const { openDialog, dialog } = useRecordDialog(draft, onDraftDone, list?.plants);
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const shown = useMemo(() => (list ? filterDisruptions(list.disruptions, filters) : []), [list, filters]);
   const set = (patch: Partial<Filters>) => setFilters((f) => ({ ...f, ...patch }));

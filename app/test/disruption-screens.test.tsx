@@ -69,6 +69,8 @@ const { filterDisruptions, NO_FILTERS } = await import('../src/frontend/componen
 const { Panel } = await import('../src/frontend/issue-panel');
 const { AgentTestSet } = await import('../src/frontend/components/admin/AgentTestSet');
 const { GetStarted } = await import('../src/frontend/components/admin/GetStarted');
+const { Routed } = await import('../src/frontend/global-page');
+const { useNavigation } = await import('../src/frontend/router');
 type Route = import('../src/frontend/routing').Route;
 type DisruptionDraft = import('../src/shared/planning').DisruptionDraft;
 
@@ -288,9 +290,12 @@ describe('the Disruptions page', () => {
     await act(async () => {
       renderer = TestRenderer.create(page({ page: 'disruptions' }));
     });
+    const reads = calls.filter((c) => c.name === 'listDisruptions').length;
     await act(async () => button(renderer, 'Record disruption').props.onClick());
     await flush();
     expect(renderer.root.find((n) => is(n, 'ModalTitle')).children.join('')).toBe('Record disruption');
+    // The dialog uses the plants the page already read.
+    expect(calls.filter((c) => c.name === 'listDisruptions')).toHaveLength(reads);
     expect(all(renderer)).toContain('times in Asia/Manila');
 
     await pickType(renderer, 'MATERIAL_DELAY');
@@ -408,6 +413,21 @@ describe('the Disruptions page', () => {
     await act(async () => button(renderer, 'Compute again').props.onClick());
     await flush();
     expect(calls.find((c) => c.name === 'recomputeDisruption')?.payload).toEqual({ disruptionId: 'd-old' });
+  });
+
+  it('heads the page with the option recommended now, by its own rank, and highlights its row', async () => {
+    // B was rejected, so A, ranked 2, is recommended.
+    await open({
+      ...COMPUTED,
+      scenarios: COMPUTED.scenarios.map((s) => (s.scenarioId === 'sB' ? { ...s, decision: 'REJECTED' as const } : s)),
+      recommendation: { scenarioId: 'sA', description: 'Option A · Keep the sequence is the best feasible option left.' },
+      decisions: [{ ...DECISION, status: 'REJECTED', rationale: 'Customer said no.' }],
+    });
+    const headline = renderer.root.find((n) => n.props.testId === 'qorren-headline' && is(n, 'Box'));
+    expect(textOf(headline)).toContain('Option A · Keep the sequence');
+    expect(textOf(headline)).toContain('Ranked 2 of 2 feasible options');
+    const table = renderer.root.find((n) => is(n, 'DynamicTable') && n.props.label === 'Options side by side');
+    expect(table.props.highlightedRowIndex).toBe(2);
   });
 
   it('says so when no option is feasible', async () => {
@@ -1074,6 +1094,16 @@ describe('the Overview', () => {
     expect(renderer.root.find((n) => is(n, 'Heading') && n.props.as === 'h1').children.join('')).toBe('Disruptions');
   });
 
+  it('shows times in UTC when there are several plants, as the Disruptions page does', async () => {
+    handlers.listDisruptions = () => ({ ...LIST, plants: [...LIST.plants, { plantId: 'plant-2', name: 'Second plant', timezone: 'America/Chicago' }] });
+    await act(async () => {
+      renderer = TestRenderer.create(page({ page: 'overview' }));
+    });
+    await flush();
+    expect(all(renderer)).toContain('2 plants. Times are in UTC.');
+    expect(rowsOf('Recent decisions')[0]).toContain('Nov 14, 2026, 09:00');
+  });
+
   it('says how to load plant data before there is any', async () => {
     handlers.listDisruptions = () => ({ plants: [], disruptions: [], truncated: false, ordersAtRisk: 0 });
     await act(async () => {
@@ -1086,6 +1116,31 @@ describe('the Overview', () => {
 });
 
 describe("the agent's draft", () => {
+  it('opens the Disruptions page with the dialog, and is dropped when the planner leaves the page', async () => {
+    let go: ((route: Route) => void) | undefined;
+    const Probe = () => {
+      go = useNavigation().navigate;
+      return null;
+    };
+    await act(async () => {
+      renderer = TestRenderer.create(
+        <RouterProvider initial={{ page: 'overview' }}>
+          <Probe />
+          <Routed urlDraft={{ plantId: PLANT, type: 'PRIORITY_CHANGE', orderId: 'mo-1001', newPriority: '1' }} />
+        </RouterProvider>,
+      );
+    });
+    await flush();
+    expect(renderer.root.find((n) => is(n, 'Heading') && n.props.as === 'h1').children.join('')).toBe('Disruptions');
+    expect(renderer.root.findAll((n) => is(n, 'Modal'))).toHaveLength(1);
+    // Jira's sidebar is outside the dialog: leaving and coming back doesn't open it again.
+    await act(async () => go!({ page: 'orders' }));
+    await flush();
+    await act(async () => go!({ page: 'disruptions' }));
+    await flush();
+    expect(renderer.root.findAll((n) => is(n, 'Modal'))).toHaveLength(0);
+  });
+
   it('is used once: closing the dialog says so, so it does not open again', async () => {
     const done = vi.fn();
     await act(async () => {

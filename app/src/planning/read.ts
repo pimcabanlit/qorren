@@ -28,8 +28,38 @@ import { optText, parseId, text, timeText, type Row } from './values';
 import type { Change } from '../engine/types';
 
 export const DISRUPTIONS_SHOWN = 50;
-/** The list's affected-order counts read at most this many orders of the plants involved. */
-const ORDERS_READ_FOR_COUNTS = 5_000;
+/** The list reads at most this many order violations, and orders in batches of this many. */
+const LIST_ERRORS_READ = 5_000;
+const ORDER_BATCH = 500;
+/** How far up a chain of orders the affected-order rule follows (affectedOrderProblems). */
+const CHAIN_DEPTH = 20;
+
+/**
+ * The orders named, and the orders each one feeds, up the chain: exactly what the affected-order rule
+ * needs, so the list's counts agree with the disruption's own table however many orders the plant has.
+ */
+async function readOrderChains(execute: Execute, ids: string[]): Promise<Map<string, { number: string; parentId: string | null }>> {
+  const orders = new Map<string, { number: string; parentId: string | null }>();
+  let next = [...new Set(ids)];
+  for (let depth = 0; next.length > 0 && depth <= CHAIN_DEPTH; depth += 1) {
+    const parents = new Set<string>();
+    for (let i = 0; i < next.length; i += ORDER_BATCH) {
+      const batch = next.slice(i, i + ORDER_BATCH);
+      const rows = await select<Row>(
+        execute,
+        `SELECT production_order_id, order_number, parent_production_order_id FROM core_production_order WHERE production_order_id IN (${inList(batch.length)}) ORDER BY production_order_id LIMIT ${ORDER_BATCH}`,
+        batch,
+      );
+      for (const o of rows) {
+        const parentId = optText(o.parent_production_order_id);
+        orders.set(text(o.production_order_id), { number: text(o.order_number), parentId });
+        if (parentId) parents.add(parentId);
+      }
+    }
+    next = [...parents].filter((id) => !orders.has(id));
+  }
+  return orders;
+}
 
 /** A scenario's state for the screens; COMPUTING too long is STALLED. */
 export function scenarioState(status: string, createdAt: string, now: Date): ScenarioState {
@@ -115,27 +145,18 @@ export async function listDisruptions(execute: Execute, now: Date): Promise<Disr
     ? await select<Row>(
         execute,
         "SELECT scenario_id, affected_entity_id, description FROM schedule_constraint_violation WHERE severity = 'ERROR' AND affected_entity_type = 'ORDER' " +
-          `AND scenario_id IN (${inList(rootIds.length)}) ORDER BY scenario_id, affected_entity_id, constraint_type, description, violation_id`,
+          `AND scenario_id IN (${inList(rootIds.length)}) ORDER BY scenario_id, affected_entity_id, constraint_type, description, violation_id LIMIT ${LIST_ERRORS_READ}`,
         rootIds,
       )
     : [];
-  const plantIds = [...new Set(computedRoots.map((r) => text(r.plant_id)))];
-  const orderRows = errors.length
-    ? await select<Row>(
-        execute,
-        `SELECT production_order_id, order_number, parent_production_order_id, plant_id FROM core_production_order WHERE plant_id IN (${inList(plantIds.length)}) ORDER BY production_order_id LIMIT ${ORDERS_READ_FOR_COUNTS}`,
-        plantIds,
-      )
-    : [];
+  const orders = await readOrderChains(
+    execute,
+    errors.map((e) => text(e.affected_entity_id)),
+  );
 
   const affectedIds = new Map<string, string[]>();
   for (const root of computedRoots) {
     const sid = text(root.scenario_id);
-    const orders = new Map(
-      orderRows
-        .filter((o) => text(o.plant_id) === text(root.plant_id))
-        .map((o) => [text(o.production_order_id), { number: text(o.order_number), parentId: optText(o.parent_production_order_id) }]),
-    );
     const mine = errors.filter((e) => text(e.scenario_id) === sid).map((e) => ({ orderId: text(e.affected_entity_id), description: text(e.description) }));
     affectedIds.set(sid, [...affectedOrderProblems(mine, orders).keys()]);
   }

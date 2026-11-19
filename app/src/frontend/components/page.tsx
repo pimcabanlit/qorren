@@ -14,11 +14,18 @@ export interface Crumb {
   route?: Route;
 }
 
+/**
+ * The app's own URL, once worked out. The page's address may stay the one the app loaded with while the
+ * router moves on, so the first address and path that line up are kept.
+ */
+let knownBase: string | null = null;
+
 /** A crumb's link, when the page's address is known: Breadcrumbs take an address, not a click. */
 function useHref(): (route: Route) => string | undefined {
   const { pathname } = useNavigation();
   const location = (useProductContext()?.extension as { location?: unknown } | undefined)?.location;
-  const base = appUrl(location, pathname);
+  const base = appUrl(location, pathname) ?? knownBase;
+  if (base) knownBase = base;
   return (route) => (base ? `${base}${routePath(route)}` : undefined);
 }
 

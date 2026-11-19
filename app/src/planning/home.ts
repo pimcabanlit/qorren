@@ -28,7 +28,12 @@ export async function readHome(execute: Execute): Promise<HomeView> {
       `JOIN schedule_scenario s ON s.scenario_id = d.scenario_id WHERE ${OPEN} ` +
       `ORDER BY CASE WHEN a.due_date IS NULL THEN 1 ELSE 0 END, a.due_date, a.created_at, a.action_id LIMIT ${HOME_LIMITS.actions}`,
   );
-  const [actionCount] = await select<Row>(execute, `SELECT COUNT(*) AS n FROM action_record a WHERE ${OPEN}`);
+  // Counted with the same joins as the list, so the count never includes an action the list can't show.
+  const [actionCount] = await select<Row>(
+    execute,
+    'SELECT COUNT(*) AS n FROM action_record a JOIN decision_record d ON d.decision_id = a.decision_id ' +
+      `JOIN schedule_scenario s ON s.scenario_id = d.scenario_id WHERE ${OPEN}`,
+  );
 
   const decisions = await select<Row>(
     execute,
