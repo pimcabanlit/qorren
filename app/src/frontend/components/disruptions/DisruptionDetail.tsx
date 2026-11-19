@@ -1,17 +1,19 @@
 // One disruption, laid out like a Jira work item: breadcrumbs, then a side menu from the top left with the
 // title and the actions beside it (Ask Rovo, the primary one, and Review and approve), and below them the
-// open section. The menu keeps the page to one part at a time: Disruption Issue (what happened, its type,
-// when it was recorded, its Jira work item and any notes, each a box with its icon, as on Jira's summary
-// page) · Affected orders · Options · Scenario analysis · Similar decisions · Related work · Agent's work ·
-// Final approval. "Options" opens with the engine's answer, the "Initial Insight" card: the recommended (or
-// approved) option with what it changes against the original plan. Below it the table compares the original
-// plan (the plan as scheduled, checked against the disruption) with the four options. "Scenario analysis"
-// holds "Try a change" and the planner's own what-ifs, newest first. The engine's validator decides
-// feasibility; this screen only shows what it found. While anything is computing the screen reads the
-// disruption again every few seconds; a set that failed or stalled can be computed again. Tooltips explain
-// feasibility and the ranking; the same facts are in the visible text, so nothing depends on hovering. Every
-// figure and every affected order (in the link colour) can be selected to show the working: the stored rows
-// it comes from (Working.tsx).
+// open section. The menu keeps the page to one part at a time, in four groups. Overview: Disruption Issue
+// (what happened, its type, when it was recorded, its Jira work item and any notes, each a box with its
+// icon, as on Jira's summary page, then the three steps from disruption to decision, each with an
+// illustration and a button to its section; the title would repeat the first box, so here the actions take
+// its place) and Affected orders. Analyze: Scenario Analysis and Custom Scenario. Knowledge: Similar Cases,
+// Related work and Agent's work. Decide: Final approval. "Scenario Analysis" opens with the engine's answer,
+// the "Initial Insight" card: the recommended (or approved) option with what it changes against the original
+// plan. Below it the table compares the original plan (the plan as scheduled, checked against the
+// disruption) with the four options. "Custom Scenario" holds "Try a change" and the planner's own what-ifs,
+// newest first. The engine's validator decides feasibility; this screen only shows what it found. While
+// anything is computing the screen reads the disruption again every few seconds; a set that failed or
+// stalled can be computed again. Tooltips explain feasibility and the ranking; the same facts are in the
+// visible text, so nothing depends on hovering. Every figure and every affected order (in the link colour)
+// can be selected to show the working: the stored rows it comes from (Working.tsx).
 
 import React, { useCallback, useEffect, useState } from 'react';
 import {
@@ -46,6 +48,7 @@ import { AgentActivitySection } from './Agent';
 import { AskRovo, RelatedWorkSection, SimilarDecisions } from './Context';
 import { DecisionSection } from './Decision';
 import { WhatIfModal } from './WhatIfModal';
+import { DecisionSteps } from './Steps';
 import { SectionNav, type NavGroup } from './SectionNav';
 import { FigureWorkingModal, OrderImpactModal } from './Working';
 import { TimelineModal } from './Timeline';
@@ -238,9 +241,10 @@ export const DisruptionDetailView = ({ disruptionId }: Props) => {
                 {detail.description ? <SummaryBoxes items={[{ icon: 'comment', label: 'Notes', value: detail.description, plain: true }]} /> : null}
                 {detail.state === 'COMPUTED' && !detail.recommendation && !detail.decided ? (
                   <SectionMessage appearance="warning" title="No feasible option">
-                    <Text>None of the options keeps to every rule. See their problems under Options, or try a change of your own under Scenario analysis.</Text>
+                    <Text>None of the options keeps to every rule. See their problems under Scenario Analysis, or try a change of your own under Custom Scenario.</Text>
                   </SectionMessage>
                 ) : null}
+                <DecisionSteps detail={detail} feasibleCount={feasibleCount} approved={approved} onOpen={setSection} />
               </Stack>
             </Panel>
           ),
@@ -259,12 +263,12 @@ export const DisruptionDetailView = ({ disruptionId }: Props) => {
       ],
     },
     {
-      heading: 'Compare',
+      heading: 'Analyze',
       sections: [
         {
           key: 'OPTIONS',
           icon: 'table',
-          label: 'Options',
+          label: 'Scenario Analysis',
           count: options.length,
           content: (
             <Panel>
@@ -292,7 +296,7 @@ export const DisruptionDetailView = ({ disruptionId }: Props) => {
                     The original plan is the plan as it was scheduled, checked against the disruption. The four options below it are ways to reschedule around it.
                   </Text>
                   <Comparison scenarios={options} recommendedId={detail.recommendation?.scenarioId} onShow={showFigure} onShowTimeline={showTimeline} />
-                  <Text size="small" color="color.text.subtle">{`${RANKING_HINT} Your what-ifs are ranked with them, under Scenario analysis. The best figure among the feasible options is in bold.`}</Text>
+                  <Text size="small" color="color.text.subtle">{`${RANKING_HINT} Your what-ifs are ranked with them, under Custom Scenario. The best figure among the feasible options is in bold.`}</Text>
                   <Text size="small" color="color.text.subtle">{`${SHOW_TIMELINE_HINT} ${SHOW_FIGURE_HINT}`}</Text>
                 </Stack>
                 <Violations scenarios={options} />
@@ -303,11 +307,11 @@ export const DisruptionDetailView = ({ disruptionId }: Props) => {
         {
           key: 'SCENARIOS',
           icon: 'flask',
-          label: 'Scenario analysis',
+          label: 'Custom Scenario',
           count: whatIfs.length,
           content: (
             <Panel>
-              <ScenarioAnalysis
+              <CustomScenario
                 whatIfs={whatIfs}
                 used={detail.whatIfsUsed}
                 newWhatIf={newWhatIf}
@@ -324,12 +328,12 @@ export const DisruptionDetailView = ({ disruptionId }: Props) => {
       ],
     },
     {
-      heading: 'Context',
+      heading: 'Knowledge',
       sections: [
         {
           key: 'SIMILAR',
           icon: 'recent',
-          label: 'Similar decisions',
+          label: 'Similar Cases',
           content: (
             <Panel>
               <SimilarDecisions disruptionId={disruptionId} timeZone={zone} />
@@ -375,17 +379,22 @@ export const DisruptionDetailView = ({ disruptionId }: Props) => {
     },
   ];
 
+  const actions = (
+    <>
+      <AskRovo jiraIssueKey={detail.jiraIssueKey} effects={detail.effects} />
+      {canDecide ? <Button onClick={() => setSection('APPROVAL')}>Review and approve</Button> : null}
+    </>
+  );
+  // On Disruption Issue the title would repeat the first box, so the actions take its place.
   const header = (
     <Stack space="space.200">
-      <PageHeader
-        title={detail.title}
-        actions={
-          <>
-            <AskRovo jiraIssueKey={detail.jiraIssueKey} effects={detail.effects} />
-            {canDecide ? <Button onClick={() => setSection('APPROVAL')}>Review and approve</Button> : null}
-          </>
-        }
-      />
+      {section === 'OVERVIEW' ? (
+        <Inline space="space.100" alignBlock="center" testId="qorren-header-actions">
+          {actions}
+        </Inline>
+      ) : (
+        <PageHeader title={detail.title} actions={actions} />
+      )}
       {detail.state === 'COMPUTING' ? (
         <SectionMessage appearance="information" title="Working out the options">
           <Text>Qorren is checking the original plan against the disruption and scheduling four ways to recover, then checking each one. This page updates by itself.</Text>
@@ -729,7 +738,7 @@ const Comparison = ({ scenarios, recommendedId, onShow, onShowTimeline }: { scen
   );
 };
 
-interface ScenarioAnalysisProps {
+interface CustomScenarioProps {
   whatIfs: ScenarioCard[];
   used: number;
   newWhatIf: string | undefined;
@@ -741,7 +750,7 @@ interface ScenarioAnalysisProps {
   zone: string;
 }
 
-const ScenarioAnalysis = ({ whatIfs, used, newWhatIf, feasibleCount, canTry, onTry, onShow, onShowTimeline, zone }: ScenarioAnalysisProps) => {
+const CustomScenario = ({ whatIfs, used, newWhatIf, feasibleCount, canTry, onTry, onShow, onShowTimeline, zone }: CustomScenarioProps) => {
   const fresh = whatIfs.find((s) => s.scenarioId === newWhatIf);
   const whatIfBest = bestValues(whatIfs, WHAT_IF_KPI_COLUMNS);
   return (
@@ -749,7 +758,7 @@ const ScenarioAnalysis = ({ whatIfs, used, newWhatIf, feasibleCount, canTry, onT
       <Stack space="space.100">
         <Inline space="space.200" alignBlock="center" spread="space-between">
           <Heading as="h2" size="small">
-            Scenario analysis
+            Custom Scenario
           </Heading>
           <Text size="small" color="color.text.subtle">{`${used} of ${WHAT_IF_LIMITS.perDisruption} what-ifs used`}</Text>
         </Inline>

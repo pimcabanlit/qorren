@@ -125,7 +125,7 @@ forge lint          # after every manifest change; needs the signed-in CLI, so C
 - `app/src/shared/`: types shared by resolvers and the UI Kit frontend. `shared/planning.ts` also holds
   `currentScenarioName` and `currentRecommendationText`, which show names stored before 0.4.1 ("Disrupted plan",
   "B · …") as "Original plan" and "Option B · …", and the older "cannot run as it is: 1 error, 1 warning" in plain
-  words. `app/src/frontend/`: the pages. The global page uses Jira's sidebar (manifest `sections`, `layout: basic`):
+  words; a recommendation stored before 0.5.1 that points to "Options" points to "Scenario Analysis". `app/src/frontend/`: the pages. The global page uses Jira's sidebar (manifest `sections`, `layout: basic`):
   `routing.ts` (routes and paths, pure), `router.tsx` (`view.createHistory()`, the tab title), `components/Pages.tsx`
   (the route switch), `components/Overview.tsx` (the home: five figures, what needs a decision, open follow-up actions,
   recent decisions; `planning/home.ts` reads them) and `components/PlantPages.tsx` (Production orders, Imports and
@@ -135,9 +135,11 @@ forge lint          # after every manifest change; needs the signed-in CLI, so C
   a number, `WideTable` lets a table with many columns scroll sideways rather than squeeze its column names);
   `components/disruptions/` is the Disruptions page (`Disruptions.tsx` the list with its filters and the record dialog
   hook, `RecordDisruption.tsx` the "Record disruption" dialog, `DisruptionDetail.tsx` one disruption: breadcrumbs, then
-  a side menu in the style of Jira's sidebar (`SectionNav.tsx`: groups that fold under a chevron, an icon per section, count badges; it, the title and the actions stay put while the section scrolls) from the top left, with the title and actions beside it, for the Disruption Issue section
-  (what happened, its type, when recorded, its Jira work item: boxes like Jira's summary page, `SummaryBoxes` in `page.tsx`), affected orders, options (with the recommended option's "Initial Insight" card above the table), scenario
-  analysis, similar decisions, related work, the agent's work and, last, final approval, with tooltips on the basis of feasibility and ranking; `Decision.tsx`, `ActionsModal.tsx`, and `Context.tsx` for
+  a side menu in the style of Jira's sidebar (`SectionNav.tsx`: groups that fold under a chevron, an icon per section, count badges; it, the title and the actions stay put while the section scrolls) from the top left, with the title and actions beside it (on Disruption Issue the actions alone), in four groups: Overview (Disruption Issue:
+  what happened, its type, when recorded, its Jira work item, as boxes like Jira's summary page, `SummaryBoxes` in `page.tsx`, then
+  `Steps.tsx`, the three illustrated steps from disruption to decision, with SVGs in `frontend/assets/`; Affected orders), Analyze
+  (Scenario Analysis, with the recommended option's "Initial Insight" card above the table; Custom Scenario, the what-ifs),
+  Knowledge (Similar Cases, Related work, Agent's work) and Decide (Final approval), with tooltips on the basis of feasibility and ranking; `Decision.tsx`, `ActionsModal.tsx`, and `Context.tsx` for
   similar decisions, related work and "Ask Rovo", `Agent.tsx` for the agent's checked summary and steps, also
   on the issue panel, and `Working.tsx` with `working-text.ts` for "show the working": every figure and affected
   order opens the rows behind it, and `Timeline.tsx`: an option's name opens its schedule before and after), `components/admin/` the admin page's Get started steps (`GetStarted.tsx`), Jira and

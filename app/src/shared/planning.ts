@@ -43,6 +43,7 @@ export function currentScenarioName(stored: string): string {
  * A recommendation's text, with the names of older sets brought up to date (see currentScenarioName).
  * Sets computed before Nov 16 also ended "The original plan cannot run as it is: 1 error, 1 warning.";
  * that is shown in plain words. The kinds of problem weren't stored with it, so they aren't named.
+ * Sets computed before 0.5.1 sent the planner to "Options", the section now called Scenario Analysis.
  * The text is written when the best option changes, so a what-if that computes later without beating it
  * leaves the stored count of feasible options behind: given the set's count now, the text says that.
  */
@@ -62,9 +63,10 @@ export function currentRecommendationText(stored: string, feasibleCount?: number
       return (
         `Keeping the original plan is not an option: it breaks ${n(errors, 'rule', 'rules')}, so it can't run.` +
         (warnings ? ` It also has ${n(warnings, 'smaller problem', 'smaller problems')}.` : '') +
-        ' The details are under the original plan in Options.'
+        ' The details are under the original plan in Scenario Analysis.'
       );
-    });
+    })
+    .replace(/The details are under the original plan in Options\./, 'The details are under the original plan in Scenario Analysis.');
 }
 
 /** At most this many changes in one what-if, and what-ifs per disruption (data dictionary). */

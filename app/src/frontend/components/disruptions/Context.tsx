@@ -40,19 +40,19 @@ export const SimilarDecisions = ({ disruptionId, timeZone }: { disruptionId: str
   return (
     <Stack space="space.100">
       <Heading as="h2" size="small">
-        Similar past decisions
+        Similar past cases
       </Heading>
       {error ? <Text>{error}</Text> : null}
-      {!error && items === undefined ? <Spinner label="Loading similar past decisions" /> : null}
+      {!error && items === undefined ? <Spinner label="Loading similar past cases" /> : null}
       {items && items.length === 0 ? (
         <EmptyState
-          header="No similar past decisions yet"
+          header="No similar past cases yet"
           description="Once a disruption like this one is decided in this plant, what was chosen, why, and how its actions went are shown here."
         />
       ) : null}
       {items && items.length > 0 ? (
         <DynamicTable
-          label="Similar past decisions"
+          label="Similar past cases"
           head={tableHead([
               { key: 'disruption', content: 'Disruption' },
               { key: 'chosen', content: 'Chosen option' },

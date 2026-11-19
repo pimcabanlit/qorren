@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 140" width="280" height="140" role="img" aria-label="Scenario cards side by side, two feasible and ranked, one that can't run">
+  <rect x="44" y="8" width="196" height="92" fill="#94C748"/>
+  <rect x="34" y="80" width="206" height="54" fill="#1D7AFC"/>
+  <g font-family="Inter, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="700" text-anchor="middle">
+    <rect x="58" y="18" width="172" height="32" rx="3" fill="#FFFFFF" stroke="#DCDFE4"/>
+    <path d="M70 34 L76 40 L87 26" fill="none" stroke="#172B4D" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="98" y="30" width="80" height="8" rx="2" fill="#DCDFE4"/>
+    <circle cx="210" cy="34" r="11" fill="#1D7AFC"/>
+    <text x="210" y="38.5" fill="#FFFFFF">1</text>
+    <rect x="68" y="56" width="172" height="32" rx="3" fill="#FFFFFF" stroke="#DCDFE4"/>
+    <path d="M80 66 L91 77 M91 66 L80 77" fill="none" stroke="#172B4D" stroke-width="2.5" stroke-linecap="round"/>
+    <rect x="108" y="68" width="62" height="8" rx="2" fill="#DCDFE4"/>
+    <circle cx="220" cy="72" r="11" fill="#FFECEB" stroke="#F87168"/>
+    <rect x="215" y="71" width="10" height="2.5" rx="1" fill="#E2483D"/>
+    <rect x="54" y="94" width="172" height="32" rx="3" fill="#FFFFFF" stroke="#DCDFE4"/>
+    <path d="M66 110 L72 116 L83 102" fill="none" stroke="#172B4D" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="94" y="106" width="94" height="8" rx="2" fill="#DCDFE4"/>
+    <circle cx="206" cy="110" r="11" fill="#E9F2FE" stroke="#1D7AFC"/>
+    <text x="206" y="114.5" fill="#1D7AFC">2</text>
+  </g>
+</svg>

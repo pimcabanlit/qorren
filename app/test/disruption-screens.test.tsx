@@ -14,12 +14,15 @@ import type { OptionTimeline } from '../src/shared/timeline';
 import type { FigureWorking, OrderImpact } from '../src/shared/working';
 import type { AgentActivity, DisruptionDetail, DisruptionFormOptions, DisruptionList, HomeView, ScenarioCard, SimilarDecision, WhatIfOptions } from '../src/shared/planning';
 import type { PlantOverview } from '../src/shared/data';
+import stepWhatBreaks from '../src/frontend/assets/step-what-breaks.svg';
+import stepCompare from '../src/frontend/assets/step-compare.svg';
+import stepApprove from '../src/frontend/assets/step-approve.svg';
 
 // Every UI Kit component becomes an element of the same name, with its props, so the tests can find
 // a Button by its text and call its onClick. DynamicTable and SectionMessage also render what they
 // were given in props, so their text is searchable.
 const UI_KIT = [
-  'Badge', 'Bleed', 'Box', 'Breadcrumbs', 'BreadcrumbsItem', 'Button', 'Pressable', 'ButtonGroup', 'Checkbox', 'DatePicker', 'ErrorMessage', 'Heading', 'HelperMessage', 'Inline', 'Label', 'List',
+  'Badge', 'Bleed', 'Box', 'Breadcrumbs', 'Image', 'BreadcrumbsItem', 'Button', 'Pressable', 'ButtonGroup', 'Checkbox', 'DatePicker', 'ErrorMessage', 'Heading', 'HelperMessage', 'Inline', 'Label', 'List',
   'Link', 'ListItem', 'LoadingButton', 'Lozenge', 'Modal', 'ModalBody', 'ModalFooter', 'ModalHeader', 'ModalTitle', 'ModalTransition', 'ProgressBar', 'ProgressTracker', 'Radio', 'RadioGroup', 'Select',
   'Spinner', 'Stack', 'Tab', 'TabList', 'TabPanel', 'Tabs', 'Text', 'TextArea', 'Textfield', 'TimePicker', 'Tooltip', 'Icon', 'User', 'UserPicker',
 ];
@@ -329,7 +332,7 @@ describe('the Disruptions page', () => {
     // The Disruption Issue section holds the details only; the engine's answer opens Options, above the table.
     expect(renderer.root.findAll((n) => n.props.testId === 'qorren-headline')).toHaveLength(0);
     expect(button(renderer, 'Review and approve').props.appearance).toBeUndefined();
-    await openSection('Options');
+    await openSection('Scenario Analysis');
     const headline = renderer.root.find((n) => n.props.testId === 'qorren-headline' && is(n, 'Box'));
     expect(textOf(headline)).toContain('Initial Insight');
     expect(textOf(headline)).not.toContain('Recommended');
@@ -388,7 +391,7 @@ describe('the Disruptions page', () => {
 
   it('tries a change and reads the disruption again', async () => {
     await open(COMPUTED);
-    // Offered under Scenario analysis only, not in the page header.
+    // Offered under Custom Scenario only, not in the page header.
     expect(buttons(renderer, 'Try a change')).toHaveLength(1);
     await act(async () => buttons(renderer, 'Try a change')[0].props.onClick());
     await flush();
@@ -452,17 +455,17 @@ describe('the Disruptions page', () => {
     expect(buttons(renderer, 'Review and approve')).toHaveLength(0);
   });
 
-  it('opens on the Disruption Issue section, with the menu from the top and the title and actions beside it', async () => {
+  it('opens on the Disruption Issue section, with the menu from the top, the actions in place of the title and the three steps', async () => {
     await open(COMPUTED);
     const text = all(renderer);
     expect(text).toMatch(/POL-3001 \(HSG-200\) 1,080 minutes late What happened/);
     expect(text).not.toContain('Options:');
     // Counts are badges beside the label.
-    expect(menuLabels()).toEqual(['Disruption Issue', 'Affected orders 1', 'Options 3', 'Scenario analysis 0', 'Similar decisions', 'Related work', "Agent's work", 'Final approval']);
+    expect(menuLabels()).toEqual(['Disruption Issue', 'Affected orders 1', 'Scenario Analysis 3', 'Custom Scenario 0', 'Similar Cases', 'Related work', "Agent's work", 'Final approval']);
     expect(menuRows().flatMap((r) => r.findAll((n) => is(n, 'Badge'))).map((n) => n.props.appearance)).toEqual(['default', 'default', 'default']);
     // Groups are rows with a chevron, as in Jira's sidebar, and each section has its icon.
     const groupRows = () => renderer.root.findAll((n) => is(n, 'Pressable') && n.props.testId === 'qorren-section-group');
-    expect(groupRows().map((n) => textOf(n).trim())).toEqual(['Overview', 'Compare', 'Context', 'Decide']);
+    expect(groupRows().map((n) => textOf(n).trim())).toEqual(['Overview', 'Analyze', 'Knowledge', 'Decide']);
     expect(groupRows().map((n) => n.find((i) => is(i, 'Icon')).props.glyph)).toEqual(['chevron-down', 'chevron-down', 'chevron-down', 'chevron-down']);
     expect(menuRows().map((r) => r.find((i) => is(i, 'Icon')).props.glyph)).toEqual(['overview', 'list-bulleted', 'table', 'flask', 'recent', 'link', 'ai-agent', 'check-circle']);
     // Folding a group hides its sections; opening one of them from elsewhere unfolds it again.
@@ -474,9 +477,12 @@ describe('the Disruptions page', () => {
     await openSection('Disruption Issue');
     expect(openedSection()).toBe('Disruption Issue');
     expect(renderer.root.findAll((n) => is(n, 'BreadcrumbsItem')).map((n) => n.props.text)).toEqual(['Qorren', 'Disruptions']);
-    // The menu and the title share the top row: the header is drawn inside the menu's layout, above the open section.
+    // The header is drawn inside the menu's layout, above the open section. On Disruption Issue the title would
+    // repeat the first box, so the actions take its place.
     const nav = renderer.root.find((n) => n.props.groups !== undefined && n.props.onSelect !== undefined);
-    expect(nav.findAll((n) => is(n, 'Heading') && n.props.as === 'h1')).toHaveLength(1);
+    expect(nav.findAll((n) => is(n, 'Heading') && n.props.as === 'h1')).toHaveLength(0);
+    const headerActions = nav.find((n) => is(n, 'Inline') && n.props.testId === 'qorren-header-actions');
+    expect(headerActions.findAll((n) => is(n, 'Button')).map((b) => textOf(b).trim())).toContain('Review and approve');
     // No status line under the title: the page header has no lozenges.
     expect(nav.findAll((n) => is(n, 'Lozenge') && ['Needs decision', 'Machine down', 'Late delivery'].includes(textOf(n).trim()))).toHaveLength(0);
     // Each detail is a box as on Jira's summary page: an icon on a tile, the fact in bold, and what it is under it.
@@ -491,7 +497,30 @@ describe('the Disruptions page', () => {
     expect(textOf(fact('What happened'))).toBe('POL-3001 (HSG-200) 1,080 minutes late');
     expect(fact('Type').props).toMatchObject({ size: 'large', weight: 'bold' });
     expect(textOf(fact('Jira work item'))).toBe('QOR-7');
+    // Under the boxes, the three steps from disruption to decision, each with its illustration and a button to its section.
+    const steps = renderer.root.find((n) => is(n, 'Box') && n.props.testId === 'qorren-steps');
+    expect(textOf(steps)).toContain('From disruption to decision in 3 steps');
+    expect(steps.findAll((n) => is(n, 'Image')).map((i) => i.props.src)).toEqual([stepWhatBreaks, stepCompare, stepApprove]);
+    expect(steps.findAll((n) => is(n, 'Image')).every((i) => i.props.alt.length > 0)).toBe(true);
+    for (const expected of [
+      '1. See what breaks', '1 order affected, and what breaks for each.',
+      '2. Compare the scenarios', '2 feasible scenarios, ranked by the engine and checked by its validator.',
+      '3. Approve and act', 'Approve a scenario, then create its follow-up Jira work items.',
+    ]) {
+      expect(textOf(steps)).toContain(expected);
+    }
+    const stepButton = (text: string) => steps.find((n) => is(n, 'Button') && textOf(n).trim() === text);
+    await act(async () => stepButton('Open Scenario Analysis').props.onClick());
+    expect(openedSection()).toBe('Scenario Analysis 3');
+    // Every other section keeps the title, with the actions on the right.
     expect(renderer.root.find((n) => is(n, 'Heading') && n.props.as === 'h1').children.join('')).toBe(COMPUTED.title);
+    expect(renderer.root.findAll((n) => is(n, 'Inline') && n.props.testId === 'qorren-header-actions')).toHaveLength(0);
+    await openSection('Disruption Issue');
+    await act(async () => stepButton('See affected orders').props.onClick());
+    expect(openedSection()).toBe('Affected orders 1');
+    await openSection('Disruption Issue');
+    await act(async () => stepButton('Go to final approval').props.onClick());
+    expect(openedSection()).toBe('Final approval');
   });
 
   it('draws a section only once it is opened, keeps it drawn but hidden after, and hides and shows the menu', async () => {
@@ -502,8 +531,8 @@ describe('the Disruptions page', () => {
     await flush();
     const hasOptionsTable = () => renderer.root.findAll((n) => is(n, 'DynamicTable') && n.props.label === 'Options side by side').length > 0;
     expect(hasOptionsTable()).toBe(false);
-    await openSection('Options');
-    expect(openedSection()).toBe('Options 3');
+    await openSection('Scenario Analysis');
+    expect(openedSection()).toBe('Scenario Analysis 3');
     expect(hasOptionsTable()).toBe(true);
     // The title and actions stay above whichever section is open; the case overview is only hidden.
     expect(renderer.root.findAll((n) => is(n, 'Heading') && n.props.as === 'h1')).toHaveLength(1);
@@ -560,7 +589,7 @@ describe('the Disruptions page', () => {
   });
   const WITH_WHAT_IFS: DisruptionDetail = { ...COMPUTED, scenarios: [...COMPUTED.scenarios, WHAT_IF_1, WHAT_IF_2], whatIfsUsed: 2 };
 
-  it('keeps what-ifs off the options table and lists them newest first under Scenario analysis, each change written once', async () => {
+  it('keeps what-ifs off the options table and lists them newest first under Custom Scenario, each change written once', async () => {
     await open(WITH_WHAT_IFS);
     expect(rowsOf('Options side by side').map((r) => r.split(' · ')[0].split(' ')[0])).toEqual(['Original', 'Earliest', 'Keep']);
     const whatIfs = rowsOf('What-ifs, newest first');
@@ -569,13 +598,13 @@ describe('the Disruptions page', () => {
     const cantRun = renderer.root.findAll((n) => is(n, 'Tooltip') && textOf(n).trim() === "Can't run");
     expect(cantRun.map((t) => t.props.content)).toEqual([expect.stringMatching(/^It can't run: the validator found 1 error,/)]);
     expect(whatIfs[1]).toMatch(/^What-if 1 MO-1001 op 10 \(ASM\) on ASM-02 Nov 15, 2026, 18:00 3 2 4,780 min 0 57 None$/);
-    expect(menuLabels()).toContain('Scenario analysis 2');
+    expect(menuLabels()).toContain('Custom Scenario 2');
     // Nothing is new until the planner makes a what-if on this screen.
     expect(renderer.root.findAll((n) => is(n, 'Lozenge') && textOf(n).trim() === 'New')).toHaveLength(0);
     expect(all(renderer)).toContain('2 of 20 what-ifs used');
   });
 
-  it('marks the what-if just made, opens Scenario analysis on it, and says it is infeasible with its problem shown', async () => {
+  it('marks the what-if just made, opens Custom Scenario on it, and says it is infeasible with its problem shown', async () => {
     await open(COMPUTED);
     handlers.createWhatIf = () => ({ ok: true, id: 's-w2' });
     let computed = false;
@@ -587,7 +616,7 @@ describe('the Disruptions page', () => {
     await choose(renderer, 'qorren-change-0-machine', 'cnc-01');
     await act(async () => button(renderer, 'Work it out').props.onClick());
     await flush();
-    expect(openedSection()).toMatch(/^Scenario analysis /);
+    expect(openedSection()).toMatch(/^Custom Scenario /);
     expect(all(renderer)).toContain('Working out What-if 2');
 
     computed = true;
@@ -846,7 +875,7 @@ describe('what surrounds a disruption: similar decisions, related work and Rovo'
   it('shows an empty state when nothing similar was decided, and says plainly that the graph is not set up', async () => {
     await open(COMPUTED);
     expect(calls.find((c) => c.name === 'getSimilarDecisions')?.payload).toEqual({ disruptionId: 'd-old' });
-    expect(renderer.root.findAll((n) => is(n, 'EmptyState')).map((n) => n.props.header)).toContain('No similar past decisions yet');
+    expect(renderer.root.findAll((n) => is(n, 'EmptyState')).map((n) => n.props.header)).toContain('No similar past cases yet');
     expect(all(renderer)).toContain("Teamwork Graph isn't set up for Qorren yet");
     expect(all(renderer)).toContain("Qorren's own links");
   });
