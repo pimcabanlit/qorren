@@ -31,7 +31,7 @@ export const SAMPLE_PLANT_FILES: readonly JobFile[] = [
   {
     table: "raw_equipment_downtime",
     fileName: "equipment_downtime.csv",
-    text: "source_record_id,equipment_id,start_time,end_time,reason_code,description,status\nDT-ASM02-20261120,ASM-02,2026-11-20 06:00,2026-11-20 09:30,BREAKDOWN,Gearbox vibration; bearings replaced,RESOLVED\nDT-CNC02-20261201,CNC-02,2026-12-01 09:00,2026-12-01 11:30,TOOL_CHANGE,Spindle tool holder replaced,RESOLVED\nDT-WND01-20261203,WND-01,2026-12-03 14:00,2026-12-03 15:00,BREAKDOWN,Wire tensioner jammed,RESOLVED\nDT-TST01-20261125,TST-01,2026-11-25 06:00,2026-11-25 08:00,CALIBRATION,Pressure gauge calibration,RESOLVED\nDT-MAS02-20261215,MAS-02,2026-12-15 06:00,2026-12-15 10:00,PLANNED_MAINTENANCE,Quarterly bench service,OPEN\n",
+    text: "source_record_id,equipment_id,start_time,end_time,reason_code,description,status\nDT-ASM02-20261208,ASM-02,2026-11-20 06:00,2026-11-20 09:30,BREAKDOWN,Gearbox vibration; bearings replaced,RESOLVED\nDT-CNC02-20261201,CNC-02,2026-12-01 09:00,2026-12-01 11:30,TOOL_CHANGE,Spindle tool holder replaced,RESOLVED\nDT-WND01-20261203,WND-01,2026-12-03 14:00,2026-12-03 15:00,BREAKDOWN,Wire tensioner jammed,RESOLVED\nDT-TST01-20261125,TST-01,2026-11-25 06:00,2026-11-25 08:00,CALIBRATION,Pressure gauge calibration,RESOLVED\nDT-MAS02-20261215,MAS-02,2026-12-15 06:00,2026-12-15 10:00,PLANNED_MAINTENANCE,Quarterly bench service,OPEN\n",
   },
   {
     table: "raw_inventory_snapshot",

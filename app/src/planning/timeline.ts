@@ -25,8 +25,11 @@ import { optText, optTimeText, parseId, text, timeText, type Row } from './value
 
 /** More rows than this in one plan, and the view is not drawn. */
 const READ_CAP = 5_000;
-/** A bar narrower than this share of the view (percent) shows no label; its tooltip still names it. */
-const LABEL_MIN_PERCENT = 2.5;
+/**
+ * A bar narrower than this share of the view (percent) shows no label, so no order number is cut off.
+ * In Jira's x-large modal the track is about 830 px wide, and a four-digit label needs about 36 px.
+ */
+const LABEL_MIN_PERCENT = 4.5;
 
 export interface TimelineOp {
   /** The order and its routing step, the same in both plans. */
