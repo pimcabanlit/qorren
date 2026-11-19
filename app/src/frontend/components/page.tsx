@@ -158,11 +158,14 @@ export const Fields = ({ items }: { items: Array<{ label: string; value: React.R
   <Inline space="space.400" rowSpace="space.300" shouldWrap>
     {items.map((f) => (
       <Box key={f.label} xcss={f.wide ? wideField : field}>
-        <Stack space="space.075">
-          <Text size="large" weight="bold">
-            {f.label}
-          </Text>
-          {typeof f.value === 'string' ? <Text>{f.value}</Text> : f.value}
+        <Stack space="space.050">
+          {/* Each in its own Box: Jira's page styles put a 12px margin on a paragraph that follows another. */}
+          <Box>
+            <Text size="large" weight="bold">
+              {f.label}
+            </Text>
+          </Box>
+          <Box>{typeof f.value === 'string' ? <Text>{f.value}</Text> : f.value}</Box>
         </Stack>
       </Box>
     ))}
