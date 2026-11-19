@@ -1414,6 +1414,19 @@ and on TiDB every figure of every option and what-if of two disruptions adds up 
    capacity risk; a shift with no working time is shown as the machine being down).
 5. **Its finish:** due date, expected completion, lateness or slack (`fact_order_delivery_risk`).
 
+**Before and after an option** (from 0.5.0; `app/src/planning/timeline.ts`). Selecting an option's (or
+what-if's) name draws its `schedule_operation` rows next to the original plan's, machine by machine, over
+three working days: back-to-back `core_work_calendar` shifts make one day, and nights and days off are left
+out, so each width is a share of the working time shown. The view starts on the working day of the first
+thing that changes, or of the breakdown. It shows the machines where an operation moves, pauses, can't run
+as planned, or the machine is down (at most 8). Each job shows its order number: grey when unchanged, blue
+when the option moves it (another machine, start or end), teal when it pauses for a repair (`paused_at`,
+`resumed_at`), outlined in red when its order finishes late (`fact_order_delivery_risk`) or, in the
+original plan, when the engine marked it infeasible. A machine's `EQUIPMENT_UNAVAILABLE` window is a red
+band under its row. Under the drawing, every changed operation is listed (at most 25, the rest counted)
+with its machine and times before and after, and a note when it pauses or its order goes late. The original
+plan, selected on its own, is drawn alone with its clashes.
+
 **Limits.** At most 100 rows are listed per figure (the rest are counted). More than 5,000 rows for one
 figure, or for one component's stock, are not read at all: the screen says so instead of adding up part
 of them.

@@ -94,7 +94,8 @@ The worked example in the data dictionary, step by step: purchase order line `PO
    below them the open section. It opens on Case overview: what happened, its type, when it was recorded and
    its Jira work item, each under a bold label. The menu splits the rest so the planner reads one thing at a
    time: Affected orders, Options (the original plan, options A to D, their KPIs, B ranked first, the best
-   figure in bold; below the table, the recommended option (Option B) as the "Initial Insight" green card with
+   figure in bold; selecting an option's name draws its schedule before and after, machine by machine, with
+the jobs that move, pause for a repair or go late; below the table, the recommended option (Option B) as the "Initial Insight" green card with
    four figures against the original plan; then the violations), Scenario analysis (the
    what-ifs, newest first), Similar decisions (such as an earlier delay from the same supplier, with what
    was chosen and whether its follow-up actions were done), Related work (issues and pages from Teamwork

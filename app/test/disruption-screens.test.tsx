@@ -10,6 +10,7 @@ import TestRenderer, { act, type ReactTestInstance, type ReactTestRenderer } fro
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AgentTestCaseResult, AgentTestState } from '../src/shared/agent-test';
 import type { ActionProposals, DecisionView, IssuePanelData } from '../src/shared/integrations';
+import type { OptionTimeline } from '../src/shared/timeline';
 import type { FigureWorking, OrderImpact } from '../src/shared/working';
 import type { AgentActivity, DisruptionDetail, DisruptionFormOptions, DisruptionList, HomeView, ScenarioCard, SimilarDecision, WhatIfOptions } from '../src/shared/planning';
 import type { PlantOverview } from '../src/shared/data';
@@ -86,7 +87,7 @@ const LIST: DisruptionList = {
   plants: [{ plantId: PLANT, name: 'Sample plant', timezone: 'Asia/Manila' }],
   disruptions: [
     {
-      disruptionId: 'd-old', type: 'EQUIPMENT_FAILURE', title: 'CNC-02 down from Dec 9, 2026, 06:00 UTC', status: 'OPEN', jiraIssueKey: null, createdAt: '2026-11-14 08:00:00', state: 'COMPUTED',
+      disruptionId: 'd-old', type: 'EQUIPMENT_FAILURE', title: 'CNC-02 down from Dec 9, 2026, 6 AM, until further notice', status: 'OPEN', jiraIssueKey: null, createdAt: '2026-11-14 08:00:00', state: 'COMPUTED',
       approved: null, recommended: 'Option B · Earliest due date first', affectedOrders: 1,
     },
   ],
@@ -96,11 +97,11 @@ const LIST: DisruptionList = {
 const HOME: HomeView = {
   plant: { name: 'Sample plant', timezone: 'Asia/Manila' },
   openActions: [
-    { actionId: 'a-9', type: 'CONTACT_SUPPLIER', summary: 'Confirm the new arrival of POL-3001', description: '', ownerId: null, dueDate: '2026-12-08', jiraIssueKey: 'QRN-2', status: 'IN_PROGRESS', disruptionId: 'd-old', disruptionTitle: 'CNC-02 down from Dec 9, 2026, 06:00 UTC' },
+    { actionId: 'a-9', type: 'CONTACT_SUPPLIER', summary: 'Confirm the new arrival of POL-3001', description: '', ownerId: null, dueDate: '2026-12-08', jiraIssueKey: 'QRN-2', status: 'IN_PROGRESS', disruptionId: 'd-old', disruptionTitle: 'CNC-02 down from Dec 9, 2026, 6 AM, until further notice' },
   ],
   openActionCount: 3,
   recentDecisions: [
-    { decisionId: 'dec-9', disruptionId: 'd-old', disruptionTitle: 'CNC-02 down from Dec 9, 2026, 06:00 UTC', scenarioName: 'Option A · Keep the sequence', status: 'MODIFIED', decidedBy: 'planner-1', decidedAt: '2026-11-14 09:00:00' },
+    { decisionId: 'dec-9', disruptionId: 'd-old', disruptionTitle: 'CNC-02 down from Dec 9, 2026, 6 AM, until further notice', scenarioName: 'Option A · Keep the sequence', status: 'MODIFIED', decidedBy: 'planner-1', decidedAt: '2026-11-14 09:00:00' },
   ],
   dataQuality: { errors: 2, warnings: 1, lastImport: '2026-11-13 01:00:00' },
 };
@@ -250,7 +251,7 @@ describe('the Disruptions page', () => {
       renderer = TestRenderer.create(page({ page: 'disruptions' }));
     });
     const row = textOf(renderer.root.find((n) => is(n, 'row'))).replace(/\s+/g, ' ').trim();
-    expect(row).toBe('– CNC-02 down from Dec 9, 2026, 06:00 UTC Machine down Needs decision 1 Option B · Earliest due date first Nov 14, 2026, 16:00');
+    expect(row).toBe('– CNC-02 down from Dec 9, 2026, 6 AM, until further notice Machine down Needs decision 1 Option B · Earliest due date first Nov 14, 2026, 16:00');
     expect(renderer.root.find((n) => is(n, 'Lozenge') && textOf(n).trim() === 'Needs decision').props.appearance).toBe('warning');
     expect(all(renderer)).toContain('Newest first · 1 of 1');
     expect(renderer.root.findAll((n) => is(n, 'BreadcrumbsItem')).map((n) => n.props.text)).toEqual(['Qorren']);
@@ -663,6 +664,55 @@ describe('show the working', () => {
     expect(text).toContain('Checked against the figure shown');
     expect(text).toContain('These add up to 120 min, the figure shown.');
     expect(text).toContain('fact_order_delivery_risk, calculation run run-1');
+    await act(async () => button(renderer, 'Close').props.onClick());
+    expect(renderer.root.findAll((n) => is(n, 'Modal'))).toHaveLength(0);
+  });
+
+  it("opens an option's schedule before and after, machine by machine, from its name", async () => {
+    const bar = (label: string, state: 'SAME' | 'MOVED' | 'PAUSED' | 'CLASH', late = false) => ({ label, state, late });
+    const TIMELINE: OptionTimeline = {
+      scenarioName: 'Original plan',
+      isOriginal: true,
+      timezone: 'UTC',
+      days: [{ label: 'Dec 9, 2026, 6 AM to 10 PM', width: '100.000%' }],
+      before: [
+        {
+          machine: 'ASM-02',
+          segments: [
+            { kind: 'BAR', width: '20.000%', bar: bar('1014', 'SAME'), showLabel: true },
+            { kind: 'BAR', width: '30.000%', bar: bar('1003', 'CLASH'), showLabel: true },
+            { kind: 'GAP', width: '50.000%' },
+          ],
+          down: [
+            { kind: 'GAP', width: '25.000%' },
+            { kind: 'DOWN', width: '50.000%' },
+            { kind: 'GAP', width: '25.000%' },
+          ],
+        },
+      ],
+      after: null,
+      summary: "1 operation can't run as planned once the disruption is applied (outlined in red).",
+      downtime: ['ASM-02 down Dec 9, 2026, 10 AM to 6 PM'],
+      changes: [],
+      moreChanges: 0,
+      changesOutside: 0,
+      machinesLeftOut: 0,
+      source: { calculationRunId: 'run-1', tables: ['schedule_operation'] },
+    };
+    handlers.getOptionTimeline = () => TIMELINE;
+    await open(COMPUTED);
+    expect(all(renderer)).toContain('Select an option to see its schedule before and after, machine by machine.');
+    await act(async () => inRow(renderer, 'Original plan', 'Original plan').props.onClick());
+    await flush();
+    expect(calls.find((c) => c.name === 'getOptionTimeline')?.payload).toEqual({ scenarioId: 's0' });
+    const text = textOf(renderer.root.find((n) => is(n, 'Modal')));
+    expect(text).toContain('The original plan, with the disruption');
+    expect(text).toContain("1 operation can't run as planned");
+    expect(text).toContain('Dec 9, 2026, 6 AM to 10 PM');
+    expect(text).toContain('ASM-02');
+    expect(text).toContain('1003');
+    expect(text).toContain('Down');
+    expect(text).toContain('ASM-02 down Dec 9, 2026, 10 AM to 6 PM.');
     await act(async () => button(renderer, 'Close').props.onClick());
     expect(renderer.root.findAll((n) => is(n, 'Modal'))).toHaveLength(0);
   });
@@ -1104,10 +1154,10 @@ describe('the Overview', () => {
     const text = all(renderer).replace(/\s+/g, ' ');
     expect(text).toContain("Sample plant. Times are in the plant's time zone, Asia/Manila.");
     expect(text).toContain('1 warning · last import Nov 13, 2026, 09:00');
-    expect(rowsOf('Disruptions waiting for a decision')).toEqual(['CNC-02 down from Dec 9, 2026, 06:00 UTC Machine down 1 Option B · Earliest due date first Nov 14, 2026, 16:00']);
-    expect(rowsOf('Open follow-up actions')).toEqual(['QRN-2 Confirm the new arrival of POL-3001 CNC-02 down from Dec 9, 2026, 06:00 UTC 2026-12-08 In progress']);
+    expect(rowsOf('Disruptions waiting for a decision')).toEqual(['CNC-02 down from Dec 9, 2026, 6 AM, until further notice Machine down 1 Option B · Earliest due date first Nov 14, 2026, 16:00']);
+    expect(rowsOf('Open follow-up actions')).toEqual(['QRN-2 Confirm the new arrival of POL-3001 CNC-02 down from Dec 9, 2026, 6 AM, until further notice 2026-12-08 In progress']);
     expect(text).toContain('Showing the 1 due first, of 3 open.');
-    expect(rowsOf('Recent decisions')).toEqual(['CNC-02 down from Dec 9, 2026, 06:00 UTC Option A · Keep the sequence Approved, not the recommendation Nov 14, 2026, 17:00']);
+    expect(rowsOf('Recent decisions')).toEqual(['CNC-02 down from Dec 9, 2026, 6 AM, until further notice Option A · Keep the sequence Approved, not the recommendation Nov 14, 2026, 17:00']);
   });
 
   it('opens a disruption from its list, and the full list from "View all disruptions"', async () => {

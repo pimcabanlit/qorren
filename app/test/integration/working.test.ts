@@ -11,6 +11,7 @@ import { recordDisruption } from '../../src/planning/disruptions';
 import { getOrderImpact } from '../../src/planning/order-impact';
 import { getDisruption, getWhatIfOptions } from '../../src/planning/read';
 import { computeScenarios, createWhatIf, type ScenarioRunBody } from '../../src/planning/scenarios';
+import { getOptionTimeline } from '../../src/planning/timeline';
 import { getFigureWorking } from '../../src/planning/working';
 import { SAMPLE_PLANT_FILES } from '../../src/sample/files.generated';
 import type { DisruptionDetail } from '../../src/shared/planning';
@@ -118,6 +119,25 @@ describe.skipIf(!TIDB_URL)('show the working against TiDB', () => {
       [details[2].scenarios.find((s) => s.name === 'Option B · Earliest due date first')!.scenarioId],
     );
     expect(paused).toEqual({ paused_at: '2026-12-09 10:00', resumed_at: '2026-12-09 18:00' });
+  });
+
+  it('draws each option before and after from the stored schedule, with the pause and the late order', async () => {
+    const optionD = details[2].scenarios.find((s) => s.name === 'Option D · Move to other machines')!;
+    const d = (await getOptionTimeline(db.execute, optionD.scenarioId))!;
+    expect(d.isOriginal).toBe(false);
+    expect(d.days.map((x) => x.label)).toEqual(['Dec 9, 2026, 6 AM to 10 PM', 'Dec 10, 2026, 6 AM to 10 PM', 'Dec 11, 2026, 6 AM to 10 PM']);
+    expect(d.after!.map((r) => r.machine)).toEqual(['ASM-01', 'ASM-02', 'TST-01']);
+    expect(d.summary).toBe(`${optionD.kpis.find((k) => k.name === 'OPS_MOVED')!.value.replace('.0000', '')} operations move to another machine or time, and 1 operation pauses for the repair. Late: MO-1003 by 35 min.`);
+    expect(d.downtime).toEqual(['ASM-02 down Dec 9, 2026, 10 AM to 6 PM']);
+    expect(d.changes.find((c) => c.operation === 'MO-1003 op 10 (ASM)')?.note).toBe('Paused Dec 9, 2026, 10 AM to 6 PM for the repair; MO-1003 finishes 35 min late');
+    const original = details[2].scenarios.find((s) => s.type === 'DISRUPTION')!;
+    const o = (await getOptionTimeline(db.execute, original.scenarioId))!;
+    expect(o).toMatchObject({ isOriginal: true, after: null });
+    expect(o.summary).toBe("5 operations can't run as planned once the disruption is applied (outlined in red).");
+    // A what-if is drawn against the same original plan.
+    const whatIf = details[0].scenarios.find((s) => s.strategy === 'MANUAL')!;
+    expect((await getOptionTimeline(db.execute, whatIf.scenarioId))?.isOriginal).toBe(false);
+    expect(await getOptionTimeline(db.execute, 'no-such-scenario')).toBeNull();
   });
 
   it("shows MO-1002's working: short 7 HSG-200 because POL-3001 arrives 1,080 minutes later", async () => {

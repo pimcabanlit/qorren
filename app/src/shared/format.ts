@@ -34,6 +34,35 @@ export function formatPlantTime(utc: string | undefined, timeZone?: string): str
   return zone ? text : `${text} UTC`;
 }
 
+/** The parts of a stored UTC time in `zone`: `Dec 9, 2026` and `10 AM` (or `11:20 AM`). */
+function plainParts(utc: string, zone: string): { day: string; time: string } | null {
+  const ms = Date.parse(`${utc.slice(0, 19).replace(' ', 'T')}Z`);
+  if (Number.isNaN(ms)) return null;
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(ms));
+  const get = (type: Intl.DateTimeFormatPartTypes) => Number(parts.find((p) => p.type === type)?.value ?? '0');
+  const hour = get('hour');
+  const minute = get('minute');
+  const h12 = hour % 12 === 0 ? 12 : hour % 12;
+  const time = `${h12}${minute === 0 ? '' : `:${String(minute).padStart(2, '0')}`} ${hour < 12 ? 'AM' : 'PM'}`;
+  return { day: `${MONTHS[get('month') - 1]} ${get('day')}, ${get('year')}`, time };
+}
+
+/**
+ * A window of stored UTC times in plain words, in `timeZone`: `Dec 9, 2026, 10 AM to 6 PM` on one day,
+ * `Nov 16, 2026, 11:20 AM to Dec 8, 2026, 6 PM` across days, `from Dec 9, 2026, 10 AM, until further
+ * notice` with no end. Says UTC when the zone is unknown or not given.
+ */
+export function formatWindow(startUtc: string, endUtc: string | null, timeZone?: string): string {
+  const zone = timeZone && isTimeZone(timeZone) ? timeZone : undefined;
+  const suffix = zone ? '' : ' UTC';
+  const start = plainParts(startUtc, zone ?? 'UTC');
+  if (!start) return startUtc;
+  if (endUtc === null) return `from ${start.day}, ${start.time}${suffix}, until further notice`;
+  const end = plainParts(endUtc, zone ?? 'UTC');
+  if (!end) return `${start.day}, ${start.time}${suffix}`;
+  return end.day === start.day ? `${start.day}, ${start.time} to ${end.time}${suffix}` : `${start.day}, ${start.time} to ${end.day}, ${end.time}${suffix}`;
+}
+
 function isTimeZone(zone: string): boolean {
   try {
     new Intl.DateTimeFormat('en-US', { timeZone: zone });

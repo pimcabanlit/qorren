@@ -12,6 +12,7 @@ import { newId } from '../data/ids';
 import { sqlTime, toMinutes } from '../engine/time';
 import type { Effect, Minutes } from '../engine/types';
 import { DISRUPTION_TYPES, type DisruptionType, type RecordDisruptionRequest, type SaveResult } from '../shared/planning';
+import { formatWindow } from '../shared/format';
 import { createScenarioSet, type PushScenarioRun } from './scenarios';
 import { nowText, optText, parseId, parsePositiveQty, parseTime, parseWhole, text, timeText, type Row } from './values';
 
@@ -220,8 +221,9 @@ export async function readEffects(execute: Execute, disruptionIds: string[]): Pr
   const rows = await select<Row>(
     execute,
     'SELECT e.effect_id, e.disruption_id, e.effect_type, e.target_entity_id, e.delta_minutes, e.window_start, e.window_end, e.qty, e.location_id, e.new_priority, ' +
-      'pl.source_record_id AS pol_code, pi.item_code AS pol_item_code, eq.equipment_code, it.item_code, po.order_number ' +
+      'pl.source_record_id AS pol_code, pi.item_code AS pol_item_code, eq.equipment_code, it.item_code, po.order_number, p.timezone ' +
       'FROM disruption_effect e ' +
+      'LEFT JOIN operational_disruption d ON d.disruption_id = e.disruption_id LEFT JOIN core_plant p ON p.plant_id = d.plant_id ' +
       'LEFT JOIN core_purchase_order_line pl ON e.effect_type = ? AND pl.purchase_order_line_id = e.target_entity_id ' +
       'LEFT JOIN core_item pi ON pi.item_id = pl.item_id ' +
       'LEFT JOIN core_equipment eq ON e.effect_type = ? AND eq.equipment_id = e.target_entity_id ' +
@@ -254,11 +256,11 @@ function toStoredEffect(r: Row): StoredEffect | null {
       const start = toMinutesText(r.window_start);
       const end = r.window_end === null || r.window_end === undefined ? null : toMinutesText(r.window_end);
       const code = optText(r.equipment_code) ?? target;
-      const until = end === null ? 'until further notice' : `until ${timeText(r.window_end).slice(0, 16)} UTC`;
+      const window = formatWindow(timeText(r.window_start), end === null ? null : timeText(r.window_end), optText(r.timezone) ?? 'UTC');
       return {
         effectId,
         effect: { type: 'EQUIPMENT_UNAVAILABLE', equipmentId: target, start, end },
-        text: `${code} down from ${timeText(r.window_start).slice(0, 16)} UTC ${until}`,
+        text: `${code} down ${window}`,
       };
     }
     case 'QUALITY_BLOCK': {

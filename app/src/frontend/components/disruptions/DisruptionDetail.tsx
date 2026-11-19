@@ -49,6 +49,7 @@ import { DecisionSection } from './Decision';
 import { WhatIfModal } from './WhatIfModal';
 import { SectionNav, type NavGroup } from './SectionNav';
 import { FigureWorkingModal, OrderImpactModal } from './Working';
+import { TimelineModal } from './Timeline';
 import { End, HeadText, tableHead, WideTable } from '../table-head';
 
 /** The comparison's columns, in the order the ranking reads them. */
@@ -88,8 +89,9 @@ type Section = 'OVERVIEW' | 'AFFECTED' | 'OPTIONS' | 'SCENARIOS' | 'SIMILAR' | '
 const isWhatIf = (s: ScenarioCard) => s.strategy === 'MANUAL';
 
 /** What "show the working" has open: one figure of one option, or one affected order. */
-type WorkingOpen = { kind: 'FIGURE'; scenarioId: string; kpi: string } | { kind: 'ORDER'; orderId: string; orderNumber: string };
+type WorkingOpen = { kind: 'FIGURE'; scenarioId: string; kpi: string } | { kind: 'ORDER'; orderId: string; orderNumber: string } | { kind: 'TIMELINE'; scenarioId: string };
 type ShowFigure = (scenarioId: string, kpi: string) => void;
+type ShowTimeline = (scenarioId: string) => void;
 
 /** "Option B · Earliest due date first" → "B · Earliest due date first": the column is already called Option. */
 const optionName = (name: string) => name.replace(/^Option ([A-D]) · /, '$1 · ');
@@ -114,6 +116,7 @@ export const DisruptionDetailView = ({ disruptionId }: Props) => {
   const [newWhatIf, setNewWhatIf] = useState<string>();
   const [working, setWorking] = useState<WorkingOpen>();
   const showFigure: ShowFigure = (scenarioId, kpi) => setWorking({ kind: 'FIGURE', scenarioId, kpi });
+  const showTimeline: ShowTimeline = (scenarioId) => setWorking({ kind: 'TIMELINE', scenarioId });
 
   useEffect(() => {
     let cancelled = false;
@@ -259,9 +262,9 @@ export const DisruptionDetailView = ({ disruptionId }: Props) => {
                   <Text>
                     The original plan is the plan as it was scheduled, checked against the disruption. Options A to D are four ways to reschedule around it.
                   </Text>
-                  <Comparison scenarios={options} recommendedId={detail.recommendation?.scenarioId} onShow={showFigure} />
+                  <Comparison scenarios={options} recommendedId={detail.recommendation?.scenarioId} onShow={showFigure} onShowTimeline={showTimeline} />
                   <Text size="small" color="color.text.subtle">{`${RANKING_HINT} Your what-ifs are ranked with them, under Scenario analysis. The best figure among the feasible options is in bold.`}</Text>
-                  <Text size="small" color="color.text.subtle">{SHOW_FIGURE_HINT}</Text>
+                  <Text size="small" color="color.text.subtle">{`${SHOW_TIMELINE_HINT} ${SHOW_FIGURE_HINT}`}</Text>
                 </Stack>
                 {approved ? (
                   <Headline label="Approved" scenario={approved} original={original} note="The option the planner approved. Its follow-up actions are under Final approval." onShow={showFigure} />
@@ -295,6 +298,7 @@ export const DisruptionDetailView = ({ disruptionId }: Props) => {
                 canTry={canTry}
                 onTry={() => setWhatIfOpen(true)}
                 onShow={showFigure}
+                onShowTimeline={showTimeline}
                 zone={zone}
               />
             </Panel>
@@ -409,6 +413,7 @@ export const DisruptionDetailView = ({ disruptionId }: Props) => {
             }}
           />
         ) : null}
+        {working?.kind === 'TIMELINE' ? <TimelineModal scenarioId={working.scenarioId} onClose={() => setWorking(undefined)} /> : null}
         {working?.kind === 'FIGURE' ? <FigureWorkingModal scenarioId={working.scenarioId} kpi={working.kpi} onClose={() => setWorking(undefined)} /> : null}
         {working?.kind === 'ORDER' ? (
           <OrderImpactModal disruptionId={disruptionId} orderId={working.orderId} orderNumber={working.orderNumber} onClose={() => setWorking(undefined)} />
@@ -603,6 +608,18 @@ function problems(s: ScenarioCard): string {
 }
 
 export const SHOW_FIGURE_HINT = 'Select a figure to see every row it is worked out from, and check that they add up to it.';
+export const SHOW_TIMELINE_HINT = 'Select an option to see its schedule before and after, machine by machine.';
+
+const optionLink = xcss({ borderRadius: 'radius.small', ':hover': { backgroundColor: 'color.background.neutral.subtle.hovered', textDecoration: 'underline' } });
+
+/** An option's name: selecting it shows its schedule before and after. */
+const OptionNameCell = ({ name, isBold, onClick }: { name: string; isBold: boolean; onClick: () => void }) => (
+  <Pressable testId="qorren-timeline" xcss={optionLink} onClick={onClick}>
+    <Text color="color.link" weight={isBold ? 'bold' : 'medium'}>
+      {name}
+    </Text>
+  </Pressable>
+);
 
 /** Figures where the larger value is better; for the rest, smaller is better. Machine use is neither. */
 const HIGHER_IS_BETTER = new Set(['ON_TIME_RATE']);
@@ -659,7 +676,7 @@ const kpiHead = (columns: string[]) => columns.map((name) => ({ key: name, conte
 const RankBadge = ({ rank }: { rank: number | null }) => (rank === null ? null : <Badge appearance={rank === 1 ? 'primary' : 'default'}>{rank}</Badge>);
 
 /** The options side by side; the recommended one's row is highlighted (a what-if can outrank them all). */
-const Comparison = ({ scenarios, recommendedId, onShow }: { scenarios: ScenarioCard[]; recommendedId?: string; onShow: ShowFigure }) => {
+const Comparison = ({ scenarios, recommendedId, onShow, onShowTimeline }: { scenarios: ScenarioCard[]; recommendedId?: string; onShow: ShowFigure; onShowTimeline: ShowTimeline }) => {
   const best = bestValues(scenarios, KPI_COLUMNS);
   const recommended = scenarios.findIndex((s) => s.scenarioId === recommendedId);
   return (
@@ -677,7 +694,15 @@ const Comparison = ({ scenarios, recommendedId, onShow }: { scenarios: ScenarioC
         rows={scenarios.map((s) => ({
           key: s.scenarioId,
           cells: [
-            { key: 'option', content: <Text weight={s.scenarioId === recommendedId ? 'bold' : 'regular'}>{optionName(s.name)}</Text> },
+            {
+              key: 'option',
+              content:
+                s.state === 'COMPUTED' ? (
+                  <OptionNameCell name={optionName(s.name)} isBold={s.scenarioId === recommendedId} onClick={() => onShowTimeline(s.scenarioId)} />
+                ) : (
+                  <Text weight={s.scenarioId === recommendedId ? 'bold' : 'regular'}>{optionName(s.name)}</Text>
+                ),
+            },
             { key: 'rank', content: <RankBadge rank={s.rank} /> },
             { key: 'feasible', content: feasibility(s) },
             ...kpiCells(s, KPI_COLUMNS, onShow, best),
@@ -697,10 +722,11 @@ interface ScenarioAnalysisProps {
   canTry: boolean;
   onTry: () => void;
   onShow: ShowFigure;
+  onShowTimeline: ShowTimeline;
   zone: string;
 }
 
-const ScenarioAnalysis = ({ whatIfs, used, newWhatIf, feasibleCount, canTry, onTry, onShow, zone }: ScenarioAnalysisProps) => {
+const ScenarioAnalysis = ({ whatIfs, used, newWhatIf, feasibleCount, canTry, onTry, onShow, onShowTimeline, zone }: ScenarioAnalysisProps) => {
   const fresh = whatIfs.find((s) => s.scenarioId === newWhatIf);
   const whatIfBest = bestValues(whatIfs, WHAT_IF_KPI_COLUMNS);
   return (
@@ -748,7 +774,11 @@ const ScenarioAnalysis = ({ whatIfs, used, newWhatIf, feasibleCount, canTry, onT
                   content: (
                     <Stack space="space.050">
                       <Inline space="space.100" alignBlock="center">
-                        <Text weight={s.rank === 1 ? 'bold' : 'medium'}>{whatIfTitle(s)}</Text>
+                        {s.state === 'COMPUTED' ? (
+                          <OptionNameCell name={whatIfTitle(s)} isBold={s.rank === 1} onClick={() => onShowTimeline(s.scenarioId)} />
+                        ) : (
+                          <Text weight={s.rank === 1 ? 'bold' : 'medium'}>{whatIfTitle(s)}</Text>
+                        )}
                         {s.scenarioId === newWhatIf ? <Lozenge appearance="information" isBold>New</Lozenge> : null}
                       </Inline>
                       {s.changes.map((c) => (

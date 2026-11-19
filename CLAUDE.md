@@ -111,8 +111,9 @@ forge lint          # after every manifest change; needs the signed-in CLI, so C
   and writes them, the recommendation), `read.ts` (the Disruptions page's reads), `decisions.ts` (approve, modify,
   reject; the decisions shown), `actions.ts` (the actions drafted from an approved schedule),
   `confirm-actions.ts` (creating the confirmed Jira issues, and their status), `issue-panel.ts` (the panel's read),
-  `working.ts` (show the working for a figure: its stored rows, and the figure added up again as a check) and
-  `order-impact.ts` (show the working for an affected order, row by row). `shared/working.ts` is their contract.
+  `working.ts` (show the working for a figure: its stored rows, and the figure added up again as a check),
+  `order-impact.ts` (show the working for an affected order, row by row) and `timeline.ts` (an option's schedule
+  before and after, machine by machine). `shared/working.ts` and `shared/timeline.ts` are their contracts.
 - `app/src/atlassian/`: `client.ts` (Jira and Confluence calls as the user, errors, scope and admin checks) and
   `settings.ts` (the Jira project and Confluence space, in KVS). `app/src/jira/`: `setup.ts` (create or map the
   project and issue types) and `issues.ts` (create, find by the `qorren-link` property, link, status).
@@ -139,7 +140,7 @@ forge lint          # after every manifest change; needs the signed-in CLI, so C
   analysis, similar decisions, related work, the agent's work and, last, final approval, with tooltips on the basis of risk, feasibility and ranking; `Decision.tsx`, `ActionsModal.tsx`, and `Context.tsx` for
   similar decisions, related work and "Ask Rovo", `Agent.tsx` for the agent's checked summary and steps, also
   on the issue panel, and `Working.tsx` with `working-text.ts` for "show the working": every figure and affected
-  order opens the rows behind it), `components/admin/` the admin page's Get started steps (`GetStarted.tsx`), Jira and
+  order opens the rows behind it, and `Timeline.tsx`: an option's name opens its schedule before and after), `components/admin/` the admin page's Get started steps (`GetStarted.tsx`), Jira and
   Confluence steps and the agent test set (`AgentTestSet.tsx`), `issue-panel.tsx` the compact Jira issue panel, and
   `forms.ts` the form rules (a delay is entered in hours or minutes).
 - `app/src/rovo/`: the Qorren planner agent. `handlers.ts` (the Forge entry points: account from the context, the
@@ -158,7 +159,8 @@ forge lint          # after every manifest change; needs the signed-in CLI, so C
   panel and the admin page's agent test set with UI Kit stand-ins. `test/support/fake-atlassian.ts` is an in-memory Jira and Confluence for
   `test/jira-setup.test.ts`, `test/phase4-resolvers.test.ts` and `test/integration/decisions.test.ts`. The agent:
   `test/rovo-unit.test.ts`, `test/rovo-handlers.test.ts`, `test/numbers.test.ts` (the number check), `test/trace.test.ts` (where each number came from),
-  `test/agent-test-set.test.ts` (scoring and runs), `test/working.test.ts` (show the working: the figure rules against
+  `test/agent-test-set.test.ts` (scoring and runs), `test/timeline.test.ts` (before and after, laid out from the engine's breakdown result),
+  `test/working.test.ts` (show the working: the figure rules against
   the engine for 40 random disruptions, and the order working's parts), `test/integration/working.test.ts` (every
   figure of every option and what-if adds up to the stored one on TiDB, and MO-1002's working), `test/integration/agent.test.ts` (its actions on the sample
   plant) and `test/integration/agent-test-set.test.ts` (every test-set question answerable from the actions, and
