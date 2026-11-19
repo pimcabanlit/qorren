@@ -285,29 +285,26 @@ export const DisruptionDetailView = ({ disruptionId }: Props) => {
                     onShow={showFigure}
                   />
                 ) : null}
-                <Card testId="qorren-options">
-                  <Stack space="space.300">
-                    <Stack space="space.150">
-                      <Stack space="space.050">
-                        <Inline space="space.050" alignBlock="center">
-                          <Heading as="h2" size="small">
-                            Options side by side
-                          </Heading>
-                          <InfoTip text={RANKING_HINT} />
-                        </Inline>
-                        {/* In a Box, the paragraph drops the margin Jira gives one on its own. */}
-                        <Box>
-                          <Text>
-                            The original plan is the plan as it was scheduled, checked against the disruption. The four options below it are ways to reschedule around it.
-                          </Text>
-                        </Box>
-                      </Stack>
-                      <Comparison scenarios={options} recommendedId={detail.recommendation?.scenarioId} onShow={showFigure} onShowTimeline={showTimeline} />
-                      <Text size="small" color="color.text.subtle">{`${RANKING_HINT} Your what-ifs are ranked with them, under Custom Scenario. The best figure among the feasible options is in bold.`}</Text>
+                <Card tone="raised" testId="qorren-options">
+                  <Stack space="space.150">
+                    <Stack space="space.050">
+                      <Inline space="space.050" alignBlock="center">
+                        <Heading as="h2" size="small">
+                          Options side by side
+                        </Heading>
+                        <InfoTip text={RANKING_HINT} />
+                      </Inline>
+                      {/* In a Box, the paragraph drops the margin Jira gives one on its own. */}
+                      <Box>
+                        <Text>
+                          The original plan is the plan as it was scheduled, checked against the disruption. The four options below it are ways to reschedule around it.
+                        </Text>
+                      </Box>
                     </Stack>
-                    <Violations scenarios={options} />
+                    <Comparison scenarios={options} recommendedId={detail.recommendation?.scenarioId} onShow={showFigure} onShowTimeline={showTimeline} />
                   </Stack>
                 </Card>
+                <Violations scenarios={options} framed />
               </Stack>
             </Panel>
           ),
@@ -478,13 +475,13 @@ interface HeadlineProps {
   onShow: ShowFigure;
 }
 
-/** The engine's answer first: the recommended (or approved) option and what it changes against the original plan. Green, never Rovo's purple. */
+/** The engine's answer first: the recommended (or approved) option and what it changes against the original plan. A raised card, like the sections under it; its lozenge is green, never Rovo's purple. */
 const Headline = ({ label, scenario, original, note, description, onShow }: HeadlineProps) => {
   const kpis = new Map(scenario.kpis.map((k) => [k.name, k]));
   // An original plan that can't run keeps every start time, so its figures (nothing late) would mislead.
   const before = new Map((original?.feasible ? original.kpis : []).map((k) => [k.name, k]));
   return (
-    <Card tone="success" testId="qorren-headline">
+    <Card tone="raised" testId="qorren-headline">
       <Stack space="space.150">
         <Inline space="space.100" rowSpace="space.050" alignBlock="center" shouldWrap>
           <Lozenge appearance="success" isBold>
@@ -874,7 +871,8 @@ const FreshWhatIf = ({ scenario, feasibleCount }: { scenario: ScenarioCard; feas
   );
 };
 
-const Violations = ({ scenarios, initial }: { scenarios: ScenarioCard[]; initial?: string }) => {
+/** The validator's problems for one option or what-if at a time. Framed, they are a card of their own, as on Scenario Analysis. */
+const Violations = ({ scenarios, initial, framed = false }: { scenarios: ScenarioCard[]; initial?: string; framed?: boolean }) => {
   const withProblems = scenarios.filter((s) => s.state === 'COMPUTED' && s.violations.length > 0);
   const options: Option[] = withProblems.map((s) => ({ value: s.scenarioId, label: isWhatIf(s) ? whatIfTitle(s) : s.name }));
   const [chosen, setChosen] = useState<string | undefined>(initial);
@@ -883,11 +881,17 @@ const Violations = ({ scenarios, initial }: { scenarios: ScenarioCard[]; initial
   const total = scenario.errorCount + scenario.warningCount;
   const id = `qorren-violations-${isWhatIf(scenario) ? 'whatifs' : 'options'}`;
 
-  return (
+  const problems = (
     <Stack space="space.100">
-      <Heading as="h3" size="xsmall">
-        Problems the validator found
-      </Heading>
+      {framed ? (
+        <Heading as="h2" size="small">
+          Problems the validator found
+        </Heading>
+      ) : (
+        <Heading as="h3" size="xsmall">
+          Problems the validator found
+        </Heading>
+      )}
       <Label labelFor={id}>{isWhatIf(withProblems[0]) ? 'What-if' : 'Option'}</Label>
       <Select inputId={id} options={options} value={selected(options, scenario.scenarioId)} onChange={(o: Option | null) => setChosen(o?.value)} />
       <DynamicTable
@@ -910,5 +914,12 @@ const Violations = ({ scenarios, initial }: { scenarios: ScenarioCard[]; initial
       {total > scenario.violations.length ? <Text size="small">{`Showing ${scenario.violations.length} of ${total.toLocaleString('en-US')}, errors first.`}</Text> : null}
       <Text size="small" color="color.text.subtle">An error means the plan cannot run. A warning means it can, but something is off, such as stock below its safety level.</Text>
     </Stack>
+  );
+  return framed ? (
+    <Card tone="raised" testId="qorren-problems">
+      {problems}
+    </Card>
+  ) : (
+    problems
   );
 };

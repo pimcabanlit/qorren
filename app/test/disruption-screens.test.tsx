@@ -346,18 +346,25 @@ describe('the Disruptions page', () => {
     expect(optionsText.indexOf('Initial Insight')).toBeGreaterThan(-1);
     expect(optionsText.indexOf('Initial Insight')).toBeLessThan(optionsText.indexOf('Options side by side'));
     expect(optionsText.indexOf('Options side by side')).toBeLessThan(optionsText.indexOf('Problems the validator found'));
-    // Two cards, so the insight and the table don't read as one: the table and the problems sit in their own.
+    // Three cards, so the insight, the table and the problems don't read as one.
     const optionsCard = renderer.root.find((n) => n.props.testId === 'qorren-options' && is(n, 'Box'));
+    const problemsCard = renderer.root.find((n) => n.props.testId === 'qorren-problems' && is(n, 'Box'));
     expect(textOf(optionsCard)).toContain('Options side by side');
-    expect(textOf(optionsCard)).toContain('Problems the validator found');
+    expect(textOf(optionsCard)).not.toContain('Problems the validator found');
     expect(textOf(optionsCard)).not.toContain('Initial Insight');
     expect(textOf(headline)).not.toContain('Options side by side');
-    // A card's border is one xcss style: a list of styles shows no border in Jira.
-    for (const card of [headline, optionsCard]) {
+    expect(textOf(problemsCard)).toContain('Problems the validator found');
+    expect(textOf(problemsCard)).toContain('An error means the plan cannot run.');
+    expect(problemsCard.find((n) => is(n, 'Heading')).props).toMatchObject({ as: 'h2', size: 'small' });
+    // Jira's own card for all three: a soft shadow for the edge, one xcss style (Jira drops a list), and no
+    // green edge on the insight.
+    for (const card of [headline, optionsCard, problemsCard]) {
       expect(Array.isArray(card.props.xcss)).toBe(false);
-      expect(card.props.xcss).toMatchObject({ borderStyle: 'solid', borderWidth: 'border.width' });
+      expect(card.props.xcss).toEqual({ backgroundColor: 'elevation.surface.raised', boxShadow: 'elevation.shadow.raised', borderRadius: 'radius.large' });
     }
-    expect(headline.props.xcss).toMatchObject({ borderColor: 'color.border.success', borderInlineStartWidth: 'border.width.selected' });
+    // The ranking is explained in the heading's tooltip only, not again under the table.
+    expect(textOf(optionsCard)).not.toContain('Only feasible options are ranked');
+    expect(textOf(optionsCard)).not.toContain('The best figure among the feasible options is in bold.');
     // The heading and its description sit close together, in one tight stack.
     const intro = optionsCard.find((n) => is(n, 'Stack') && n.props.space === 'space.050' && textOf(n).includes('Options side by side'));
     expect(textOf(intro)).toContain('The original plan is the plan as it was scheduled');
@@ -600,7 +607,6 @@ describe('the Disruptions page', () => {
     expect(tips.some((t) => textOf(t).trim() === 'Feasible')).toBe(false);
     const info = renderer.root.find((n) => is(n, 'Icon') && n.props.glyph === 'info');
     expect(info.props.label).toMatch(/^Only feasible options are ranked\. Fewest late orders first/);
-    expect(all(renderer)).toContain('Only feasible options are ranked. Fewest late orders first');
     // Every figure's column explains itself.
     expect(tips.find((t) => textOf(t).trim() === 'Late orders')?.props.content).toBe('How many production orders finish after their due date.');
   });
