@@ -450,9 +450,18 @@ describe('the Disruptions page', () => {
     // Counts are badges beside the label.
     expect(menuLabels()).toEqual(['Case overview', 'Affected orders 1', 'Options 3', 'Scenario analysis 0', 'Similar decisions', 'Related work', "Agent's work", 'Final approval']);
     expect(menuRows().flatMap((r) => r.findAll((n) => is(n, 'Badge'))).map((n) => n.props.appearance)).toEqual(['default', 'default', 'default']);
-    for (const heading of ['What happened', 'Compare', 'Context', 'Decide']) {
-      expect(renderer.root.findAll((n) => is(n, 'Text') && n.props.size === 'small' && n.props.weight === 'bold' && textOf(n).trim() === heading)).toHaveLength(1);
-    }
+    // Groups are rows with a chevron, as in Jira's sidebar, and each section has its icon.
+    const groupRows = () => renderer.root.findAll((n) => is(n, 'Pressable') && n.props.testId === 'qorren-section-group');
+    expect(groupRows().map((n) => textOf(n).trim())).toEqual(['What happened', 'Compare', 'Context', 'Decide']);
+    expect(groupRows().map((n) => n.find((i) => is(i, 'Icon')).props.glyph)).toEqual(['chevron-down', 'chevron-down', 'chevron-down', 'chevron-down']);
+    expect(menuRows().map((r) => r.find((i) => is(i, 'Icon')).props.glyph)).toEqual(['overview', 'list-bulleted', 'table', 'flask', 'recent', 'link', 'ai-agent', 'check-circle']);
+    // Folding a group hides its sections; opening one of them from elsewhere unfolds it again.
+    await act(async () => groupRows()[3].props.onClick());
+    expect(groupRows()[3].find((i) => is(i, 'Icon')).props.glyph).toBe('chevron-right');
+    expect(menuLabels()).not.toContain('Final approval');
+    await act(async () => button(renderer, 'Review and approve').props.onClick());
+    expect(openedSection()).toBe('Final approval');
+    await openSection('Case overview');
     expect(openedSection()).toBe('Case overview');
     expect(renderer.root.findAll((n) => is(n, 'BreadcrumbsItem')).map((n) => n.props.text)).toEqual(['Qorren', 'Disruptions']);
     // The menu and the title share the top row: the header is drawn inside the menu's layout, above the open section.

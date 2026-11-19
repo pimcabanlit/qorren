@@ -196,6 +196,7 @@ export const DisruptionDetailView = ({ disruptionId }: Props) => {
       sections: [
         {
           key: 'OVERVIEW',
+          icon: 'overview',
           label: 'Case overview',
           content: (
             <Panel>
@@ -226,6 +227,7 @@ export const DisruptionDetailView = ({ disruptionId }: Props) => {
         },
         {
           key: 'AFFECTED',
+          icon: 'list-bulleted',
           label: 'Affected orders',
           count: detail.state === 'COMPUTED' ? detail.affectedOrders.length : undefined,
           content: (
@@ -241,6 +243,7 @@ export const DisruptionDetailView = ({ disruptionId }: Props) => {
       sections: [
         {
           key: 'OPTIONS',
+          icon: 'table',
           label: 'Options',
           count: options.length,
           content: (
@@ -279,6 +282,7 @@ export const DisruptionDetailView = ({ disruptionId }: Props) => {
         },
         {
           key: 'SCENARIOS',
+          icon: 'flask',
           label: 'Scenario analysis',
           count: whatIfs.length,
           content: (
@@ -303,6 +307,7 @@ export const DisruptionDetailView = ({ disruptionId }: Props) => {
       sections: [
         {
           key: 'SIMILAR',
+          icon: 'recent',
           label: 'Similar decisions',
           content: (
             <Panel>
@@ -312,6 +317,7 @@ export const DisruptionDetailView = ({ disruptionId }: Props) => {
         },
         {
           key: 'RELATED',
+          icon: 'link',
           label: 'Related work',
           content: (
             <Panel>
@@ -321,6 +327,7 @@ export const DisruptionDetailView = ({ disruptionId }: Props) => {
         },
         {
           key: 'AGENT',
+          icon: 'ai-agent',
           label: "Agent's work",
           content: (
             <Panel>
@@ -335,6 +342,7 @@ export const DisruptionDetailView = ({ disruptionId }: Props) => {
       sections: [
         {
           key: 'APPROVAL',
+          icon: 'check-circle',
           label: 'Final approval',
           content: (
             <Panel>
