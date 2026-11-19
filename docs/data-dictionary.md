@@ -1416,10 +1416,12 @@ and on TiDB every figure of every option and what-if of two disruptions adds up 
 
 **Before and after an option** (from 0.5.0; `app/src/planning/timeline.ts`). Selecting an option's (or
 what-if's) name draws its `schedule_operation` rows next to the original plan's, machine by machine, over
-three working days: back-to-back `core_work_calendar` shifts make one day, and nights and days off are left
-out, so each width is a share of the working time shown. The view starts on the working day of the first
+three working days, one per tab (`Dec 9 · 21 changes`): back-to-back `core_work_calendar` shifts make one
+day, nights and days off are left out, and each width is a share of that day's working time, so a job of
+half an hour is still wide enough for its order number. The view starts on the working day of the first
 thing that changes, or of the breakdown. It shows the machines where an operation moves, pauses, can't run
-as planned, or the machine is down (at most 8). Each job shows its order number: grey when unchanged, blue
+as planned, or the machine is down (at most 8), the same machines on every day. Each job shows its order
+number (a running piece of under about 3.5% of the day shows none, and the pause band says `1003 paused`): grey when unchanged, blue
 when the option moves it (another machine, start or end), teal when it pauses for a repair (`paused_at`,
 `resumed_at`), outlined in red when its order finishes late (`fact_order_delivery_risk`) or, in the
 original plan, when the engine marked it infeasible. A machine's `EQUIPMENT_UNAVAILABLE` window is a red

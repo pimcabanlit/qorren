@@ -78,6 +78,9 @@ export const FEASIBLE_HINT =
   'Feasible: the validator checked every operation and found nothing that breaks a hard rule. No machine runs two operations at once, no ' +
   "operation starts before the one it depends on, none runs on a machine that is down or can't do it, and none starts without its material.";
 
+/** The Rank column's hint: how options are ranked, and what feasible means (the column also says "Can't run"). */
+const RANK_COLUMN_HINT = `${RANKING_HINT} ${FEASIBLE_HINT}`;
+
 export const RISK_HINT =
   'Risk is the worst of three checks on the original plan. Material: high when the order runs short, medium when stock it uses falls below ' +
   'safety level. Capacity: high when an operation cannot be placed, medium or low when a machine it uses is over 90% or 75% busy. Delivery: high ' +
@@ -447,7 +450,8 @@ interface HeadlineProps {
 /** The engine's answer first: the recommended (or approved) option and what it changes against the original plan. Green, never Rovo's purple. */
 const Headline = ({ label, scenario, original, note, description, onShow }: HeadlineProps) => {
   const kpis = new Map(scenario.kpis.map((k) => [k.name, k]));
-  const before = new Map((original?.kpis ?? []).map((k) => [k.name, k]));
+  // An original plan that can't run keeps every start time, so its figures (nothing late) would mislead.
+  const before = new Map((original?.feasible ? original.kpis : []).map((k) => [k.name, k]));
   return (
     <Card tone="success" testId="qorren-headline">
       <Stack space="space.150">
@@ -581,21 +585,29 @@ const AffectedOrders = ({ detail, onShow }: { detail: DisruptionDetail; onShow: 
   );
 };
 
-function feasibility(s: ScenarioCard) {
+/**
+ * The Rank column: the option's place in the ranking, its decision, or "Can't run" when the validator found
+ * rules it breaks. A plan that can run but isn't ranked (the original plan) shows nothing.
+ */
+function rankCell(s: ScenarioCard) {
   if (s.state !== 'COMPUTED') return <StateLozenge state={s.state} />;
-  if (s.decision === 'APPROVED') return <Lozenge appearance="success" isBold>Approved</Lozenge>;
-  if (s.decision === 'REJECTED') return <Lozenge appearance="danger">Rejected</Lozenge>;
-  if (s.feasible) {
+  const decision =
+    s.decision === 'APPROVED' ? <Lozenge appearance="success" isBold>Approved</Lozenge> : s.decision === 'REJECTED' ? <Lozenge appearance="danger">Rejected</Lozenge> : null;
+  if (!s.feasible) {
     return (
-      <Tooltip content={FEASIBLE_HINT}>
-        <Lozenge appearance="success">Feasible</Lozenge>
-      </Tooltip>
+      <Inline space="space.050" alignBlock="center">
+        <Tooltip content={`It can't run: the validator found ${countText(s.errorCount, 'error')}, rules this plan breaks. They are listed under "Problems the validator found". Its figures are left out, because they would describe a plan that can't happen.`}>
+          <Lozenge appearance="danger">Can't run</Lozenge>
+        </Tooltip>
+        {decision}
+      </Inline>
     );
   }
   return (
-    <Tooltip content={`Infeasible: the validator found ${countText(s.errorCount, 'error')}, rules this plan breaks, so it cannot run. They are listed under "Problems the validator found".`}>
-      <Lozenge appearance="danger">Infeasible</Lozenge>
-    </Tooltip>
+    <Inline space="space.050" alignBlock="center">
+      <RankBadge rank={s.rank} />
+      {decision}
+    </Inline>
   );
 }
 
@@ -610,7 +622,13 @@ function problems(s: ScenarioCard): string {
 export const SHOW_FIGURE_HINT = 'Select a figure to see every row it is worked out from, and check that they add up to it.';
 export const SHOW_TIMELINE_HINT = 'Select an option to see its schedule before and after, machine by machine.';
 
-const optionLink = xcss({ borderRadius: 'radius.small', ':hover': { backgroundColor: 'color.background.neutral.subtle.hovered', textDecoration: 'underline' } });
+const optionLink = xcss({
+  backgroundColor: 'color.background.neutral.subtle',
+  borderRadius: 'radius.small',
+  textAlign: 'start',
+  paddingInline: 'space.0',
+  ':hover': { textDecoration: 'underline' },
+});
 
 /** An option's name: selecting it shows its schedule before and after. */
 const OptionNameCell = ({ name, isBold, onClick }: { name: string; isBold: boolean; onClick: () => void }) => (
@@ -665,7 +683,7 @@ const kpiCells = (s: ScenarioCard, columns: string[], onShow: ShowFigure, best: 
     const k = kpis.get(name);
     return {
       key: name,
-      content: k ? <FigureCell text={formatKpi(k.value, k.unit)} isBest={s.rank !== null && best.get(name) === Number(k.value)} onClick={() => onShow(s.scenarioId, name)} /> : '',
+      content: !s.feasible && s.state === 'COMPUTED' ? <End><Text color="color.text.subtlest">–</Text></End> : k ? <FigureCell text={formatKpi(k.value, k.unit)} isBest={s.rank !== null && best.get(name) === Number(k.value)} onClick={() => onShow(s.scenarioId, name)} /> : '',
     };
   });
 };
@@ -686,8 +704,7 @@ const Comparison = ({ scenarios, recommendedId, onShow, onShowTimeline }: { scen
         highlightedRowIndex={recommended >= 0 ? recommended : undefined}
         head={tableHead([
           { key: 'option', content: 'Option' },
-          { key: 'rank', content: <Hint label="Rank" hint={RANKING_HINT} /> },
-          { key: 'feasible', content: <Hint label="Feasible" hint={FEASIBLE_HINT} /> },
+          { key: 'rank', content: <Hint label="Rank" hint={RANK_COLUMN_HINT} /> },
           ...kpiHead(KPI_COLUMNS),
           { key: 'problems', content: 'Problems' },
         ])}
@@ -703,8 +720,7 @@ const Comparison = ({ scenarios, recommendedId, onShow, onShowTimeline }: { scen
                   <Text weight={s.scenarioId === recommendedId ? 'bold' : 'regular'}>{optionName(s.name)}</Text>
                 ),
             },
-            { key: 'rank', content: <RankBadge rank={s.rank} /> },
-            { key: 'feasible', content: feasibility(s) },
+            { key: 'rank', content: rankCell(s) },
             ...kpiCells(s, KPI_COLUMNS, onShow, best),
             { key: 'problems', content: problems(s) },
           ],
@@ -761,8 +777,7 @@ const ScenarioAnalysis = ({ whatIfs, used, newWhatIf, feasibleCount, canTry, onT
             head={tableHead([
                 { key: 'whatif', content: 'What-if' },
                 { key: 'made', content: 'Made' },
-                { key: 'rank', content: <Hint label="Rank" hint={RANKING_HINT} /> },
-                { key: 'feasible', content: <Hint label="Feasible" hint={FEASIBLE_HINT} /> },
+                { key: 'rank', content: <Hint label="Rank" hint={RANK_COLUMN_HINT} /> },
                 ...kpiHead(WHAT_IF_KPI_COLUMNS),
                 { key: 'problems', content: 'Problems' },
               ])}
@@ -790,8 +805,7 @@ const ScenarioAnalysis = ({ whatIfs, used, newWhatIf, feasibleCount, canTry, onT
                   ),
                 },
                 { key: 'made', content: formatPlantTime(s.createdAt, zone) },
-                { key: 'rank', content: <RankBadge rank={s.rank} /> },
-                { key: 'feasible', content: feasibility(s) },
+                { key: 'rank', content: rankCell(s) },
                 ...kpiCells(s, WHAT_IF_KPI_COLUMNS, onShow, whatIfBest),
                 { key: 'problems', content: problems(s) },
               ],

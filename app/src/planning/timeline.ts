@@ -26,10 +26,10 @@ import { optText, optTimeText, parseId, text, timeText, type Row } from './value
 /** More rows than this in one plan, and the view is not drawn. */
 const READ_CAP = 5_000;
 /**
- * A bar narrower than this share of the view (percent) shows no label, so no order number is cut off.
- * In Jira's x-large modal the track is about 830 px wide, and a four-digit label needs about 36 px.
+ * A bar narrower than this share of its day (percent) shows no label, so no order number is cut off. In
+ * Jira's x-large modal one day's track is about 850 px wide, and a four-digit label needs about 28 px.
  */
-const LABEL_MIN_PERCENT = 4.5;
+const LABEL_MIN_PERCENT = 3.5;
 
 export interface TimelineOp {
   /** The order and its routing step, the same in both plans. */
@@ -112,18 +112,11 @@ export function buildTimeline(input: TimelineInput): OptionTimeline {
   const focus = focusTimes.length > 0 ? Math.min(...focusTimes) : toMinutes(input.planningStart);
   const first = Math.max(0, blocksAll.findIndex((b) => b[1] > focus));
   const blocks = blocksAll.slice(first, first + TIMELINE_DAYS);
-  const total = blocks.reduce((sum, [a, b]) => sum + (b - a), 0);
 
-  /** Working minutes shown before `t`. */
-  const pos = (t: Minutes) => blocks.reduce((sum, [a, b]) => sum + Math.max(0, Math.min(t, b) - a), 0);
-  const pct = (x: number) => `${total > 0 ? ((x / total) * 100).toFixed(3) : '0.000'}%`;
-  const inView = (s: Minutes, e: Minutes) => total > 0 && pos(e) - pos(s) > 0;
-
-  const downOf = (machine: string) =>
-    input.down
-      .filter((d) => d.machine === machine)
-      .map((d) => ({ start: toMinutes(d.start), end: d.end === null ? horizonEnd : toMinutes(d.end) }))
-      .filter((d) => inView(d.start, d.end));
+  /** Working minutes of `within` before `t`. */
+  const posIn = (within: Block[], t: Minutes) => within.reduce((sum, [a, b]) => sum + Math.max(0, Math.min(t, b) - a), 0);
+  const inBlocks = (within: Block[], s: Minutes, e: Minutes) => posIn(within, e) - posIn(within, s) > 0;
+  const inView = (s: Minutes, e: Minutes) => inBlocks(blocks, s, e);
 
   // The machines to show: where something changes, clashes or breaks down within the days shown.
   const wanted = new Set<string>();
@@ -137,7 +130,11 @@ export function buildTimeline(input: TimelineInput): OptionTimeline {
   const machines = [...wanted].sort();
   const shown = machines.slice(0, TIMELINE_MACHINES);
 
-  function row(machine: string, ops: TimelineOp[], stateFor: (o: TimelineOp) => TimelineBarState, withLate: boolean): TimelineRow {
+  /** One machine's row on one working day: each width is a share of that day's working time. */
+  function row(day: Block, machine: string, ops: TimelineOp[], stateFor: (o: TimelineOp) => TimelineBarState, withLate: boolean): TimelineRow {
+    const total = day[1] - day[0];
+    const pos = (t: Minutes) => posIn([day], t);
+    const pct = (x: number) => `${total > 0 ? ((x / total) * 100).toFixed(3) : '0.000'}%`;
     const pieces: Array<{ a: number; b: number; seg: (w: string, width: number) => TimelineSegment }> = [];
     for (const o of ops) {
       if (!o.placed || o.machine !== machine) continue;
@@ -150,7 +147,7 @@ export function buildTimeline(input: TimelineInput): OptionTimeline {
         pieces.push({
           a: pos(from),
           b: pos(to),
-          seg: (w, width) => (running ? { kind: 'BAR', width: w, bar, showLabel: (width / total) * 100 >= LABEL_MIN_PERCENT } : { kind: 'PAUSE', width: w }),
+          seg: (w, width) => (running ? { kind: 'BAR', width: w, bar, showLabel: (width / total) * 100 >= LABEL_MIN_PERCENT } : { kind: 'PAUSE', width: w, label: bar.label }),
         });
       }
     }
@@ -166,7 +163,10 @@ export function buildTimeline(input: TimelineInput): OptionTimeline {
     }
     if (cursor < total) segments.push({ kind: 'GAP', width: pct(total - cursor) });
 
-    const windows = downOf(machine);
+    const windows = input.down
+      .filter((d) => d.machine === machine)
+      .map((d) => ({ start: toMinutes(d.start), end: d.end === null ? horizonEnd : toMinutes(d.end) }))
+      .filter((d) => inBlocks([day], d.start, d.end));
     let down: TimelineSegment[] | null = null;
     if (windows.length > 0) {
       down = [];
@@ -184,12 +184,19 @@ export function buildTimeline(input: TimelineInput): OptionTimeline {
     return { machine, segments, down };
   }
 
-  const before = shown.map((m) => row(m, input.original, (o) => (o.status === 'INFEASIBLE' ? 'CLASH' : 'SAME'), false));
-  const after = input.option ? shown.map((m) => row(m, input.option!, (o) => optionStates.get(o.key) ?? 'SAME', true)) : null;
-
   const shownSet = new Set(shown);
-  const changesOutside = changed.filter((o) => !(o.machine && shownSet.has(o.machine) && inView(toMinutes(o.start), toMinutes(o.end)))).length;
-  const days: TimelineDay[] = blocks.map(([a, b]) => ({ label: formatWindow(timeOf(a), timeOf(b), zone), width: pct(b - a) }));
+  const onShown = (o: TimelineOp, within: Block[]) => Boolean(o.machine && shownSet.has(o.machine) && inBlocks(within, toMinutes(o.start), toMinutes(o.end)));
+  const changesOutside = changed.filter((o) => !onShown(o, blocks)).length;
+  const days: TimelineDay[] = blocks.map((day) => {
+    const label = formatWindow(timeOf(day[0]), timeOf(day[1]), zone);
+    return {
+      label,
+      tab: label.slice(0, label.indexOf(',')),
+      before: shown.map((m) => row(day, m, input.original, (o) => (o.status === 'INFEASIBLE' ? 'CLASH' : 'SAME'), false)),
+      after: input.option ? shown.map((m) => row(day, m, input.option!, (o) => optionStates.get(o.key) ?? 'SAME', true)) : null,
+      changed: changed.filter((o) => onShown(o, [day])).length,
+    };
+  });
 
   let summary: string;
   if (input.option) {
@@ -225,8 +232,7 @@ export function buildTimeline(input: TimelineInput): OptionTimeline {
     isOriginal: input.isOriginal,
     timezone: zone,
     days,
-    before,
-    after,
+    machines: shown,
     summary,
     downtime: input.down.map((d) => `${d.machine} down ${formatWindow(d.start, d.end, zone)}`),
     changes: listed.slice(0, TIMELINE_CHANGES),

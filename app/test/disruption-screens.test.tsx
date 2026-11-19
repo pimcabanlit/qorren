@@ -335,20 +335,22 @@ describe('the Disruptions page', () => {
     expect(textOf(headline)).not.toContain('Recommended');
     expect(textOf(headline)).toContain('Option B · Earliest due date first');
     expect(textOf(headline)).toContain('Ranked 1 of 2 feasible options');
-    expect(textOf(headline).replace(/\s+/g, ' ')).toContain('Late orders 0 Original plan: 1');
+    // The original plan can't run, so the insight doesn't hold its figures up as a baseline.
+    expect(textOf(headline).replace(/\s+/g, ' ')).toContain('Late orders 0');
+    expect(textOf(headline)).not.toContain('Original plan:');
     const optionsText = all(renderer);
     expect(optionsText.indexOf('Initial Insight')).toBeGreaterThan(optionsText.indexOf('The best figure among the feasible options is in bold.'));
     expect(optionsText.indexOf('Initial Insight')).toBeLessThan(optionsText.indexOf('Problems the validator found'));
     const text = all(renderer);
     expect(text).not.toContain('Working out the options');
-    // B's row: rank 1, feasible, 100% on time, 0 lateness, 2 moved, 1,920 minutes shifted.
+    // B's row: rank 1, 100% on time, 0 lateness, 2 moved, 1,920 minutes shifted.
     const rowB = renderer.root.find((n) => is(n, 'row') && textOf(n).includes('B · Earliest due date first'));
-    expect(textOf(rowB).replace(/\s+/g, ' ')).toBe('B · Earliest due date first 1 Feasible 0 0 min 0 2 1,920 min 100% 41.3% 0 min None');
+    expect(textOf(rowB).replace(/\s+/g, ' ')).toBe('B · Earliest due date first 1 0 0 min 0 2 1,920 min 100% 41.3% 0 min None');
     const rowA = renderer.root.find((n) => is(n, 'row') && textOf(n).includes('A · Keep the sequence'));
     expect(textOf(rowA)).toContain('960 min');
     expect(textOf(rowA)).toContain('50%');
     // The original plan is not ranked and its problems are listed, errors first.
-    expect(text).toContain('Infeasible');
+    expect(text).toContain("Original plan Can't run");
     expect(text).toContain('1 error, 1 warning');
     expect(text).toContain('MO-1002 op 10 needs 7 HSG-200');
     await openSection('Affected orders');
@@ -513,13 +515,13 @@ describe('the Disruptions page', () => {
     expect(tips.find((t) => textOf(t).trim() === 'Risk')?.props.content).toMatch(/^Risk is the worst of three checks on the original plan\. Material: high when the order runs short/);
   });
 
-  it('explains feasibility and the ranking on hover, and says the same in words', async () => {
+  it("says which plans can't run in the Rank column, leaves their figures out, and explains the ranking on hover", async () => {
     await open(COMPUTED);
+    expect(rowsOf('Options side by side')[0]).toMatch(/^Original plan Can't run – – – – – – – – 1 error, 1 warning$/);
     const tips = renderer.root.findAll((n) => is(n, 'Tooltip'));
-    const feasible = tips.find((t) => textOf(t).trim() === 'Feasible' && t.findAll((n) => is(n, 'Lozenge')).length > 0);
-    expect(feasible?.props.content).toMatch(/^Feasible: the validator checked every operation/);
-    const infeasible = tips.find((t) => textOf(t).trim() === 'Infeasible');
-    expect(infeasible?.props.content).toMatch(/^Infeasible: the validator found 1 error,/);
+    expect(tips.find((t) => textOf(t).trim() === "Can't run")?.props.content).toMatch(/^It can't run: the validator found 1 error,/);
+    expect(tips.find((t) => textOf(t).trim() === 'Rank')?.props.content).toMatch(/^Only feasible options are ranked\. Fewest late orders first.* Feasible: the validator checked every operation/);
+    expect(tips.some((t) => textOf(t).trim() === 'Feasible')).toBe(false);
     const info = renderer.root.find((n) => is(n, 'Icon') && n.props.glyph === 'info');
     expect(info.props.label).toMatch(/^Only feasible options are ranked\. Fewest late orders first/);
     expect(all(renderer)).toContain('Only feasible options are ranked. Fewest late orders first');
@@ -542,8 +544,8 @@ describe('the Disruptions page', () => {
     expect(rowsOf('Options side by side').map((r) => r.split(' · ')[0].split(' ')[0])).toEqual(['Original', 'B', 'A']);
     const whatIfs = rowsOf('What-ifs, newest first');
     expect(whatIfs).toHaveLength(2);
-    expect(whatIfs[0]).toBe('What-if 2 MO-1002 op 10 (ASM) on CNC-01 Nov 15, 2026, 19:00 Infeasible 1 error');
-    expect(whatIfs[1]).toMatch(/^What-if 1 MO-1001 op 10 \(ASM\) on ASM-02 Nov 15, 2026, 18:00 3 Feasible 2 4,780 min 0 57 None$/);
+    expect(whatIfs[0]).toBe("What-if 2 MO-1002 op 10 (ASM) on CNC-01 Nov 15, 2026, 19:00 Can't run – – – – 1 error");
+    expect(whatIfs[1]).toMatch(/^What-if 1 MO-1001 op 10 \(ASM\) on ASM-02 Nov 15, 2026, 18:00 3 2 4,780 min 0 57 None$/);
     expect(menuLabels()).toContain('Scenario analysis 2');
     // Nothing is new until the planner makes a what-if on this screen.
     expect(renderer.root.findAll((n) => is(n, 'Lozenge') && textOf(n).trim() === 'New')).toHaveLength(0);
@@ -659,9 +661,9 @@ describe('show the working', () => {
     handlers.getFigureWorking = () => FIGURE;
     await open(COMPUTED);
     expect(all(renderer)).toContain('Select a figure to see every row it is worked out from');
-    await act(async () => inRow(renderer, 'Original plan', '120 min').props.onClick());
+    await act(async () => inRow(renderer, 'Keep the sequence', '120 min').props.onClick());
     await flush();
-    expect(calls.find((c) => c.name === 'getFigureWorking')?.payload).toEqual({ scenarioId: 's0', kpi: 'TOTAL_LATENESS' });
+    expect(calls.find((c) => c.name === 'getFigureWorking')?.payload).toEqual({ scenarioId: 'sA', kpi: 'TOTAL_LATENESS' });
     const modal = renderer.root.find((n) => is(n, 'Modal'));
     const text = textOf(modal);
     expect(text).toContain('How total lateness is worked out for Original plan');
@@ -680,23 +682,30 @@ describe('show the working', () => {
       scenarioName: 'Original plan',
       isOriginal: true,
       timezone: 'UTC',
-      days: [{ label: 'Dec 9, 2026, 6 AM to 10 PM', width: '100.000%' }],
-      before: [
+      machines: ['ASM-02'],
+      days: [
         {
-          machine: 'ASM-02',
-          segments: [
-            { kind: 'BAR', width: '20.000%', bar: bar('1014', 'SAME'), showLabel: true },
-            { kind: 'BAR', width: '30.000%', bar: bar('1003', 'CLASH'), showLabel: true },
-            { kind: 'GAP', width: '50.000%' },
+          label: 'Dec 9, 2026, 6 AM to 10 PM',
+          tab: 'Dec 9',
+          changed: 0,
+          before: [
+            {
+              machine: 'ASM-02',
+              segments: [
+                { kind: 'BAR', width: '20.000%', bar: bar('1014', 'SAME'), showLabel: true },
+                { kind: 'BAR', width: '30.000%', bar: bar('1003', 'CLASH'), showLabel: true },
+                { kind: 'GAP', width: '50.000%' },
+              ],
+              down: [
+                { kind: 'GAP', width: '25.000%' },
+                { kind: 'DOWN', width: '50.000%' },
+                { kind: 'GAP', width: '25.000%' },
+              ],
+            },
           ],
-          down: [
-            { kind: 'GAP', width: '25.000%' },
-            { kind: 'DOWN', width: '50.000%' },
-            { kind: 'GAP', width: '25.000%' },
-          ],
+          after: null,
         },
       ],
-      after: null,
       summary: "1 operation can't run as planned once the disruption is applied (outlined in red).",
       downtime: ['ASM-02 down Dec 9, 2026, 10 AM to 6 PM'],
       changes: [],
@@ -726,7 +735,7 @@ describe('show the working', () => {
   it('says so plainly when the rows do not add up to the figure shown', async () => {
     handlers.getFigureWorking = () => ({ ...FIGURE, check: { ...FIGURE.check, recomputed: '180.0000' } });
     await open(COMPUTED);
-    await act(async () => inRow(renderer, 'Original plan', '120 min').props.onClick());
+    await act(async () => inRow(renderer, 'Keep the sequence', '120 min').props.onClick());
     await flush();
     const text = all(renderer);
     expect(text).toContain('Does not match the figure shown');
