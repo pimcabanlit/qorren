@@ -10,8 +10,9 @@
 // position, so the menu and each section get a height (pinnedHeight) and scroll on their own. A section
 // opens at its top, and keeps where it was scrolled to when the planner comes back to it.
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Badge, Box, Button, Icon, Inline, Pressable, Stack, Text, xcss } from '@forge/react';
+import { pageHeight, pinnedHeight, windowSize } from './pinned-height';
 
 export type NavIcon = React.ComponentProps<typeof Icon>['glyph'];
 
@@ -30,24 +31,12 @@ export interface NavGroup<K extends string> {
   sections: Array<NavSection<K>>;
 }
 
-/**
- * How tall the menu and the column beside it may be, so that Jira's page doesn't scroll and they stay put.
- * UI Kit allows no sticky position and drops vh and calc(), and its code can't read the window's height,
- * so this is worked out from the screen's: less the browser's own bars, Jira's top bar and the breadcrumbs.
- * Too tall and the page scrolls a little before they stop; too short and there is space under them.
- */
-const BROWSER_BARS = 150;
-/** Jira's top bar (48px) and the breadcrumbs with the space under them (48px). */
-const ABOVE_MENU = 96;
 /** The title and actions (32px) and the space under them (16px), above the open section. */
 const HEADER = 48;
+/** How often the window's size is read again, so going full screen or resizing the window is followed. */
+const RESIZE_CHECK_MS = 1000;
 
-/** The screen's height without the operating system's own bars, where the UI Kit runtime has it; 0 if not. */
-const screenHeight = () => (globalThis as { screen?: { availHeight?: number } }).screen?.availHeight ?? 0;
-
-export function pinnedHeight(available: number): number {
-  return Math.max(360, (available > 0 ? available - BROWSER_BARS : 700) - ABOVE_MENU);
-}
+const currentHeight = () => pinnedHeight(pageHeight(windowSize()));
 
 const menu = (height: number) =>
   xcss({
@@ -93,7 +82,15 @@ interface Props<K extends string> {
 
 export function SectionNav<K extends string>({ groups, selected, onSelect, header }: Props<K>) {
   const [open, setOpen] = useState(true);
-  const [height] = useState(() => pinnedHeight(screenHeight()));
+  const [height, setHeight] = useState(currentHeight);
+  // Follow the window: going full screen, leaving it, or resizing the window changes the space there is.
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const next = currentHeight();
+      setHeight((was) => (was === next ? was : next));
+    }, RESIZE_CHECK_MS);
+    return () => clearInterval(timer);
+  }, []);
   const [visited, setVisited] = useState<ReadonlySet<K>>(() => new Set([selected]));
   const [folded, setFolded] = useState<ReadonlySet<string>>(() => new Set());
   const [shown, setShown] = useState(selected);

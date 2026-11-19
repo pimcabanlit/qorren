@@ -135,7 +135,7 @@ forge lint          # after every manifest change; needs the signed-in CLI, so C
   a number, `WideTable` lets a table with many columns scroll sideways rather than squeeze its column names);
   `components/disruptions/` is the Disruptions page (`Disruptions.tsx` the list with its filters and the record dialog
   hook, `RecordDisruption.tsx` the "Record disruption" dialog, `DisruptionDetail.tsx` one disruption: breadcrumbs, then
-  a side menu in the style of Jira's sidebar (`SectionNav.tsx`: groups that fold under a chevron, an icon per section, count badges; it, the title and the actions stay put while the section scrolls) from the top left, with the title and actions beside it (on Disruption Issue the actions alone), in four groups: Overview (Disruption Issue:
+  a side menu in the style of Jira's sidebar (`SectionNav.tsx`: groups that fold under a chevron, an icon per section, count badges; it, the title and the actions stay put while the section scrolls; `pinned-height.ts` sizes them from the window, full screen included) from the top left, with the title and actions beside it (on Disruption Issue the actions alone), in four groups: Overview (Disruption Issue:
   what happened, its type, when recorded, its Jira work item, as boxes like Jira's summary page, `SummaryBoxes` in `page.tsx`, then
   `Steps.tsx`, the three illustrated steps from disruption to decision, with SVGs in `frontend/assets/`; Affected orders), Analyze
   (Scenario Analysis, with the recommended option's "Initial Insight" card above the table; Custom Scenario, the what-ifs),
@@ -156,7 +156,7 @@ forge lint          # after every manifest change; needs the signed-in CLI, so C
   `app/src/planning/similar.ts`: similar past decisions, scored in code.
 - `app/test/`: Vitest. `test/support/data-dictionary.ts` reads `docs/data-dictionary.md` for the schema test.
   `test/engine/` tests the engine; `test/support/worked-example.ts` and `sample-model.ts` build its plants.
-  `test/routing.test.ts` tests the routes against manifest.yml's sidebar. `test/disruption-screens.test.tsx` renders the
+  `test/routing.test.ts` tests the routes against manifest.yml's sidebar. `test/pinned-height.test.ts` tests the menu's height in a window, maximised and full screen. `test/disruption-screens.test.tsx` renders the
   Overview, the Disruptions page, the plant pages, the decision and actions screens, the admin page's Get started steps and the issue
   panel and the admin page's agent test set with UI Kit stand-ins. `test/support/fake-atlassian.ts` is an in-memory Jira and Confluence for
   `test/jira-setup.test.ts`, `test/phase4-resolvers.test.ts` and `test/integration/decisions.test.ts`. The agent:
