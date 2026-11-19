@@ -329,7 +329,7 @@ describe("an order's working", () => {
 describe('the check line on the screen', () => {
   const figure = (kpi: string, unit: string, shown: string, recomputed: string | null, part: string | null = null, whole: string | null = null): FigureWorking => ({
     scenarioId: 's',
-    scenarioName: 'Option B · Earliest due date first',
+    scenarioName: 'Earliest due date first',
     timezone: 'UTC',
     kpi,
     unit,

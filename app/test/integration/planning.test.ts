@@ -126,10 +126,10 @@ describe.skipIf(!TIDB_URL)('scenario runs against TiDB', () => {
     expect(d.state).toBe('COMPUTED');
     expect(d.scenarios.map((s) => [s.name, s.feasible, s.rank])).toEqual([
       ['Original plan', false, null],
-      ['Option B · Earliest due date first', true, 1],
-      ['Option C · Highest priority first', true, 2],
-      ['Option A · Keep the sequence', true, 3],
-      ['Option D · Move to other machines', true, 4],
+      ['Earliest due date first', true, 1],
+      ['Highest priority first', true, 2],
+      ['Keep the sequence', true, 3],
+      ['Move to other machines', true, 4],
     ]);
     const disrupted = d.scenarios[0];
     expect(disrupted.errorCount).toBe(1);
@@ -138,13 +138,13 @@ describe.skipIf(!TIDB_URL)('scenario runs against TiDB', () => {
     expect(d.affectedOrders.map((o) => [o.orderNumber, o.risk])).toEqual([['MO-1002', 'HIGH']]);
     // The list says the same in one row: the recommended option, how many orders are affected, and in total.
     const list = await listDisruptions(db.execute, now);
-    expect(list.disruptions.map((x) => [x.state, x.recommended, x.approved, x.affectedOrders])).toEqual([['COMPUTED', 'Option B · Earliest due date first', null, d.affectedOrders.length]]);
+    expect(list.disruptions.map((x) => [x.state, x.recommended, x.approved, x.affectedOrders])).toEqual([['COMPUTED', 'Earliest due date first', null, d.affectedOrders.length]]);
     expect(list.ordersAtRisk).toBe(d.affectedOrders.length);
     expect(list.plants.map((p) => p.timezone)).toEqual([d.timezone]);
-    expect(kpi(d, 'Option A · Keep the sequence', 'TOTAL_LATENESS')).toBe('120');
-    expect(kpi(d, 'Option B · Earliest due date first', 'LATE_ORDERS')).toBe('0');
+    expect(kpi(d, 'Keep the sequence', 'TOTAL_LATENESS')).toBe('120');
+    expect(kpi(d, 'Earliest due date first', 'LATE_ORDERS')).toBe('0');
     expect(d.recommendation?.scenarioId).toBe(d.scenarios[1].scenarioId);
-    expect(d.recommendation?.description).toMatch(/^Option B · Earliest due date first is the best feasible option: 0 late orders/);
+    expect(d.recommendation?.description).toMatch(/^Earliest due date first is the best feasible option: 0 late orders/);
     // The original plan keeps every start, so its KPIs look fine: the text says what breaks instead.
     expect(d.recommendation?.description).toMatch(/Keeping the original plan is not an option: it can't run, because 1 material shortage stops work from starting\. It would also leave 1 component below safety stock\./);
     expect(await count('schedule_recommendation', "status = 'PROPOSED'")).toBe(1);
@@ -161,12 +161,12 @@ describe.skipIf(!TIDB_URL)('scenario runs against TiDB', () => {
       [b.scenarioId, 'B · Earliest due date first'],
     ];
     const rec = await db.rows<{ description: string }>("SELECT description FROM schedule_recommendation WHERE scenario_id = ? AND status = 'PROPOSED'", [b.scenarioId]);
-    const oldText = rec[0].description.replace(/^Option B · /, 'B · ').replace('The original plan', 'The disrupted plan');
+    const oldText = rec[0].description.replace(/^/, 'B · ').replace('The original plan', 'The disrupted plan');
     try {
       for (const [sid, name] of oldNames) await db.execute('UPDATE schedule_scenario SET scenario_name = ? WHERE scenario_id = ?', [name, sid]);
       await db.execute("UPDATE schedule_recommendation SET description = ? WHERE scenario_id = ? AND status = 'PROPOSED'", [oldText, b.scenarioId]);
       const d = (await getDisruption(db.execute, disruptionId, now))!;
-      expect(d.scenarios.slice(0, 2).map((s) => s.name)).toEqual(['Original plan', 'Option B · Earliest due date first']);
+      expect(d.scenarios.slice(0, 2).map((s) => s.name)).toEqual(['Original plan', 'Earliest due date first']);
       expect(d.recommendation?.description).toBe(before.recommendation?.description);
     } finally {
       await db.execute('UPDATE schedule_scenario SET scenario_name = ? WHERE scenario_id = ?', [original.name, original.scenarioId]);

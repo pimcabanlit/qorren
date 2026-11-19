@@ -8,9 +8,9 @@ import { figureLabel } from '../src/shared/format';
 import { checkNumbers } from '../src/rovo/numbers';
 import { allowedFromRows, evidenceStep } from '../src/rovo/steps';
 
-const B = 'Option B · Earliest due date first';
-const C = 'Option C · Highest priority first';
-const A = 'Option A · Keep the sequence';
+const B = 'Earliest due date first';
+const C = 'Highest priority first';
+const A = 'Keep the sequence';
 const ORIGINAL = 'Original plan';
 
 const kpis = (about: string, run: string, late: number, lateness: number, breach: number, moved: number, rank: number | null) => [
@@ -36,7 +36,7 @@ const brief = (stepId: string, createdAt: string): EvidenceStep => ({
     ...kpis(A, '2513d6c9-0000', 1, 120, 2, 1, 3),
   ],
   numbers: ['1080', '1', '7', '5', '0', '8', '2', '3', '120', '10'],
-  resultSummary: 'Brief for POL-3001 (HSG-200) 1,080 minutes late: 1 affected order, 10 feasible options, recommended B · Earliest due date first.',
+  resultSummary: 'Brief for POL-3001 (HSG-200) 1,080 minutes late: 1 affected order, 10 feasible options, recommended Earliest due date first.',
   inputSummary: null,
 });
 

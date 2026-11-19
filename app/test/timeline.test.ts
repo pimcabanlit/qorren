@@ -52,7 +52,7 @@ const rowOf = (rows: TimelineRow[], machine: string) => rows.find((r) => r.machi
 
 describe('before and after', () => {
   const optionD = computeScenario(model, { kind: 'ALTERNATIVE', strategy: 'REASSIGN_EQUIPMENT', effects });
-  const d: OptionTimeline = buildTimeline(input(optionD, 'Option D · Move to other machines'));
+  const d: OptionTimeline = buildTimeline(input(optionD, 'Move to other machines'));
   const [dec9] = d.days;
 
   it('shows the three working days from the breakdown, one per tab, each 6 AM to 10 PM', () => {
@@ -110,7 +110,6 @@ describe('before and after', () => {
     expect(d.changes.find((c) => c.operation === 'MO-1009 op 10')).toMatchObject({ before: 'ASM-02, Dec 9, 2026, 10:27 AM to 12:15 PM', after: 'ASM-01, Dec 9, 2026, 12:55 PM to 2:35 PM' });
     expect(d.changes).toHaveLength(25);
     expect(d.moreChanges).toBe(14);
-    expect(d.downtime).toEqual(['ASM-02 down Dec 9, 2026, 10 AM to 6 PM']);
     expect(bars(rowOf(dec9.after!, 'ASM-01')).filter((b) => b.state === 'MOVED').map((b) => b.label)).toEqual(expect.arrayContaining(['1009', '1008']));
     expect(d.summary).toBe('38 operations move to another machine or time, and 1 operation pauses for the repair. Late: MO-1003 by 35 min.');
   });
@@ -150,7 +149,7 @@ describe('timeline helpers', () => {
       { key: 'a', orderNumber: 'MO-1', operation: 'MO-1 op 10', machine: 'M1', start: '2026-12-09 06:00:00', end: '2026-12-09 08:00:00', placed: true, pausedAt: null, resumedAt: null, status: 'FEASIBLE' },
     ];
     const t = buildTimeline({
-      scenarioName: 'Option A · Keep the sequence',
+      scenarioName: 'Keep the sequence',
       isOriginal: false,
       timezone: 'UTC',
       planningStart: '2026-12-09 06:00:00',

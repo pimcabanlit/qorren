@@ -234,7 +234,6 @@ export function buildTimeline(input: TimelineInput): OptionTimeline {
     days,
     machines: shown,
     summary,
-    downtime: input.down.map((d) => `${d.machine} down ${formatWindow(d.start, d.end, zone)}`),
     changes: listed.slice(0, TIMELINE_CHANGES),
     moreChanges: Math.max(0, listed.length - TIMELINE_CHANGES),
     changesOutside,

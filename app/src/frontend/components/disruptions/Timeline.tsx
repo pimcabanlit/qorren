@@ -39,7 +39,8 @@ const barBox = (width: string, bar: TimelineBar) =>
     borderWidth: outlined(bar) ? 'border.width.selected' : 'border.width',
     borderStyle: 'solid',
     borderColor: outlined(bar) ? 'color.border.danger' : 'color.border.inverse',
-    paddingBlockStart: 'space.025',
+    // A 28px bar and a 16px line of small text: this centers the order number.
+    paddingBlockStart: 'space.050',
   });
 const pauseBox = (width: string) =>
   xcss({
@@ -53,10 +54,10 @@ const pauseBox = (width: string) =>
     borderBottomStyle: 'dashed',
     borderColor: 'color.border.accent.teal',
     overflow: 'hidden',
-    paddingBlockStart: 'space.025',
+    paddingBlockStart: 'space.050',
   });
 const downBox = (width: string) =>
-  xcss({ width, minWidth: '0px', height: '20px', overflow: 'hidden', backgroundColor: 'color.background.danger.subtler', borderRadius: 'radius.small', paddingInline: 'space.050' });
+  xcss({ width, minWidth: '0px', height: '20px', overflow: 'hidden', backgroundColor: 'color.background.danger.subtler', borderRadius: 'radius.small', paddingInline: 'space.050', paddingBlockStart: 'space.025' });
 const downGap = (width: string) => xcss({ width, minWidth: '0px', height: '20px' });
 const swatch = (bar: TimelineBar) => barBox('20px', bar);
 
@@ -109,9 +110,9 @@ export const TimelineBody = ({ timeline }: { timeline: OptionTimeline }) => {
     <Stack space="space.300">
       <Stack space="space.100">
         <Text weight="semibold">{timeline.summary}</Text>
-        {timeline.downtime.length > 0 ? <Text>{`${timeline.downtime.join('; ')}.`}</Text> : null}
         <Text size="small" color="color.text.subtle">
-          One working day per tab; nights and days off are left out. Each job shows its order number.
+          One working day per tab, from the plant's work calendar: nights and days off, when no shift runs, are left out. Each job shows its order
+          number.
         </Text>
         <Legend isOriginal={timeline.isOriginal} />
       </Stack>

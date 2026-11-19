@@ -87,7 +87,7 @@ describe.skipIf(!TIDB_URL)('show the working against TiDB', () => {
   });
 
   it("lists option A's late order and the original plan's stock below safety level, for the late delivery", async () => {
-    const optionA = details[0].scenarios.find((s) => s.name === 'Option A · Keep the sequence')!;
+    const optionA = details[0].scenarios.find((s) => s.name === 'Keep the sequence')!;
     const late = (await getFigureWorking(db.execute, optionA.scenarioId, 'TOTAL_LATENESS'))!;
     expect(late.rows.kind === 'ORDERS' && late.rows.rows.map((o) => o.latenessMinutes)).toEqual([120]);
     const onTime = (await getFigureWorking(db.execute, optionA.scenarioId, 'ON_TIME_RATE'))!;
@@ -99,7 +99,7 @@ describe.skipIf(!TIDB_URL)('show the working against TiDB', () => {
   });
 
   it('lists the orders that cannot be finished once ASM-02 is down for good, as late', async () => {
-    const optionB = details[1].scenarios.find((s) => s.name === 'Option B · Earliest due date first')!;
+    const optionB = details[1].scenarios.find((s) => s.name === 'Earliest due date first')!;
     const late = (await getFigureWorking(db.execute, optionB.scenarioId, 'LATE_ORDERS'))!;
     const rows = late.rows.kind === 'ORDERS' ? late.rows.rows : [];
     expect(rows).toHaveLength(12);
@@ -109,20 +109,20 @@ describe.skipIf(!TIDB_URL)('show the working against TiDB', () => {
   });
 
   it('says which started job pauses for the 8-hour breakdown, and when it resumes', async () => {
-    for (const name of ['Option A · Keep the sequence', 'Option D · Move to other machines']) {
+    for (const name of ['Keep the sequence', 'Move to other machines']) {
       const option = details[2].scenarios.find((s) => s.name === name)!;
       const moved = (await getFigureWorking(db.execute, option.scenarioId, 'OPS_MOVED'))!;
       expect(moved.rest, name).toContain('MO-1003 op 10 (ASM) had started on ASM-02; it pauses at 2026-12-09 10:00 UTC and resumes at 2026-12-09 18:00 UTC, after the repair.');
     }
     const [paused] = await db.rows<{ paused_at: string; resumed_at: string }>(
       "SELECT DATE_FORMAT(paused_at, '%Y-%m-%d %H:%i') AS paused_at, DATE_FORMAT(resumed_at, '%Y-%m-%d %H:%i') AS resumed_at FROM schedule_operation WHERE scenario_id = ? AND paused_at IS NOT NULL",
-      [details[2].scenarios.find((s) => s.name === 'Option B · Earliest due date first')!.scenarioId],
+      [details[2].scenarios.find((s) => s.name === 'Earliest due date first')!.scenarioId],
     );
     expect(paused).toEqual({ paused_at: '2026-12-09 10:00', resumed_at: '2026-12-09 18:00' });
   });
 
   it('draws each option before and after from the stored schedule, with the pause and the late order', async () => {
-    const optionD = details[2].scenarios.find((s) => s.name === 'Option D · Move to other machines')!;
+    const optionD = details[2].scenarios.find((s) => s.name === 'Move to other machines')!;
     const d = (await getOptionTimeline(db.execute, optionD.scenarioId))!;
     expect(d.isOriginal).toBe(false);
     expect(d.days.map((x) => x.label)).toEqual(['Dec 9, 2026, 6 AM to 10 PM', 'Dec 10, 2026, 6 AM to 10 PM', 'Dec 11, 2026, 6 AM to 10 PM']);
@@ -130,7 +130,6 @@ describe.skipIf(!TIDB_URL)('show the working against TiDB', () => {
     expect(d.days[0].after!.map((r) => r.machine)).toEqual(d.machines);
     expect(d.days[0].after!.find((r) => r.machine === 'ASM-02')!.segments).toContainEqual(expect.objectContaining({ kind: 'PAUSE', label: '1003' }));
     expect(d.summary).toBe(`${optionD.kpis.find((k) => k.name === 'OPS_MOVED')!.value.replace('.0000', '')} operations move to another machine or time, and 1 operation pauses for the repair. Late: MO-1003 by 35 min.`);
-    expect(d.downtime).toEqual(['ASM-02 down Dec 9, 2026, 10 AM to 6 PM']);
     expect(d.changes.find((c) => c.operation === 'MO-1003 op 10 (ASM)')?.note).toBe('Paused Dec 9, 2026, 10 AM to 6 PM for the repair; MO-1003 finishes 35 min late');
     const original = details[2].scenarios.find((s) => s.type === 'DISRUPTION')!;
     const o = (await getOptionTimeline(db.execute, original.scenarioId))!;

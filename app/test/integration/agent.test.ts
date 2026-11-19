@@ -119,8 +119,8 @@ describe.skipIf(!TIDB_URL)('the Rovo actions against TiDB', () => {
     expect(JSON.stringify({ items: brief.items, quoted: brief.quoted }).length).toBeLessThanOrEqual(BRIEF_BUDGET);
     const text = JSON.stringify(brief.items);
     expect(text).toContain('MO-1002');
-    expect(text).toContain('Option A · Keep the sequence');
-    expect(text).toContain('Option B · Earliest due date first (recommended)');
+    expect(text).toContain('Keep the sequence');
+    expect(text).toContain('Earliest due date first (recommended)');
     expect(brief.figures.length).toBeGreaterThan(0);
     expectEvidence(brief);
     expect(brief.figures.some((f) => f.ref.table === 'schedule_kpi' && f.calculation_run_id)).toBe(true);
@@ -132,7 +132,7 @@ describe.skipIf(!TIDB_URL)('the Rovo actions against TiDB', () => {
 
     const comparison = await call('get-scenario-comparison', agent.getScenarioComparison, { disruption: 'POL-3001' });
     expectEvidence(comparison);
-    expect(comparison.summary).toMatch(/Option B · Earliest due date first/);
+    expect(comparison.summary).toMatch(/Earliest due date first/);
   });
 
   it('turns "the second assembly machine" into a code, and tests the what-if with the validator', async () => {
@@ -198,7 +198,7 @@ describe.skipIf(!TIDB_URL)('the Rovo actions against TiDB', () => {
       ['7', 'get-disruption-brief', 'FIGURE', 'short_qty', 'MO-1002'],
       // "18 hours": the brief's one-line answer says 1,080 minutes.
       ['18', 'get-disruption-brief', 'SUMMARY', null, null],
-      ['120', 'get-disruption-brief', 'FIGURE', 'TOTAL_LATENESS', 'Option A · Keep the sequence'],
+      ['120', 'get-disruption-brief', 'FIGURE', 'TOTAL_LATENESS', 'Keep the sequence'],
       ['999', null, null, null, null],
       ['3,325', 'test-what-if', 'FIGURE', 'TOTAL_LATENESS', 'What-if 1 · MO-1001 op 10 (ASM) on ASM-02'],
     ]);
@@ -228,7 +228,7 @@ describe.skipIf(!TIDB_URL)('the Rovo actions against TiDB', () => {
   it('after deciding the first delay, a second delay from the same supplier lists it first, with strategy, rationale and action status', async () => {
     const d = (await getDisruption(db.execute, first, now))!;
     const b = d.recommendation!.scenarioId;
-    const a = d.scenarios.find((s) => s.name === 'Option A · Keep the sequence')!.scenarioId;
+    const a = d.scenarios.find((s) => s.name === 'Keep the sequence')!.scenarioId;
     const decided = await decide(db.execute, { disruptionId: first, scenarioId: a, verdict: 'APPROVE', rationale: 'Keep ASM-01 as planned; the customer accepts MO-1002 two hours late.' }, 'planner-1', now);
     expect(decided).toMatchObject({ ok: true });
     decisionId = (decided as { id: string }).id;

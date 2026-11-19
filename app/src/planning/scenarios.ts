@@ -37,10 +37,10 @@ export type PushScenarioRun = (body: ScenarioRunBody) => Promise<void>;
 
 export const SCENARIO_NAMES: Record<AutoStrategy | 'DISRUPTION', string> = {
   DISRUPTION: 'Original plan',
-  KEEP_SEQUENCE: 'Option A · Keep the sequence',
-  EARLIEST_DUE_DATE: 'Option B · Earliest due date first',
-  PRIORITY_FIRST: 'Option C · Highest priority first',
-  REASSIGN_EQUIPMENT: 'Option D · Move to other machines',
+  KEEP_SEQUENCE: 'Keep the sequence',
+  EARLIEST_DUE_DATE: 'Earliest due date first',
+  PRIORITY_FIRST: 'Highest priority first',
+  REASSIGN_EQUIPMENT: 'Move to other machines',
 };
 
 const SCENARIO_COLUMNS = [

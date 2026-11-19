@@ -39,6 +39,21 @@ app/         The Forge app (manifest.yml, src/)
 docs/        Concept, build plan, architecture, data dictionary, Forge setup, requirements map
 ```
 
+## The sample plant and its assumptions
+
+To try Qorren, a Jira admin loads the sample plant from Jira settings > Apps > Qorren admin > Plant data.
+It is a fictional pump plant, imported through the same CSV import as real data (`app/sample-plant/`).
+Its assumptions:
+
+- **Two 8-hour shifts, 6 AM to 10 PM, Monday to Friday.** The plant does not run around the clock: nights
+  and weekends are off, so nothing is scheduled then. The work calendar (`work_calendar.csv`) sets this, and
+  a third shift is one more row per day.
+- **Times are in UTC**, the plant's time zone.
+- **The demo breakdown:** `ASM-02` is down on Dec 9 from 10 AM to 6 PM. The job running at 10 AM pauses and
+  resumes after the repair; work that started earlier stays where it is. Because the evening shift and the
+  next morning absorb most of the lost eight hours, and most orders are due the next day or later, every
+  option leaves only one or two orders late: 35 minutes in total for the best option, 205 for the worst.
+
 ## Hackathon
 
 - Category: Apps for Specialized Industries (manufacturing)

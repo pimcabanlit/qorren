@@ -93,7 +93,7 @@ const LIST: DisruptionList = {
   disruptions: [
     {
       disruptionId: 'd-old', type: 'EQUIPMENT_FAILURE', title: 'CNC-02 down from Dec 9, 2026, 6 AM, until further notice', status: 'OPEN', jiraIssueKey: null, createdAt: '2026-11-14 08:00:00', state: 'COMPUTED',
-      approved: null, recommended: 'Option B · Earliest due date first', affectedOrders: 1,
+      approved: null, recommended: 'Earliest due date first', affectedOrders: 1,
     },
   ],
   truncated: false,
@@ -106,7 +106,7 @@ const HOME: HomeView = {
   ],
   openActionCount: 3,
   recentDecisions: [
-    { decisionId: 'dec-9', disruptionId: 'd-old', disruptionTitle: 'CNC-02 down from Dec 9, 2026, 6 AM, until further notice', scenarioName: 'Option A · Keep the sequence', status: 'MODIFIED', decidedBy: 'planner-1', decidedAt: '2026-11-14 09:00:00' },
+    { decisionId: 'dec-9', disruptionId: 'd-old', disruptionTitle: 'CNC-02 down from Dec 9, 2026, 6 AM, until further notice', scenarioName: 'Keep the sequence', status: 'MODIFIED', decidedBy: 'planner-1', decidedAt: '2026-11-14 09:00:00' },
   ],
   dataQuality: { errors: 2, warnings: 1, lastImport: '2026-11-13 01:00:00' },
 };
@@ -148,11 +148,11 @@ const COMPUTED: DisruptionDetail = {
         { severity: 'WARNING', constraintType: 'SAFETY_STOCK', description: 'HSG-200 is 2 below safety stock.' },
       ],
     }),
-    card({ scenarioId: 'sB', name: 'Option B · Earliest due date first', strategy: 'EDD', rank: 1, kpis: kpis('0.0000', '0.0000', '0.0000', '2.0000', '1920.0000', '100.0000') }),
-    card({ scenarioId: 'sA', name: 'Option A · Keep the sequence', strategy: 'KEEP', rank: 2, kpis: kpis('1.0000', '120.0000', '2.0000', '1.0000', '960.0000', '50.0000') }),
+    card({ scenarioId: 'sB', name: 'Earliest due date first', strategy: 'EDD', rank: 1, kpis: kpis('0.0000', '0.0000', '0.0000', '2.0000', '1920.0000', '100.0000') }),
+    card({ scenarioId: 'sA', name: 'Keep the sequence', strategy: 'KEEP', rank: 2, kpis: kpis('1.0000', '120.0000', '2.0000', '1.0000', '960.0000', '50.0000') }),
   ],
   affectedOrders: [{ productionOrderId: 'mo-1002', orderNumber: 'MO-1002', itemCode: 'PMP-200', due: '2026-12-09 08:00:00', priority: 1, problem: 'Short of HSG-200', risk: 'HIGH', riskBasis: { material: 'HIGH', capacity: 'NONE', delivery: 'HIGH', reason: 'Short 7 of HSG-200; 1,080 minutes late.' } }],
-  recommendation: { scenarioId: 'sB', description: 'Option B · Earliest due date first is the best feasible option: 0 late orders.' },
+  recommendation: { scenarioId: 'sB', description: 'Earliest due date first is the best feasible option: 0 late orders.' },
 };
 const WHAT_IF: WhatIfOptions = {
   operations: [
@@ -257,7 +257,7 @@ describe('the Disruptions page', () => {
       renderer = TestRenderer.create(page({ page: 'disruptions' }));
     });
     const row = textOf(renderer.root.find((n) => is(n, 'row'))).replace(/\s+/g, ' ').trim();
-    expect(row).toBe('– CNC-02 down from Dec 9, 2026, 6 AM, until further notice Machine down Needs decision 1 Option B · Earliest due date first Nov 14, 2026, 16:00');
+    expect(row).toBe('– CNC-02 down from Dec 9, 2026, 6 AM, until further notice Machine down Needs decision 1 Earliest due date first Nov 14, 2026, 16:00');
     expect(renderer.root.find((n) => is(n, 'Lozenge') && textOf(n).trim() === 'Needs decision').props.appearance).toBe('warning');
     expect(all(renderer)).toContain('Newest first · 1 of 1');
     expect(renderer.root.findAll((n) => is(n, 'BreadcrumbsItem')).map((n) => n.props.text)).toEqual(['Qorren']);
@@ -284,7 +284,7 @@ describe('the Disruptions page', () => {
   });
 
   it('keeps only undecided disruptions under Open, and matches a status by its words', () => {
-    const decided = { ...LIST.disruptions[0], disruptionId: 'd-2', approved: 'Option A · Keep the sequence', jiraIssueKey: 'QRN-4' };
+    const decided = { ...LIST.disruptions[0], disruptionId: 'd-2', approved: 'Keep the sequence', jiraIssueKey: 'QRN-4' };
     const items = [LIST.disruptions[0], decided];
     expect(filterDisruptions(items, { ...NO_FILTERS, show: 'OPEN' }).map((d) => d.disruptionId)).toEqual(['d-old']);
     expect(filterDisruptions(items, { ...NO_FILTERS, status: 'Approved' }).map((d) => d.disruptionId)).toEqual(['d-2']);
@@ -333,7 +333,7 @@ describe('the Disruptions page', () => {
     const headline = renderer.root.find((n) => n.props.testId === 'qorren-headline' && is(n, 'Box'));
     expect(textOf(headline)).toContain('Initial Insight');
     expect(textOf(headline)).not.toContain('Recommended');
-    expect(textOf(headline)).toContain('Option B · Earliest due date first');
+    expect(textOf(headline)).toContain('Earliest due date first');
     expect(textOf(headline)).toContain('Ranked 1 of 2 feasible options');
     // The original plan can't run, so the insight doesn't hold its figures up as a baseline.
     expect(textOf(headline).replace(/\s+/g, ' ')).toContain('Late orders 0');
@@ -344,13 +344,13 @@ describe('the Disruptions page', () => {
     const text = all(renderer);
     expect(text).not.toContain('Working out the options');
     // B's row: rank 1, 100% on time, 0 lateness, 2 moved, 1,920 minutes shifted.
-    const rowB = renderer.root.find((n) => is(n, 'row') && textOf(n).includes('B · Earliest due date first'));
-    expect(textOf(rowB).replace(/\s+/g, ' ')).toBe('B · Earliest due date first 1 0 0 min 0 2 1,920 min 100% 41.3% 0 min None');
-    const rowA = renderer.root.find((n) => is(n, 'row') && textOf(n).includes('A · Keep the sequence'));
+    const rowB = renderer.root.find((n) => is(n, 'row') && textOf(n).includes('Earliest due date first'));
+    expect(textOf(rowB).replace(/\s+/g, ' ')).toBe('Earliest due date first 1 0 0 min 0 2 1,920 min 100% 41.3% 0 min None');
+    const rowA = renderer.root.find((n) => is(n, 'row') && textOf(n).includes('Keep the sequence'));
     expect(textOf(rowA)).toContain('960 min');
     expect(textOf(rowA)).toContain('50%');
     // The original plan is not ranked and its problems are listed, errors first.
-    expect(text).toContain("Original plan Can't run");
+    expect(text).toMatch(/Original plan\s+– –/);
     expect(text).toContain('1 error, 1 warning');
     expect(text).toContain('MO-1002 op 10 needs 7 HSG-200');
     await openSection('Affected orders');
@@ -435,11 +435,11 @@ describe('the Disruptions page', () => {
     await open({
       ...COMPUTED,
       scenarios: COMPUTED.scenarios.map((s) => (s.scenarioId === 'sB' ? { ...s, decision: 'REJECTED' as const } : s)),
-      recommendation: { scenarioId: 'sA', description: 'Option A · Keep the sequence is the best feasible option left.' },
+      recommendation: { scenarioId: 'sA', description: 'Keep the sequence is the best feasible option left.' },
       decisions: [{ ...DECISION, status: 'REJECTED', rationale: 'Customer said no.' }],
     });
     const headline = renderer.root.find((n) => n.props.testId === 'qorren-headline' && is(n, 'Box'));
-    expect(textOf(headline)).toContain('Option A · Keep the sequence');
+    expect(textOf(headline)).toContain('Keep the sequence');
     expect(textOf(headline)).toContain('Ranked 2 of 2 feasible options');
     const table = renderer.root.find((n) => is(n, 'DynamicTable') && n.props.label === 'Options side by side');
     expect(table.props.highlightedRowIndex).toBe(2);
@@ -515,11 +515,11 @@ describe('the Disruptions page', () => {
     expect(tips.find((t) => textOf(t).trim() === 'Risk')?.props.content).toMatch(/^Risk is the worst of three checks on the original plan\. Material: high when the order runs short/);
   });
 
-  it("says which plans can't run in the Rank column, leaves their figures out, and explains the ranking on hover", async () => {
+  it("leaves the original plan unranked with its figures left out, as it can't run, and explains the ranking on hover", async () => {
     await open(COMPUTED);
-    expect(rowsOf('Options side by side')[0]).toMatch(/^Original plan Can't run – – – – – – – – 1 error, 1 warning$/);
+    expect(rowsOf('Options side by side')[0]).toMatch(/^Original plan – – – – – – – – 1 error, 1 warning$/);
+    expect(all(renderer)).not.toContain("Can't run");
     const tips = renderer.root.findAll((n) => is(n, 'Tooltip'));
-    expect(tips.find((t) => textOf(t).trim() === "Can't run")?.props.content).toMatch(/^It can't run: the validator found 1 error,/);
     expect(tips.find((t) => textOf(t).trim() === 'Rank')?.props.content).toMatch(/^Only feasible options are ranked\. Fewest late orders first.* Feasible: the validator checked every operation/);
     expect(tips.some((t) => textOf(t).trim() === 'Feasible')).toBe(false);
     const info = renderer.root.find((n) => is(n, 'Icon') && n.props.glyph === 'info');
@@ -541,10 +541,12 @@ describe('the Disruptions page', () => {
 
   it('keeps what-ifs off the options table and lists them newest first under Scenario analysis, each change written once', async () => {
     await open(WITH_WHAT_IFS);
-    expect(rowsOf('Options side by side').map((r) => r.split(' · ')[0].split(' ')[0])).toEqual(['Original', 'B', 'A']);
+    expect(rowsOf('Options side by side').map((r) => r.split(' · ')[0].split(' ')[0])).toEqual(['Original', 'Earliest', 'Keep']);
     const whatIfs = rowsOf('What-ifs, newest first');
     expect(whatIfs).toHaveLength(2);
     expect(whatIfs[0]).toBe("What-if 2 MO-1002 op 10 (ASM) on CNC-01 Nov 15, 2026, 19:00 Can't run – – – – 1 error");
+    const cantRun = renderer.root.findAll((n) => is(n, 'Tooltip') && textOf(n).trim() === "Can't run");
+    expect(cantRun.map((t) => t.props.content)).toEqual([expect.stringMatching(/^It can't run: the validator found 1 error,/)]);
     expect(whatIfs[1]).toMatch(/^What-if 1 MO-1001 op 10 \(ASM\) on ASM-02 Nov 15, 2026, 18:00 3 2 4,780 min 0 57 None$/);
     expect(menuLabels()).toContain('Scenario analysis 2');
     // Nothing is new until the planner makes a what-if on this screen.
@@ -596,7 +598,7 @@ describe('the Disruptions page', () => {
 });
 
 const DECISION: DecisionView = {
-  decisionId: 'dec-1', scenarioId: 'sB', scenarioName: 'Option B · Earliest due date first', status: 'APPROVED', rationale: null, decidedBy: 'planner-1', decidedAt: '2026-11-15 10:00:00',
+  decisionId: 'dec-1', scenarioId: 'sB', scenarioName: 'Earliest due date first', status: 'APPROVED', rationale: null, decidedBy: 'planner-1', decidedAt: '2026-11-15 10:00:00',
   actions: [], page: null,
 };
 const APPROVED: DisruptionDetail = {
@@ -707,7 +709,6 @@ describe('show the working', () => {
         },
       ],
       summary: "1 operation can't run as planned once the disruption is applied (outlined in red).",
-      downtime: ['ASM-02 down Dec 9, 2026, 10 AM to 6 PM'],
       changes: [],
       moreChanges: 0,
       changesOutside: 0,
@@ -727,7 +728,7 @@ describe('show the working', () => {
     expect(text).toContain('ASM-02');
     expect(text).toContain('1003');
     expect(text).toContain('Down');
-    expect(text).toContain('ASM-02 down Dec 9, 2026, 10 AM to 6 PM.');
+    expect(text).not.toContain('ASM-02 down');
     await act(async () => button(renderer, 'Close').props.onClick());
     expect(renderer.root.findAll((n) => is(n, 'Modal'))).toHaveLength(0);
   });
@@ -797,7 +798,7 @@ describe('what surrounds a disruption: similar decisions, related work and Rovo'
     decision: {
       decisionId: 'dec-1',
       scenarioId: 'sA',
-      scenarioName: 'Option A · Keep the sequence',
+      scenarioName: 'Keep the sequence',
       status: 'MODIFIED',
       rationale: 'The customer accepts MO-1002 two hours late.',
       decidedBy: 'planner-1',
@@ -833,7 +834,7 @@ describe('what surrounds a disruption: similar decisions, related work and Rovo'
     handlers.getSimilarDecisions = () => [PAST];
     await open(COMPUTED);
     const text = all(renderer);
-    for (const expected of ['Close match', 'Same supplier (SUP-CAST)', 'Option A · Keep the sequence', 'Chosen over the recommendation', 'The customer accepts MO-1002 two hours late.', 'Late orders', 'Done', 'Open', '1 still open']) {
+    for (const expected of ['Close match', 'Same supplier (SUP-CAST)', 'Keep the sequence', 'Chosen over the recommendation', 'The customer accepts MO-1002 two hours late.', 'Late orders', 'Done', 'Open', '1 still open']) {
       expect(text).toContain(expected);
     }
     expect(text).not.toContain('Utilization');
@@ -899,12 +900,12 @@ describe('the decision and its Jira actions', () => {
     const radios = renderer.root.find((n) => is(n, 'RadioGroup') && n.props.name === 'qorren-decide-option');
     expect(radios.props.value).toBe('sB');
     expect((radios.props.options as Array<{ label: string }>).map((o) => o.label)).toEqual([
-      'Option B · Earliest due date first (recommended): 0 late orders · 0 min late · 0 below safety stock · 2 operations moved',
-      'Option A · Keep the sequence (ranked 2): 1 late order · 120 min late · 2 below safety stock · 1 operation moved',
+      'Earliest due date first (recommended): 0 late orders · 0 min late · 0 below safety stock · 2 operations moved',
+      'Keep the sequence (ranked 2): 1 late order · 120 min late · 2 below safety stock · 1 operation moved',
     ]);
     const steps = renderer.root.find((n) => is(n, 'ProgressTracker')).props.items as Array<{ label: string; status: string }>;
     expect(steps.map((i) => `${i.label}: ${i.status}`)).toEqual(['Approve an option: current', 'Create Jira actions: unvisited']);
-    await act(async () => button(renderer, 'Approve option B').props.onClick());
+    await act(async () => button(renderer, 'Approve this option').props.onClick());
     await flush();
     expect(calls.find((c) => c.name === 'decide')?.payload).toEqual({ disruptionId: 'd-new', scenarioId: 'sB', verdict: 'APPROVE', rationale: '' });
     expect(flags).toHaveLength(1);
@@ -918,12 +919,12 @@ describe('the decision and its Jira actions', () => {
     const radios = () => renderer.root.find((n) => is(n, 'RadioGroup') && n.props.name === 'qorren-decide-option');
     act(() => radios().props.onChange({ target: { value: 'sA' } }));
     expect(renderer.root.findAll((n) => (is(n, 'LoadingButton') || is(n, 'Button')) && textOf(n).trim() === 'Reject the recommendation')).toHaveLength(0);
-    await act(async () => button(renderer, 'Approve option A').props.onClick());
+    await act(async () => button(renderer, 'Approve this option').props.onClick());
     expect(all(renderer)).toContain('Say why you are choosing this option instead of the recommended one.');
     expect(calls.some((c) => c.name === 'decide')).toBe(false);
     const reason = renderer.root.find((n) => is(n, 'TextArea') && n.props.id === 'qorren-decide-reason');
     act(() => reason.props.onChange({ target: { value: 'Keep the floor stable.' } }));
-    await act(async () => button(renderer, 'Approve option A').props.onClick());
+    await act(async () => button(renderer, 'Approve this option').props.onClick());
     await flush();
     expect(calls.find((c) => c.name === 'decide')?.payload).toEqual({ disruptionId: 'd-new', scenarioId: 'sA', verdict: 'APPROVE', rationale: 'Keep the floor stable.' });
   });
@@ -932,7 +933,7 @@ describe('the decision and its Jira actions', () => {
     handlers.getActionProposals = () => PROPOSALS;
     handlers.confirmActions = () => ({ ok: true, message: 'Created QRN-1, QRN-2.', created: ['QRN-1', 'QRN-2'] });
     await open(APPROVED);
-    expect(all(renderer)).toContain('Approved: Option B · Earliest due date first');
+    expect(all(renderer)).toContain('Approved: Earliest due date first');
     expect(renderer.root.findAll((n) => is(n, 'RadioGroup'))).toHaveLength(0);
     expect(buttons(renderer, 'Try a change').every((b) => b.props.isDisabled === true)).toBe(true);
     expect(buttons(renderer, 'Review and approve')).toHaveLength(0);
@@ -1008,7 +1009,7 @@ describe('the Jira issue panel', () => {
       disruption: { disruptionId: 'd-new', type: 'MATERIAL_DELAY', title: 'POL-3001 (HSG-200) 1,080 minutes late', status: 'OPEN', issueKey: 'QRN-1', createdAt: '2026-11-15 09:00:00' },
       action: { actionId: 'a1', type: 'CONTACT_SUPPLIER', summary: 'Confirm POL-3001', description: 'It was expected Dec 8.', ownerId: null, dueDate: null, jiraIssueKey: 'QRN-2', status: 'OPEN' },
       decision: DECISION,
-      scenario: { name: 'Option B · Earliest due date first', feasible: true, kpis: COMPUTED.scenarios[1].kpis, originalKpis: COMPUTED.scenarios[0].kpis, recommended: false },
+      scenario: { name: 'Earliest due date first', feasible: true, kpis: COMPUTED.scenarios[1].kpis, originalKpis: COMPUTED.scenarios[0].kpis, recommended: false },
       recommendation: null,
       affectedOrders: COMPUTED.affectedOrders,
       affectedTotal: 4,
@@ -1019,7 +1020,7 @@ describe('the Jira issue panel', () => {
     expect(text).toContain('POL-3001 (HSG-200) 1,080 minutes late');
     expect(renderer.root.findAll((n) => is(n, 'Link')).map((n) => n.props.href)).toContain('/browse/QRN-1');
     expect(renderer.root.find((n) => is(n, 'Lozenge') && textOf(n).trim() === 'Approved').props.appearance).toBe('success');
-    expect(text).toContain('Approved: Option B · Earliest due date first');
+    expect(text).toContain('Approved: Earliest due date first');
     expect(text).toContain('Late orders 0 Original plan: 1');
     expect(text).toContain('Total lateness 0 min Original plan: 120 min');
     expect(text).not.toContain('Operations moved');
@@ -1063,7 +1064,7 @@ describe('the Jira issue panel', () => {
     const sources = table.findAll((n) => is(n, 'row')).map((r) => textOf(r).replace(/\s+/g, ' ').trim());
     expect(sources).toEqual([
       'MO-1002 is short 7 of HSG-200; B leaves 0… Read the brief, Nov 16, 2026, 09:57 Short: 7 · MO-1002 (schedule_constraint_violation, run 5c19bb90…)',
-      '…HSG-200; B leaves 0 orders late and moves 8… Read the brief, Nov 16, 2026, 09:57 Late orders: 0 · Option B · Earliest due date first (schedule_kpi, run 367b9f90…)',
+      '…HSG-200; B leaves 0 orders late and moves 8… Read the brief, Nov 16, 2026, 09:57 Late orders: 0 · Earliest due date first (schedule_kpi, run 367b9f90…)',
       "…orders late and moves 8 operations, A leaves… Tested a what-if, Nov 16, 2026, 09:59 In the step's full answer to the agent",
       '…, A leaves MO-1002 999 minutes late. No action returned it',
     ]);
@@ -1082,7 +1083,7 @@ const AGENT_ACTIVITY: AgentActivity = {
     savedAt: '2026-11-16 02:00:00',
     sources: [
       { before: 'MO-1002 is short ', number: '7', after: ' of HSG-200; B leaves 0…', source: { stepId: 's0', actionKey: 'get-disruption-brief', createdAt: '2026-11-16 01:57:00', via: 'FIGURE', figure: { name: 'short_qty', value: '7', unit: 'QUANTITY', about: 'MO-1002', table: 'schedule_constraint_violation', runId: '5c19bb90-1111-2222' } } },
-      { before: '…HSG-200; B leaves ', number: '0', after: ' orders late and moves 8…', source: { stepId: 's0', actionKey: 'get-disruption-brief', createdAt: '2026-11-16 01:57:00', via: 'FIGURE', figure: { name: 'LATE_ORDERS', value: '0', unit: 'COUNT', about: 'Option B · Earliest due date first', table: 'schedule_kpi', runId: '367b9f90-1111-2222' } } },
+      { before: '…HSG-200; B leaves ', number: '0', after: ' orders late and moves 8…', source: { stepId: 's0', actionKey: 'get-disruption-brief', createdAt: '2026-11-16 01:57:00', via: 'FIGURE', figure: { name: 'LATE_ORDERS', value: '0', unit: 'COUNT', about: 'Earliest due date first', table: 'schedule_kpi', runId: '367b9f90-1111-2222' } } },
       { before: '…orders late and moves ', number: '8', after: ' operations, A leaves…', source: { stepId: 's2', actionKey: 'test-what-if', createdAt: '2026-11-16 01:59:00', via: 'ANSWER', figure: null } },
       { before: '…, A leaves MO-1002 ', number: '999', after: ' minutes late.', source: null },
     ],
@@ -1179,10 +1180,10 @@ describe('the Overview', () => {
     const text = all(renderer).replace(/\s+/g, ' ');
     expect(text).toContain("Sample plant. Times are in the plant's time zone, Asia/Manila.");
     expect(text).toContain('1 warning · last import Nov 13, 2026, 09:00');
-    expect(rowsOf('Disruptions waiting for a decision')).toEqual(['CNC-02 down from Dec 9, 2026, 6 AM, until further notice Machine down 1 Option B · Earliest due date first Nov 14, 2026, 16:00']);
+    expect(rowsOf('Disruptions waiting for a decision')).toEqual(['CNC-02 down from Dec 9, 2026, 6 AM, until further notice Machine down 1 Earliest due date first Nov 14, 2026, 16:00']);
     expect(rowsOf('Open follow-up actions')).toEqual(['QRN-2 Confirm the new arrival of POL-3001 CNC-02 down from Dec 9, 2026, 6 AM, until further notice 2026-12-08 In progress']);
     expect(text).toContain('Showing the 1 due first, of 3 open.');
-    expect(rowsOf('Recent decisions')).toEqual(['CNC-02 down from Dec 9, 2026, 6 AM, until further notice Option A · Keep the sequence Approved, not the recommendation Nov 14, 2026, 17:00']);
+    expect(rowsOf('Recent decisions')).toEqual(['CNC-02 down from Dec 9, 2026, 6 AM, until further notice Keep the sequence Approved, not the recommendation Nov 14, 2026, 17:00']);
   });
 
   it('opens a disruption from its list, and the full list from "View all disruptions"', async () => {

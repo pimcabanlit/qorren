@@ -93,9 +93,9 @@ The worked example in the data dictionary, step by step: purchase order line `PO
    Jira's sidebar: groups that fold under a chevron, an icon for each section and count badges. Beside it sit the title, "Ask Rovo" (the primary button) and "Review and approve", and
    below them the open section. It opens on Case overview: what happened, its type, when it was recorded and
    its Jira work item, each under a bold label. The menu splits the rest so the planner reads one thing at a
-   time: Affected orders, Options (the original plan, options A to D, their KPIs, B ranked first, the best
+   time: Affected orders, Options (the original plan, unranked, and the four options in plain words with their KPIs, the best ranked first and the best
    figure in bold; selecting an option's name draws its schedule before and after, machine by machine, one working day per tab, with
-the jobs that move, pause for a repair or go late; below the table, the recommended option (Option B) as the "Initial Insight" green card with
+the jobs that move, pause for a repair or go late; below the table, the recommended option as the "Initial Insight" green card with
    four figures against the original plan; then the violations), Scenario analysis (the
    what-ifs, newest first), Similar decisions (such as an earlier delay from the same supplier, with what
    was chosen and whether its follow-up actions were done), Related work (issues and pages from Teamwork
@@ -153,7 +153,7 @@ breadcrumbs, title, status and actions (the primary one last); one status vocabu
 (`components/status.tsx`: green feasible, approved, done; red infeasible, failed, high risk; amber needs a
 decision, medium risk, warnings; blue in progress; grey the rest; purple only for Rovo); a neutral grey
 band on every table head; Jira's flags for the outcome of a step; ADS button wording ("Record disruption",
-"Review and approve", "Approve option B"); and recording a disruption in a modal, like Jira's Create.
+"Review and approve", "Approve this option"); and recording a disruption in a modal, like Jira's Create.
 
 ## Subsystems
 
@@ -241,7 +241,7 @@ A run for the 30-order sample plant is expected to take seconds: the five scenar
 measures it on qorren-dev. If a run grows past the consumer's limit, each strategy becomes its own job.
 
 A disruption gets a **set** of five scenarios, written in one statement as `COMPUTING`: the disrupted
-plan (shown as "Original plan") and options A to D, each option naming the disrupted plan as its parent. A what-if joins
+plan (shown as "Original plan") and four options, one per strategy, each option naming the disrupted plan as its parent. A what-if joins
 the set as a `MANUAL` alternative. "Compute again" writes a new set and marks the old one `SUPERSEDED`.
 
 ### Scenarios and the disruption overlay

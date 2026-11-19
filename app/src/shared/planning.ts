@@ -25,14 +25,18 @@ export const CHANGE_TYPE_LABELS: Record<ChangeType, string> = {
   PLACE_BEFORE: 'Run it before another operation',
 };
 
+/** An option letter that older sets put before an option's name: "B · " before Nov 16, "Option B · " until Nov 19. */
+const OPTION_LETTER = /^(?:Option )?[A-D] · /;
+
 /**
- * A scenario's name as Qorren writes it today. Names are stored with each scenario, and sets computed
- * before Nov 16 called the plan with only the disruption applied "Disrupted plan" and the options
- * "B · Earliest due date first"; reads show those with today's names, "Original plan" and "Option B · …".
+ * A scenario's name as Qorren writes it today. Names are stored with each scenario. Sets computed before
+ * Nov 16 called the plan with only the disruption applied "Disrupted plan", and older sets put a letter
+ * before each option's name ("B · Earliest due date first", then "Option B · Earliest due date first").
+ * Reads show those with today's names: "Original plan" and "Earliest due date first".
  */
 export function currentScenarioName(stored: string): string {
   if (stored === 'Disrupted plan') return 'Original plan';
-  return /^[A-D] · /.test(stored) ? `Option ${stored}` : stored;
+  return stored.replace(OPTION_LETTER, '');
 }
 
 /**
@@ -51,7 +55,7 @@ export function currentRecommendationText(stored: string, feasibleCount?: number
           feasibleCount === 1 ? 'It is the only feasible option. ' : `It ranks first of ${feasibleCount.toLocaleString('en-US')} feasible options. `,
         );
   return counted
-    .replace(/^([A-D]) · /, 'Option $1 · ')
+    .replace(OPTION_LETTER, '')
     .replace(/\bThe disrupted plan\b/g, 'The original plan')
     .replace(/The original plan cannot run as it is: ([\d,]+) errors?(?:, ([\d,]+) warnings?)?\./, (_, errors: string, warnings?: string) => {
       const n = (v: string, one: string, many: string) => `${v} ${v === '1' ? one : many}`;
