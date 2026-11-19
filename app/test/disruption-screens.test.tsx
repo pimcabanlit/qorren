@@ -658,10 +658,21 @@ describe('the Disruptions page', () => {
     expect(table.props.head.cells.map((c: { key: string }) => c.key)).toEqual(['whatif', 'rank', 'LATE_ORDERS', 'TOTAL_LATENESS', 'SAFETY_BREACH_QTY', 'OPS_MOVED', 'problems']);
     expect(table.props.head.cells[0].content.props.inset).toBe(true);
     for (const row of table.findAll((n) => is(n, 'row'))) expect(row.findAll((n) => typeof n.type === 'function' && n.type.name === 'Inset')).toHaveLength(1);
+    // One page of what-ifs: the card ends as close under the table as it starts above it.
+    const scroller = whatIfCard.find((n) => is(n, 'Box') && n.props.xcss?.overflowX === 'auto');
+    expect(scroller.props.xcss.marginBlockEnd).toBe('space.negative.300');
     expect(menuLabels()).toContain('Custom Scenario 2');
     // Nothing is new until the planner makes a what-if on this screen.
     expect(renderer.root.findAll((n) => is(n, 'Lozenge') && textOf(n).trim() === 'New')).toHaveLength(0);
     expect(all(renderer)).toContain('2 of 20 what-ifs used');
+  });
+
+  it('keeps the space for the page buttons once the what-ifs run to a second page', async () => {
+    const many = Array.from({ length: 11 }, (_, i) => ({ ...WHAT_IF_1, scenarioId: `s-w${i + 1}`, name: `What-if ${i + 1} · MO-1001 op 10 (ASM) on ASM-02` }));
+    await open({ ...COMPUTED, scenarios: [...COMPUTED.scenarios, ...many], whatIfsUsed: 11 });
+    const whatIfCard = renderer.root.find((n) => n.props.testId === 'qorren-whatifs' && is(n, 'Box'));
+    const scroller = whatIfCard.find((n) => is(n, 'Box') && n.props.xcss?.overflowX === 'auto');
+    expect(scroller.props.xcss.marginBlockEnd).toBeUndefined();
   });
 
   it('marks the what-if just made, opens Custom Scenario on it, and says it is infeasible with its problem shown', async () => {

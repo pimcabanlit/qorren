@@ -59,6 +59,7 @@ const KPI_COLUMNS = ['LATE_ORDERS', 'TOTAL_LATENESS', 'SAFETY_BREACH_QTY', 'OPS_
 
 /** A what-if's columns: the figures the ranking reads first. */
 const WHAT_IF_KPI_COLUMNS = ['LATE_ORDERS', 'TOTAL_LATENESS', 'SAFETY_BREACH_QTY', 'OPS_MOVED'];
+const WHAT_IFS_PER_PAGE = 10;
 
 /** What each figure means, shown when the planner points at a column's name. */
 export const KPI_HINTS: Record<string, string> = {
@@ -788,10 +789,10 @@ const CustomScenario = ({ whatIfs, used, newWhatIf, feasibleCount, canTry, onTry
           {whatIfs.length === 0 ? (
             <EmptyState header="No what-ifs yet" description="Try a change to see how it compares with the options." width="narrow" />
           ) : (
-            <WideTable minWidth="840px">
+            <WideTable minWidth="840px" onePage={whatIfs.length <= WHAT_IFS_PER_PAGE}>
               <DynamicTable
                 label="What-ifs, newest first"
-                rowsPerPage={10}
+                rowsPerPage={WHAT_IFS_PER_PAGE}
                 head={tableHead(
                   [
                     { key: 'whatif', content: 'What-if' },
