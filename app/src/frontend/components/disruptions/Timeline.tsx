@@ -15,6 +15,8 @@ import { tableHead } from '../table-head';
 const LABEL_WIDTH = '72px';
 const label = xcss({ width: LABEL_WIDTH, minWidth: LABEL_WIDTH });
 const track = xcss({ flexGrow: 1, minWidth: '0px', overflow: 'hidden' });
+// A tab panel sizes to its content; the day takes the modal's full width, as the track's widths assume.
+const dayPanel = xcss({ width: '100%' });
 const dayHeader = xcss({ borderLeftWidth: 'border.width', borderLeftStyle: 'solid', borderLeftColor: 'color.border', paddingInlineStart: 'space.050' });
 const gap = (width: string) => xcss({ width, minWidth: '0px', height: '28px' });
 
@@ -124,7 +126,7 @@ export const TimelineBody = ({ timeline }: { timeline: OptionTimeline }) => {
           </TabList>
           {timeline.days.map((d) => (
             <TabPanel key={d.label}>
-              <Box paddingBlockStart="space.200">
+              <Box xcss={dayPanel} paddingBlockStart="space.200">
                 <Stack space="space.300">
                   <Panel title={timeline.isOriginal ? 'The original plan' : 'Before: the original plan'} day={d.label} rows={d.before} />
                   {d.after ? <Panel title={`After: ${timeline.scenarioName}`} day={d.label} rows={d.after} /> : null}
