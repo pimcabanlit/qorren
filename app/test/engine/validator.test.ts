@@ -9,7 +9,7 @@ import { schedule } from '../../src/engine/scheduler';
 import { toMinutes } from '../../src/engine/time';
 import type { Effect, ScheduledOperation } from '../../src/engine/types';
 import { validate } from '../../src/engine/validator';
-import { sampleModel } from '../support/sample-model';
+import { BREAKDOWN_ASM_02, sampleModel } from '../support/sample-model';
 import { DELAY_POL_3001 } from '../support/worked-example';
 
 const model = sampleModel();
@@ -54,9 +54,9 @@ describe('validator', () => {
   });
 
   it('catches an operation during downtime (DOWNTIME)', () => {
-    // ASM-02 is down on Dec 8 from 06:00 to 22:00; MO-1001 moved onto it at its baseline time.
-    const found = errors(withChange('MO-1001|10', { equipmentId: 'ASM-02' }));
-    expect(found.some((v) => v.constraintType === 'DOWNTIME' && v.operationId === 'MO-1001|10' && v.minutes === 480)).toBe(true);
+    // ASM-02 breaks down on Dec 9 from 10:00 to 18:00; MO-1009's assembly is planned there from 10:27 to 12:15.
+    const found = errors(baseline, [BREAKDOWN_ASM_02]);
+    expect(found.some((v) => v.constraintType === 'DOWNTIME' && v.operationId === 'MO-1009|10' && v.minutes === 108)).toBe(true);
   });
 
   it('catches an operation that starts before its material is there (MATERIAL)', () => {

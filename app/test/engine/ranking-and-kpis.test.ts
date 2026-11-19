@@ -7,7 +7,8 @@ import { computeScenario, ENGINE_VERSION, operationStatuses } from '../../src/en
 import { units } from '../../src/engine/qty';
 import { rank, recommend, type Rankable } from '../../src/engine/ranking';
 import { KPI_NAMES, type Kpis } from '../../src/engine/types';
-import { sampleModel } from '../support/sample-model';
+import { toMinutes } from '../../src/engine/time';
+import { BREAKDOWN_ASM_02, sampleModel } from '../support/sample-model';
 import { DELAY_POL_3001, workedExample } from '../support/worked-example';
 
 const kpis = (over: Partial<Record<keyof Kpis, number>>): Kpis =>
@@ -129,11 +130,13 @@ describe('KPIs and risk', () => {
   });
 
   it('subtracts downtime from a machine shift', () => {
-    const r = computeScenario(sampleModel(), { kind: 'BASELINE' });
-    const asm02 = r.equipmentCapacity.filter((c) => c.equipmentId === 'ASM-02').slice(0, 2);
+    // The breakdown takes 10:00 to 14:00 from the morning shift and 14:00 to 18:00 from the afternoon one.
+    const r = computeScenario(sampleModel(), { kind: 'DISRUPTION', effects: [BREAKDOWN_ASM_02] });
+    const dec9 = toMinutes('2026-12-09 00:00:00');
+    const asm02 = r.equipmentCapacity.filter((c) => c.equipmentId === 'ASM-02' && c.shiftStart >= dec9).slice(0, 2);
     expect(asm02.map((c) => [c.scheduledMinutes, c.downtimeMinutes, c.availableMinutes])).toEqual([
-      [480, 480, 0],
-      [480, 480, 0],
+      [480, 240, 240],
+      [480, 240, 240],
     ]);
   });
 });

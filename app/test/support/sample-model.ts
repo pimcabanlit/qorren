@@ -7,7 +7,8 @@ import { join } from 'node:path';
 import { parseCsv } from '../../src/data/csv';
 import { formatDecimal, parseDecimal } from '../../src/data/decimal';
 import { buildPlantModel, type CoreRows, type Row } from '../../src/planning/model';
-import type { PlantModel } from '../../src/engine/types';
+import { toMinutes } from '../../src/engine/time';
+import type { Effect, PlantModel } from '../../src/engine/types';
 
 const DIR = join(__dirname, '..', '..', 'sample-plant');
 
@@ -116,3 +117,11 @@ export function sampleCoreRows(): CoreRows {
 export function sampleModel(): PlantModel {
   return buildPlantModel(sampleCoreRows());
 }
+
+/** The demo breakdown (PM-1): ASM-02 down on Dec 9 from 10:00 to 18:00, in the middle of MO-1003's assembly. */
+export const BREAKDOWN_ASM_02: Effect = {
+  type: 'EQUIPMENT_UNAVAILABLE',
+  equipmentId: 'ASM-02',
+  start: toMinutes('2026-12-09 10:00:00'),
+  end: toMinutes('2026-12-09 18:00:00'),
+};

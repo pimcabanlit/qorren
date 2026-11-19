@@ -494,10 +494,14 @@ async function writeScenario(execute: Execute, s: ScenarioToCompute, plantId: st
   await insertRows(
     execute,
     'schedule_operation',
-    ['schedule_operation_id', 'scenario_id', 'production_order_id', 'routing_operation_id', 'work_center_id', 'equipment_id', 'sequence_no', 'scheduled_start', 'scheduled_end', 'setup_minutes', 'changeover_minutes', 'run_minutes', 'baseline_start', 'baseline_equipment_id', 'operation_status', 'created_at'],
+    [
+      'schedule_operation_id', 'scenario_id', 'production_order_id', 'routing_operation_id', 'work_center_id', 'equipment_id', 'sequence_no', 'scheduled_start', 'scheduled_end',
+      'setup_minutes', 'changeover_minutes', 'run_minutes', 'baseline_start', 'baseline_equipment_id', 'operation_status', 'created_at', 'paused_at', 'resumed_at',
+    ],
     r.operations.map((o) => [
       newId(), s.scenarioId, o.orderId, o.routingOperationId, o.workCenterId, o.equipmentId, o.machineSequence, t(o.start), t(o.end), o.setupMinutes, o.changeoverMinutes, o.runMinutes,
       o.baselineStart === null ? null : t(o.baselineStart), o.baselineEquipmentId, statuses.get(o.operationId)!, at,
+      o.pause ? t(o.pause.start) : null, o.pause ? t(o.pause.end) : null,
     ]),
   );
   await insertRows(

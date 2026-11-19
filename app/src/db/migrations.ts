@@ -1263,6 +1263,17 @@ export const MIGRATIONS: readonly Migration[] = [
     table: 'system_agent_step',
     statement: 'ALTER TABLE system_agent_step ADD COLUMN IF NOT EXISTS numbers_json TEXT',
   },
+  // 0.5.0: an operation that had started when its machine broke down pauses and resumes after the repair.
+  {
+    name: 'v071_alter_schedule_operation',
+    table: 'schedule_operation',
+    statement: 'ALTER TABLE schedule_operation ADD COLUMN IF NOT EXISTS paused_at DATETIME',
+  },
+  {
+    name: 'v072_alter_schedule_operation',
+    table: 'schedule_operation',
+    statement: 'ALTER TABLE schedule_operation ADD COLUMN IF NOT EXISTS resumed_at DATETIME',
+  },
 ];
 
 /** True for a migration that creates a table (v001 to v058), false for one that adds an index or a column. */

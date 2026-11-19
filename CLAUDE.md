@@ -83,7 +83,7 @@ npm ci              # install exact versions from package-lock.json
 npm run lint        # ESLint, including the UI Kit rules (no HTML elements, no @forge/ui) and engine purity (no clock, randomness or I/O)
 npm run typecheck   # tsc, strict
 npm test            # Vitest: schema and import specs against the data dictionary, every validation rule, sample plant, jobs,
-                    #   the engine (worked example, validator, 200 seeded disruptions, what-ifs), forms and screens,
+                    #   the engine (worked example, the demo breakdown, validator, 200 seeded disruptions, what-ifs), forms and screens,
                     #   Jira setup, decisions and actions, the issue panel and Confluence pages against a fake Jira,
                     #   the Rovo actions, related work and similar decisions, the number check, the agent test set and show the working
 npm run check       # all three; what CI runs (.github/workflows/ci.yml), which also runs test/integration on a TiDB service
@@ -103,7 +103,7 @@ forge lint          # after every manifest change; needs the signed-in CLI, so C
   `overview.ts` (the global page's reads).
 - `app/src/engine/`: the deterministic engine, pure (no Forge, I/O, clock or randomness; ESLint enforces it).
   `overlay.ts` (disruption effects), `explosion.ts`, `material.ts`, `calendar.ts`, `scheduler.ts` (four
-  strategies and what-ifs), `validator.ts` (the hard constraints, separate from the scheduler),
+  strategies and what-ifs; started work is frozen and an interrupted job pauses on its machine), `validator.ts` (the hard constraints, separate from the scheduler),
   `analytics.ts`, `kpis.ts`, `ranking.ts`, `engine.ts` (one scenario in, every figure out; `ENGINE_VERSION`
   equals the package version), and `types.ts`, `qty.ts`, `time.ts` (types, decimal and minute helpers).
 - `app/src/planning/`: between the engine and Forge SQL. `model.ts` (core rows to a plant model, the

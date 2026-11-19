@@ -161,6 +161,8 @@ export interface ImpactOperationRow {
   changeoverMinutes: number;
   runMinutes: number;
   placed: boolean;
+  /** When a breakdown stopped it after it had started: it stops at start and carries on at end. */
+  pause: { start: string; end: string } | null;
   /** FEASIBLE or INFEASIBLE, as the engine stored it. */
   status: string;
   /** The busiest shift of its machine that it runs in: the basis of the capacity risk. */

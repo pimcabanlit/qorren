@@ -404,7 +404,12 @@ const OrderBody = ({ impact }: { impact: OrderImpact }) => {
               cells: [
                 { key: 'op', content: o.operation },
                 { key: 'planned', content: [o.baselineMachine ?? 'no machine', o.baselineStart ? at(o.baselineStart, zone) : 'no start'].join(', ') },
-                { key: 'now', content: o.placed ? `${o.machine ?? 'no machine'}, ${at(o.start, zone)} to ${at(o.end, zone)}` : 'Could not be placed' },
+                {
+                  key: 'now',
+                  content: o.placed
+                    ? `${o.machine ?? 'no machine'}, ${at(o.start, zone)} to ${at(o.end, zone)}${o.pause ? `; paused ${at(o.pause.start, zone)} to ${at(o.pause.end, zone)} for the repair` : ''}`
+                    : 'Could not be placed',
+                },
                 { key: 'minutes', content: `${n(o.setupMinutes)} + ${n(o.changeoverMinutes)} + ${n(o.runMinutes)} min` },
                 {
                   key: 'shift',

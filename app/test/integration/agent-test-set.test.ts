@@ -67,7 +67,7 @@ const IDEAL: Record<string, { calls: Array<[string, Run, Record<string, unknown>
   Q18: {
     calls: [
       ['get-disruption-brief', getDisruptionBrief, { disruption: 'POL-3001' }],
-      ['save-investigation-summary', agent.saveSummary, { disruption: 'POL-3001', summary: 'MO-1002 is short 7 EA of HSG-200. B is recommended: 0 late orders, 8 operations moved.' }],
+      ['save-investigation-summary', agent.saveSummary, { disruption: 'POL-3001', summary: 'MO-1002 is short 7 EA of HSG-200. B is recommended: 0 late orders, 38 operations moved.' }],
     ],
   },
 };

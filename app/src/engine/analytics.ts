@@ -5,7 +5,7 @@
 import { downMinutes, shiftCapacity, workingShifts } from './calendar';
 import type { ScenarioView } from './overlay';
 import { percent, qtyText, UNIT } from './qty';
-import { minutesText, overlap } from './time';
+import { minutesText, runOverlap } from './time';
 import type {
   DeliveryRiskRow,
   EquipmentCapacityRow,
@@ -57,7 +57,7 @@ export function equipmentCapacity(view: ScenarioView, schedule: ScheduledOperati
     const ops = placedOn.get(machine.id) ?? [];
     for (const shift of shifts) {
       const available = shiftCapacity(view, machine.id, shift);
-      const load = ops.reduce((sum, s) => sum + overlap(s.start, s.end, shift.start, shift.end), 0);
+      const load = ops.reduce((sum, s) => sum + runOverlap(s, shift.start, shift.end), 0);
       rows.push({
         equipmentId: machine.id,
         shiftStart: shift.start,
@@ -192,7 +192,7 @@ export function deliveryRisk(
         continue;
       }
       for (const shift of shifts) {
-        if (overlap(s.start, s.end, shift.start, shift.end) === 0) continue;
+        if (runOverlap(s, shift.start, shift.end) === 0) continue;
         const row = shiftUtil.get(`${s.equipmentId}|${shift.start}`);
         if (row && (!busiest || row.utilizationPct > busiest.pct)) busiest = { pct: row.utilizationPct, equipmentId: s.equipmentId };
       }

@@ -636,7 +636,7 @@ describe('show the working', () => {
     moreStockItems: 0,
     operations: [{
       operation: 'MO-1002 op 10 (ASM)', workCenter: 'WC-ASM', baselineMachine: 'ASM-01', baselineStart: '2026-12-08 14:00:00', machine: 'ASM-01', start: '2026-12-08 14:00:00', end: '2026-12-08 20:00:00',
-      setupMinutes: 60, changeoverMinutes: 0, runMinutes: 300, placed: true, status: 'INFEASIBLE',
+      setupMinutes: 60, changeoverMinutes: 0, runMinutes: 300, placed: true, pause: null, status: 'INFEASIBLE',
       busiestShift: { start: '2026-12-08 14:00:00', end: '2026-12-08 22:00:00', availableMinutes: 480, loadMinutes: 360, utilization: '75.0000' },
     }],
     source: { calculationRunId: 'run-1', tables: ['fact_material_requirement'] },

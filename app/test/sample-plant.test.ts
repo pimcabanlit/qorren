@@ -134,9 +134,11 @@ describe('sample plant baseline plan', () => {
     expect(formatDecimal(after1001 - 100_000n)).toBe('-7.0000');
     const pol = load('purchase_order_line').find((p) => p.source_record_id === 'POL-3001')!;
     expect([pol.item_id, pol.ordered_qty, pol.expected_delivery_date]).toEqual(['HSG-200', '40.0000', '2026-12-08 08:00']);
-    // ASM-01 is free all of Dec 9, where both alternatives of the worked example move orders.
-    const dec9 = ops.filter((o) => o.equipment_id === 'ASM-01' && o.planned_start.startsWith('2026-12-09'));
-    expect(dec9).toEqual([]);
+    // Both assembly machines are fully booked from the start of Dec 9, so a late delivery for MO-1002 pushes other work.
+    for (const machine of ['ASM-01', 'ASM-02']) {
+      const dec9 = ops.filter((o) => o.equipment_id === machine && o.planned_start.startsWith('2026-12-09')).map((o) => o.planned_start).sort();
+      expect(dec9[0], machine).toBe('2026-12-09 06:00');
+    }
     const asm02 = load('operation_equipment').filter((r) => r.routing_operation_id === 'RT-P100-A|10').map((r) => [r.equipment_id, r.efficiency_factor]);
     expect(asm02).toEqual([['ASM-01', '1.0000'], ['ASM-02', '0.8000']]);
   });

@@ -199,6 +199,11 @@ export interface ScheduledOperation {
   machineSequence: number;
   baselineStart: Minutes | null;
   baselineEquipmentId: string | null;
+  /**
+   * Set only for an operation that had started when a machine went down under it: it stops at
+   * `start`, waits, and runs the rest of its minutes from `end` (see scheduler.ts, "Frozen work").
+   */
+  pause?: { start: Minutes; end: Minutes } | null;
 }
 
 export type ConstraintType = 'MATERIAL' | 'CAPACITY' | 'SEQUENCE' | 'CALENDAR' | 'DOWNTIME' | 'EQUIPMENT' | 'SAFETY_STOCK' | 'DUE_DATE';

@@ -230,8 +230,8 @@ first shift when there is none), and ends at the end of the last shift.
 | --- | --- |
 | Overlay | Applies the scenario's disruption effects to the core data in memory |
 | Analytics | BOM explosion, material requirements, time-phased projection, machine and work center capacity, delivery risk |
-| Scheduler | Places operations on capable machines in shifts, by strategy, with changeovers and predecessor links |
-| Validator | Separate code that checks every placed operation against the five hard constraints and records violations |
+| Scheduler | Places operations on capable machines in shifts, by strategy, with changeovers and predecessor links. A machine that works never waits while a job is ready for it. After a breakdown, work that had started stays where it is, and the job on the broken machine pauses and resumes after the repair (data dictionary, "Work that has started") |
+| Validator | Separate code that checks every placed operation against the five hard constraints, and that started work was not moved, and records violations |
 | KPIs and ranking | The eight KPIs and the default ranking, with ties broken by strategy order and then scenario ID. The rank is worked out when the scenarios are read |
 | Recommendation | Template text built from the ranked results (no model), with evidence references to the rows |
 
