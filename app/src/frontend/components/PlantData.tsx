@@ -129,6 +129,10 @@ export const PlantData = () => {
           A small pump plant with 30 production orders, 10 machines and two weeks of shifts, imported through the same CSV
           import as your own data. Loading it again changes nothing: files that imported cleanly before are skipped.
         </Text>
+        <Text>
+          It assumes the plant runs two 8-hour shifts, 6 AM to 10 PM, Monday to Friday. Nights and weekends are off, so no work is
+          scheduled then, and a breakdown pushes work into the evening shift or the next working day.
+        </Text>
         <Inline>
           <LoadingButton appearance="primary" isLoading={starting === 'sample'} isDisabled={busy || starting !== undefined} onClick={loadSample}>
             Load sample plant

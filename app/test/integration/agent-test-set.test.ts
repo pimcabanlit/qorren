@@ -155,8 +155,8 @@ describe.skipIf(!TIDB_URL)('the agent test set and the brief against TiDB', () =
     // The budget counts the sections and the quoted text; the figures go to the step log, not the context.
     expect(JSON.stringify({ items: brief.items, quoted: brief.quoted }).length).toBeLessThanOrEqual(BRIEF_BUDGET);
     expect(all).toContain('MO-1002');
-    expect(lines.some((l) => l.startsWith('Option A · Keep the sequence'))).toBe(true);
-    expect(lines.some((l) => l.startsWith('Option B · Earliest due date first (recommended)'))).toBe(true);
+    expect(lines.some((l) => l.startsWith('Keep the sequence'))).toBe(true);
+    expect(lines.some((l) => l.startsWith('Earliest due date first (recommended)'))).toBe(true);
     expect(lines).toContain('Safety Stock Policy (page 65601, v3), "Late supplier deliveries": see quoted.');
     const excerpt = (brief.quoted ?? []).find((q) => q.source.includes('Safety Stock Policy'));
     expect(excerpt?.text).toContain('expedite with the supplier first');

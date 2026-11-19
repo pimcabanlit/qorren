@@ -815,9 +815,10 @@ for the next try. UK: `(scenario_id, order_operation_id, change_type)`.
 
 **Scenario sets (Phase 3).** Recording a disruption creates a set of five scenarios in one statement,
 all `COMPUTING`: the disrupted plan (`DISRUPTION`, named "Original plan") and one `ALTERNATIVE` per
-strategy, named "Option A · Keep the sequence", "Option B · Earliest due date first", "Option C · Highest
-priority first" and "Option D · Move to other machines". Sets created before version 0.4.1 stored
-"Disrupted plan" and "A · Keep the sequence" and so on; reads show them under the current names, and
+strategy, named in plain words: "Keep the sequence", "Earliest due date first", "Highest priority first"
+and "Move to other machines" (they used to carry a letter, A to D). Sets created before
+version 0.4.1 stored "Disrupted plan" and "A · Keep the sequence", and sets created before Nov 19, 2026 "Option A ·
+Keep the sequence" and so on; reads show them under the current names, and
 `schedule_recommendation.description` the same way. Each alternative's `parent_scenario_id` is the
 disrupted plan. A what-if is
 an `ALTERNATIVE` with strategy `MANUAL`, the same parent, and the name "What-if N · " followed by its
@@ -1357,8 +1358,8 @@ a number has a step exactly when it checked:
 - **A figure first.** Among the steps' figures that match the number (as above), the one shown is the
   best by the words of the number's clause (the text between commas, colons or brackets around it, up
   to 4 words each side) against the figure's name and label ("priority 1" → `priority`, "0 late orders"
-  → `LATE_ORDERS`), then by the words of its sentence against what the figure is about ("Option B
-  (Earliest due date first) ... 0 late orders" → option B's), then the newest step. The figure is shown
+  → `LATE_ORDERS`), then by the words of its sentence against what the figure is about ("Earliest
+  due date first ... 0 late orders" → that option's), then the newest step. The figure is shown
   with its value, what it is about, its table and its calculation run.
 - **Else the newest step** whose one-line answer (`result_summary`), full answer (`numbers_json`) or
   input holds the number, in that order.
@@ -1425,7 +1426,7 @@ number (a running piece of under about 3.5% of the day shows none, and the pause
 when the option moves it (another machine, start or end), teal when it pauses for a repair (`paused_at`,
 `resumed_at`), outlined in red when its order finishes late (`fact_order_delivery_risk`) or, in the
 original plan, when the engine marked it infeasible. A machine's `EQUIPMENT_UNAVAILABLE` window is a red
-band under its row. Under the drawing, every changed operation is listed (at most 25, the rest counted)
+band under its row (the window is not repeated in words above the drawing). Under the drawing, every changed operation is listed (at most 25, the rest counted)
 with its machine and times before and after, and a note when it pauses or its order goes late. The original
 plan, selected on its own, is drawn alone with its clashes.
 
@@ -1589,7 +1590,7 @@ The sample plant that a judge loads is imported through the same CSV import as a
 | Baseline plan operations | 91 |
 | Inventory snapshots / purchase order lines | 30 / 15 |
 | Downtime events | 5 |
-| Shifts | 28: two shifts a day, Dec 8 to 21, 2026 (weekends listed as non-working) |
+| Shifts | 28: two 8-hour shifts a day, 06:00–14:00 and 14:00–22:00, Dec 8 to 21, 2026 (weekends listed as non-working) |
 
 It must include at least: one multi-level BOM; one component shared by several products; two purchase
 order lines from the same supplier that can each be entered as a delay (so a second delay finds the
@@ -1624,12 +1625,15 @@ Work that started before 10:00 never moves.
 
 | Option | What changes | Late orders |
 | --- | --- | --- |
-| A · Keep the sequence | The jobs behind `MO-1003` on `ASM-02` wait for the repair; the test stand runs what is ready | `MO-1008` 185, `MO-1009` 20 minutes |
-| B · Earliest due date first | Each free machine runs the ready job due soonest | `MO-1008` 90 minutes |
-| C · Highest priority first | Each free machine runs the ready job with the highest priority | `MO-1008` 45, `MO-1009` 20 minutes |
-| D · Move to other machines | `MO-1009`, `MO-1008` and `MO-1011` move to `ASM-01`; `MO-1020` moves to `ASM-02` after the repair | `MO-1003` 35 minutes |
+| Keep the sequence | The jobs behind `MO-1003` on `ASM-02` wait for the repair; the test stand runs what is ready | `MO-1008` 185, `MO-1009` 20 minutes |
+| Earliest due date first | Each free machine runs the ready job due soonest | `MO-1008` 90 minutes |
+| Highest priority first | Each free machine runs the ready job with the highest priority | `MO-1008` 45, `MO-1009` 20 minutes |
+| Move to other machines | `MO-1009`, `MO-1008` and `MO-1011` move to `ASM-01`; `MO-1020` moves to `ASM-02` after the repair | `MO-1003` 35 minutes |
 
-All four are feasible; they rank D, B, C, A.
+All four are feasible; they rank Move to other machines, Earliest due date first, Highest priority first,
+Keep the sequence. Lateness is small because the plant has slack around the breakdown: it works two shifts
+(06:00–22:00) Monday to Friday, so the queue on `ASM-02` moves into the evening shift and the next morning,
+and most orders are not due until the next day or later.
 
 ## Changes from v1.0
 

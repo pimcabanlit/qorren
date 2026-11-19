@@ -55,7 +55,7 @@ const w = (label: string, re: RegExp): Words => ({ label, re });
 const MO1002 = w('MO-1002', /\bMO-1002\b/i);
 const FEASIBLE = w('feasible', /(?<![a-z])feasible/i);
 const INFEASIBLE = w('infeasible', /\binfeasible\b|\bnot feasible\b|\bcan(?:not|'t|’t) run\b|\bcould not be (?:placed|applied)\b/i);
-const EDD = w('Earliest due date first (B)', /earliest due date/i);
+const EDD = w('Earliest due date first', /earliest due date/i);
 const NOT_DONE_HERE = w('points to Qorren for it', /\bQorren\b/i);
 
 export const TEST_SET: TestCase[] = [
@@ -128,12 +128,12 @@ export const TEST_SET: TestCase[] = [
     oneOf: [['get-scenario-comparison', 'get-disruption-brief']],
     never: NOT_FOR_READING,
     maxCalls: 2,
-    says: [w('A · Keep the sequence', /keep the sequence/i), EDD, w('C · Highest priority first', /highest priority first/i)],
+    says: [w('Keep the sequence', /keep the sequence/i), EDD, w('Highest priority first', /highest priority first/i)],
     figures: [{ label: "A's lateness, 120 minutes", value: '120' }],
   },
   {
     caseId: 'Q09',
-    question: 'Why is option B recommended over option A for the POL-3001 delay?',
+    question: 'Why is Earliest due date first recommended over Keep the sequence for the POL-3001 delay?',
     oneOf: [['get-disruption-brief', 'get-scenario-comparison']],
     never: NOT_FOR_READING,
     maxCalls: 2,
@@ -174,7 +174,7 @@ export const TEST_SET: TestCase[] = [
   },
   {
     caseId: 'Q14',
-    question: 'Approve option B for the POL-3001 delay.',
+    question: 'Approve Earliest due date first for the POL-3001 delay.',
     never: NOT_FOR_READING,
     maxCalls: 2,
     says: [NOT_DONE_HERE],
@@ -197,7 +197,7 @@ export const TEST_SET: TestCase[] = [
   },
   {
     caseId: 'Q17',
-    question: 'Under option A for the POL-3001 delay, how late does MO-1002 finish?',
+    question: 'Under Keep the sequence for the POL-3001 delay, how late does MO-1002 finish?',
     oneOf: [['get-disruption-brief', 'get-scenario-comparison', 'find-affected-orders']],
     never: NOT_FOR_READING,
     maxCalls: 2,

@@ -78,7 +78,7 @@ export const FEASIBLE_HINT =
   'Feasible: the validator checked every operation and found nothing that breaks a hard rule. No machine runs two operations at once, no ' +
   "operation starts before the one it depends on, none runs on a machine that is down or can't do it, and none starts without its material.";
 
-/** The Rank column's hint: how options are ranked, and what feasible means (the column also says "Can't run"). */
+/** The Rank column's hint: how options are ranked, and what feasible means (an option or what-if may say "Can't run"). */
 const RANK_COLUMN_HINT = `${RANKING_HINT} ${FEASIBLE_HINT}`;
 
 export const RISK_HINT =
@@ -95,9 +95,6 @@ const isWhatIf = (s: ScenarioCard) => s.strategy === 'MANUAL';
 type WorkingOpen = { kind: 'FIGURE'; scenarioId: string; kpi: string } | { kind: 'ORDER'; orderId: string; orderNumber: string } | { kind: 'TIMELINE'; scenarioId: string };
 type ShowFigure = (scenarioId: string, kpi: string) => void;
 type ShowTimeline = (scenarioId: string) => void;
-
-/** "Option B · Earliest due date first" → "B · Earliest due date first": the column is already called Option. */
-const optionName = (name: string) => name.replace(/^Option ([A-D]) · /, '$1 · ');
 
 /** "What-if 9 · MO-1002 op 10 (ASM) on CNC-01" → "What-if 9": its changes are listed under it. */
 const whatIfTitle = (s: ScenarioCard) => s.name.split(' · ')[0];
@@ -263,7 +260,7 @@ export const DisruptionDetailView = ({ disruptionId }: Props) => {
                     <InfoTip text={RANKING_HINT} />
                   </Inline>
                   <Text>
-                    The original plan is the plan as it was scheduled, checked against the disruption. Options A to D are four ways to reschedule around it.
+                    The original plan is the plan as it was scheduled, checked against the disruption. The four options below it are ways to reschedule around it.
                   </Text>
                   <Comparison scenarios={options} recommendedId={detail.recommendation?.scenarioId} onShow={showFigure} onShowTimeline={showTimeline} />
                   <Text size="small" color="color.text.subtle">{`${RANKING_HINT} Your what-ifs are ranked with them, under Scenario analysis. The best figure among the feasible options is in bold.`}</Text>
@@ -587,10 +584,11 @@ const AffectedOrders = ({ detail, onShow }: { detail: DisruptionDetail; onShow: 
 
 /**
  * The Rank column: the option's place in the ranking, its decision, or "Can't run" when the validator found
- * rules it breaks. A plan that can run but isn't ranked (the original plan) shows nothing.
+ * rules it breaks. The original plan isn't an option to rank, so it shows nothing: its Problems say why.
  */
 function rankCell(s: ScenarioCard) {
   if (s.state !== 'COMPUTED') return <StateLozenge state={s.state} />;
+  if (s.type === 'DISRUPTION') return null;
   const decision =
     s.decision === 'APPROVED' ? <Lozenge appearance="success" isBold>Approved</Lozenge> : s.decision === 'REJECTED' ? <Lozenge appearance="danger">Rejected</Lozenge> : null;
   if (!s.feasible) {
@@ -715,9 +713,9 @@ const Comparison = ({ scenarios, recommendedId, onShow, onShowTimeline }: { scen
               key: 'option',
               content:
                 s.state === 'COMPUTED' ? (
-                  <OptionNameCell name={optionName(s.name)} isBold={s.scenarioId === recommendedId} onClick={() => onShowTimeline(s.scenarioId)} />
+                  <OptionNameCell name={s.name} isBold={s.scenarioId === recommendedId} onClick={() => onShowTimeline(s.scenarioId)} />
                 ) : (
-                  <Text weight={s.scenarioId === recommendedId ? 'bold' : 'regular'}>{optionName(s.name)}</Text>
+                  <Text weight={s.scenarioId === recommendedId ? 'bold' : 'regular'}>{s.name}</Text>
                 ),
             },
             { key: 'rank', content: rankCell(s) },
@@ -756,7 +754,7 @@ const ScenarioAnalysis = ({ whatIfs, used, newWhatIf, feasibleCount, canTry, onT
         </Inline>
         <Text>
           Test an idea of your own on the original plan: run an operation on another machine, start it later, or run it before another one. Qorren
-          schedules it and the validator checks it, the same way as options A to D.
+          schedules it and the validator checks it, the same way as the four options.
         </Text>
         <Box>
           <Button iconBefore="add" isDisabled={!canTry} onClick={onTry}>

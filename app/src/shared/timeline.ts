@@ -74,8 +74,6 @@ export interface OptionTimeline {
   machines: string[];
   /** In words: what changes and what goes late, such as "13 operations move … Late: MO-1003 by 35 min." */
   summary: string;
-  /** The disruption's machine windows in words, such as "ASM-02 down Dec 9, 2026, 10 AM to 6 PM". */
-  downtime: string[];
   /** The changed operations, earliest first in the option, at most TIMELINE_CHANGES; moreChanges counts the rest. */
   changes: TimelineChange[];
   moreChanges: number;

@@ -7,7 +7,7 @@
 // So the figure shown is the best match by value first; then by the words of its clause (the summary
 // text between commas, colons or brackets around the number) against the figure's name ("priority 1"
 // → the priority figure, "0 late orders" → late orders); then by the words of its sentence against what
-// the figure is about ("Option B (Earliest due date first) ... 0 late orders" → option B's); then the
+// the figure is about ("Earliest due date first ... 0 late orders" → that option's); then the
 // newest step. When no figure matches, the newest step whose answer or input holds the number is shown.
 // This is a pointer for a reader to check, not a proof of what the agent meant: the screen says so.
 

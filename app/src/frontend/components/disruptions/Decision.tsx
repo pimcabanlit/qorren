@@ -39,12 +39,11 @@ import { textValue } from './common';
 
 const DECISION_WORDS = { APPROVED: 'Approved', MODIFIED: 'Approved instead of the recommendation', REJECTED: 'Recommendation rejected' } as const;
 
-/** "Option B · Earliest due date first" → "Approve option B"; "What-if 3 · …" → "Approve what-if 3". */
+/** "What-if 3 · …" → "Approve what-if 3"; any other option → "Approve this option". */
 export function approveLabel(name: string | undefined): string {
-  const option = name ? /^Option ([A-D])\b/.exec(name) : null;
-  if (option) return `Approve option ${option[1]}`;
-  const whatIf = name ? /^What-if (\d+)\b/.exec(name) : null;
-  return whatIf ? `Approve what-if ${whatIf[1]}` : 'Approve';
+  if (!name) return 'Approve';
+  const whatIf = /^What-if (\d+)\b/.exec(name);
+  return whatIf ? `Approve what-if ${whatIf[1]}` : 'Approve this option';
 }
 
 /** An option's key figures in one line, for the choice. */

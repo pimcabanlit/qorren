@@ -81,7 +81,7 @@ const LATE_SHOWN = 3;
 export async function draftActions(execute: Execute, ctx: DecisionContext): Promise<Draft[]> {
   const zone = ctx.timezone;
   const at = (utc: string) => formatPlantTime(utc, zone);
-  const option = ctx.scenarioName;
+  const option = `the approved plan (${ctx.scenarioName})`;
   const drafts: Draft[] = [];
 
   // Late deliveries.
@@ -165,7 +165,7 @@ export async function draftActions(execute: Execute, ctx: DecisionContext): Prom
       type: 'REASSIGN_MACHINE',
       summary: `Move ${n} operation${n === 1 ? '' : 's'} from ${from} to ${to}`,
       description:
-        `In ${option} these run on ${to} instead of ${from}: ` +
+        `In ${option}, these run on ${to} instead of ${from}: ` +
         rows.slice(0, LINES_SHOWN).map((o) => `${label(o)} from ${at(timeText(o.scheduled_start))}`).join('; ') +
         `.${more(n)} Check tooling and programs on ${to} first.`,
       dueUtc: earliest(rows),
@@ -187,7 +187,7 @@ export async function draftActions(execute: Execute, ctx: DecisionContext): Prom
       drafts.push({
         key: `EXPEDITE_ORDER:${text(o.production_order_id)}`,
         type: 'EXPEDITE_ORDER',
-        summary: `Expedite ${text(o.order_number)} (${text(o.item_code)}): ${minutes.toLocaleString('en-US')} minutes late in ${option.split(' · ')[0]}`,
+        summary: `Expedite ${text(o.order_number)} (${text(o.item_code)}): ${minutes.toLocaleString('en-US')} minutes late in the approved plan`,
         description:
           `${text(o.order_number)} is due ${at(timeText(o.due_date))}${optText(o.expected_completion) ? ` and finishes ${at(timeText(o.expected_completion))}` : ''} in ${option}. ` +
           'Find time to bring it forward, or agree a new date with the customer.',
