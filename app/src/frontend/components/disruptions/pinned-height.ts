@@ -6,7 +6,9 @@
  * UI Kit allows no sticky position and drops vh and calc(), and its code can't read the page's height, so
  * this is worked out from the browser window's (outerHeight) or, where that isn't known, the screen's: less
  * the browser's own bars, Jira's top bar and the breadcrumbs. In full screen (F11) the window fills the
- * screen and has no bars, so the page gets all of it. Too tall and the page scrolls a little before they
+ * screen and has no bars, so the page gets all of it. Full screen is read from the browser's display mode,
+ * which the app's frame shares with Jira's page: on a scaled laptop screen the window's height and the
+ * screen's need not match exactly. Too tall and the page scrolls a little before they
  * stop; too short and there is space under them.
  */
 const BROWSER_BARS = 150;
@@ -20,18 +22,30 @@ export interface WindowSize {
   /** The screen's height, and that without the operating system's own bars (the taskbar or dock). */
   screenHeight: number;
   availHeight: number;
+  /** The browser is in full screen, by its display mode. */
+  fullScreen: boolean;
 }
 
 export const windowSize = (): WindowSize => {
-  const g = globalThis as { outerHeight?: number; screen?: { height?: number; availHeight?: number } };
-  return { outerHeight: g.outerHeight ?? 0, screenHeight: g.screen?.height ?? 0, availHeight: g.screen?.availHeight ?? 0 };
+  const g = globalThis as {
+    outerHeight?: number;
+    screen?: { height?: number; availHeight?: number };
+    matchMedia?: (query: string) => { matches: boolean };
+  };
+  return {
+    outerHeight: g.outerHeight ?? 0,
+    screenHeight: g.screen?.height ?? 0,
+    availHeight: g.screen?.availHeight ?? 0,
+    fullScreen: g.matchMedia?.('(display-mode: fullscreen)').matches ?? false,
+  };
 };
 
 /** The height of the browser's page area, or 0 if nothing is known. */
-export function pageHeight({ outerHeight, screenHeight, availHeight }: WindowSize): number {
-  // Full screen: the window is exactly the screen, with no browser bars. A maximised window is not: it is
-  // a little taller than the space it is given (Windows) or shorter than the screen (macOS).
-  if (outerHeight > 0 && outerHeight === screenHeight) return screenHeight;
+export function pageHeight({ outerHeight, screenHeight, availHeight, fullScreen }: WindowSize): number {
+  // Full screen: the page has the whole screen, with no browser bars. Where the display mode isn't known,
+  // a window exactly the screen's height is full screen. A maximised window is not: it is a little taller
+  // than the space it is given (Windows) or shorter than the screen (macOS).
+  if (fullScreen || (outerHeight > 0 && outerHeight === screenHeight)) return screenHeight || outerHeight;
   // A maximised window can report a few pixels more than the screen leaves it.
   const window = outerHeight > 0 && availHeight > 0 ? Math.min(outerHeight, availHeight) : outerHeight || availHeight;
   return window > 0 ? window - BROWSER_BARS : 0;

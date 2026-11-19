@@ -93,8 +93,8 @@ The worked example in the data dictionary, step by step: purchase order line `PO
    Jira's sidebar: groups that fold under a chevron, an icon for each section and count badges. The menu, the title and the
    actions stay put while the open section scrolls (UI Kit has no sticky position and drops vh and calc(), so the menu and each
    section get a height in pixels worked out from the browser window's (the screen's where the window's isn't known), less the
-   browser's bars except in full screen, read again every second so F11 or a resized window is followed, and scroll on
-   their own: a section opens at its top). Beside it sit the title, "Ask Rovo" (the primary button) and "Review and approve", and
+   browser's bars except in full screen (known from the browser's display mode), read again every second so F11 or a resized
+   window is followed, and scroll on their own: a section opens at its top). Beside it sit the title, "Ask Rovo" (the primary button) and "Review and approve", and
    below them the open section. The menu has four groups: Overview (Disruption Issue, Affected orders),
    Analyze (Scenario Analysis, Custom Scenario), Knowledge (Similar Cases, Related work, Agent's work) and
    Decide (Final approval). It opens on Disruption Issue: what happened, its type, when it was recorded,
