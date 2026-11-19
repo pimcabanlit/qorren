@@ -326,7 +326,7 @@ describe('the Disruptions page', () => {
       vi.advanceTimersByTime(5_000);
     });
     await flush();
-    // The case overview holds the details only; the engine's answer is under Options, below the table.
+    // The Disruption Issue section holds the details only; the engine's answer opens Options, above the table.
     expect(renderer.root.findAll((n) => n.props.testId === 'qorren-headline')).toHaveLength(0);
     expect(button(renderer, 'Review and approve').props.appearance).toBeUndefined();
     await openSection('Options');
@@ -339,8 +339,9 @@ describe('the Disruptions page', () => {
     expect(textOf(headline).replace(/\s+/g, ' ')).toContain('Late orders 0');
     expect(textOf(headline)).not.toContain('Original plan:');
     const optionsText = all(renderer);
-    expect(optionsText.indexOf('Initial Insight')).toBeGreaterThan(optionsText.indexOf('The best figure among the feasible options is in bold.'));
-    expect(optionsText.indexOf('Initial Insight')).toBeLessThan(optionsText.indexOf('Problems the validator found'));
+    expect(optionsText.indexOf('Initial Insight')).toBeGreaterThan(-1);
+    expect(optionsText.indexOf('Initial Insight')).toBeLessThan(optionsText.indexOf('Options side by side'));
+    expect(optionsText.indexOf('Options side by side')).toBeLessThan(optionsText.indexOf('Problems the validator found'));
     const text = all(renderer);
     expect(text).not.toContain('Working out the options');
     // B's row: rank 1, 100% on time, 0 lateness, 2 moved, 1,920 minutes shifted.
@@ -451,17 +452,17 @@ describe('the Disruptions page', () => {
     expect(buttons(renderer, 'Review and approve')).toHaveLength(0);
   });
 
-  it('opens on the case overview, with the menu from the top and the title and actions beside it', async () => {
+  it('opens on the Disruption Issue section, with the menu from the top and the title and actions beside it', async () => {
     await open(COMPUTED);
     const text = all(renderer);
-    expect(text).toMatch(/What happened\s+POL-3001 \(HSG-200\) 1,080 minutes late/);
+    expect(text).toMatch(/POL-3001 \(HSG-200\) 1,080 minutes late What happened/);
     expect(text).not.toContain('Options:');
     // Counts are badges beside the label.
-    expect(menuLabels()).toEqual(['Case overview', 'Affected orders 1', 'Options 3', 'Scenario analysis 0', 'Similar decisions', 'Related work', "Agent's work", 'Final approval']);
+    expect(menuLabels()).toEqual(['Disruption Issue', 'Affected orders 1', 'Options 3', 'Scenario analysis 0', 'Similar decisions', 'Related work', "Agent's work", 'Final approval']);
     expect(menuRows().flatMap((r) => r.findAll((n) => is(n, 'Badge'))).map((n) => n.props.appearance)).toEqual(['default', 'default', 'default']);
     // Groups are rows with a chevron, as in Jira's sidebar, and each section has its icon.
     const groupRows = () => renderer.root.findAll((n) => is(n, 'Pressable') && n.props.testId === 'qorren-section-group');
-    expect(groupRows().map((n) => textOf(n).trim())).toEqual(['What happened', 'Compare', 'Context', 'Decide']);
+    expect(groupRows().map((n) => textOf(n).trim())).toEqual(['Overview', 'Compare', 'Context', 'Decide']);
     expect(groupRows().map((n) => n.find((i) => is(i, 'Icon')).props.glyph)).toEqual(['chevron-down', 'chevron-down', 'chevron-down', 'chevron-down']);
     expect(menuRows().map((r) => r.find((i) => is(i, 'Icon')).props.glyph)).toEqual(['overview', 'list-bulleted', 'table', 'flask', 'recent', 'link', 'ai-agent', 'check-circle']);
     // Folding a group hides its sections; opening one of them from elsewhere unfolds it again.
@@ -470,17 +471,26 @@ describe('the Disruptions page', () => {
     expect(menuLabels()).not.toContain('Final approval');
     await act(async () => button(renderer, 'Review and approve').props.onClick());
     expect(openedSection()).toBe('Final approval');
-    await openSection('Case overview');
-    expect(openedSection()).toBe('Case overview');
+    await openSection('Disruption Issue');
+    expect(openedSection()).toBe('Disruption Issue');
     expect(renderer.root.findAll((n) => is(n, 'BreadcrumbsItem')).map((n) => n.props.text)).toEqual(['Qorren', 'Disruptions']);
     // The menu and the title share the top row: the header is drawn inside the menu's layout, above the open section.
     const nav = renderer.root.find((n) => n.props.groups !== undefined && n.props.onSelect !== undefined);
     expect(nav.findAll((n) => is(n, 'Heading') && n.props.as === 'h1')).toHaveLength(1);
     // No status line under the title: the page header has no lozenges.
     expect(nav.findAll((n) => is(n, 'Lozenge') && ['Needs decision', 'Machine down', 'Late delivery'].includes(textOf(n).trim()))).toHaveLength(0);
-    // Each field's label is bold and a size larger than its value.
-    const label = renderer.root.find((n) => is(n, 'Text') && textOf(n).trim() === 'Jira work item');
-    expect(label.props).toMatchObject({ size: 'large', weight: 'bold' });
+    // Each detail is a box as on Jira's summary page: an icon on a tile, the fact in bold, and what it is under it.
+    const boxes = renderer.root.findAll((n) => is(n, 'Inline') && n.props.alignBlock === 'stretch');
+    expect(boxes.map((row) => row.findAll((n) => is(n, 'Icon')).map((i) => i.props.glyph))).toEqual([['warning'], ['tools', 'calendar', 'work-item']]);
+    const fact = (label: string) => {
+      // The innermost Stack that holds the label: the fact and its label, nothing else.
+      const box = renderer.root.findAll((n) => is(n, 'Stack') && n.findAll((t) => is(t, 'Text') && textOf(t).trim() === label && t.props.color === 'color.text.subtle').length > 0).at(-1)!;
+      return box.findAll((t) => is(t, 'Text'))[0];
+    };
+    expect(fact('What happened').props).toMatchObject({ size: 'large', weight: 'bold' });
+    expect(textOf(fact('What happened'))).toBe('POL-3001 (HSG-200) 1,080 minutes late');
+    expect(fact('Type').props).toMatchObject({ size: 'large', weight: 'bold' });
+    expect(textOf(fact('Jira work item'))).toBe('QOR-7');
     expect(renderer.root.find((n) => is(n, 'Heading') && n.props.as === 'h1').children.join('')).toBe(COMPUTED.title);
   });
 
@@ -507,12 +517,23 @@ describe('the Disruptions page', () => {
     expect(menuLabels()).toHaveLength(8);
   });
 
-  it('explains a risk level on hover from its three checks and the reason, and what risk means on its column', async () => {
+  it('lists the affected orders without a risk column, with each order number in the link colour and the columns sized to keep short values on one line', async () => {
     await open(COMPUTED);
-    const tips = renderer.root.findAll((n) => is(n, 'Tooltip'));
-    const onLabel = tips.find((t) => textOf(t).trim() === 'High');
-    expect(onLabel?.props.content).toBe('High risk, the worst of material (high), capacity (none) and delivery (high). Short 7 of HSG-200; 1,080 minutes late.');
-    expect(tips.find((t) => textOf(t).trim() === 'Risk')?.props.content).toMatch(/^Risk is the worst of three checks on the original plan\. Material: high when the order runs short/);
+    await openSection('Affected orders');
+    const table = renderer.root.find((n) => is(n, 'DynamicTable') && n.props.label === 'Affected orders');
+    expect(table.props.head.cells.map((c: { key: string; width?: number }) => [c.key, c.width])).toEqual([
+      ['order', 12],
+      ['item', 10],
+      ['due', 20],
+      ['priority', 9],
+      ['problem', 49],
+    ]);
+    expect(textOf(table)).not.toContain('Risk');
+    expect(textOf(table)).not.toContain('High');
+    const order = table.find((n) => is(n, 'Pressable') && n.props.testId === 'qorren-order');
+    expect(order.find((n) => is(n, 'Text')).props.color).toBe('color.link');
+    expect(textOf(order).trim()).toBe('MO-1002');
+    expect(all(renderer)).not.toContain('Point at a risk label');
   });
 
   it("leaves the original plan unranked with its figures left out, as it can't run, and explains the ranking on hover", async () => {

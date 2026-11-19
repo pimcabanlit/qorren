@@ -745,7 +745,7 @@ machines, so capacity is checked at machine level, not only per work center.
 | `material_risk` | VARCHAR(16) | No | | `NONE`, `LOW`, `MEDIUM`, `HIGH` (rules below) |
 | `capacity_risk` | VARCHAR(16) | No | | Same values |
 | `delivery_risk` | VARCHAR(16) | No | | Same values |
-| `risk_reason` | TEXT | Yes | | Which rule fired, written by code from a template. The Disruptions page shows it, with the three risks, in the tooltip on an order's risk label |
+| `risk_reason` | TEXT | Yes | | Which rule fired, written by code from a template. The Disruptions page shows it, with the three risks, in the order's working (select the order under Affected orders) |
 
 ## Planning tables
 

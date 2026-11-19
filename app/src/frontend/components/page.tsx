@@ -1,10 +1,10 @@
 // The building blocks every Qorren page shares, so the pages look like Jira's own: a page header (breadcrumbs,
-// title, status and actions on the right), cards with a quiet border, figure tiles, label-and-value
-// details, and links that open another Qorren page. UI Kit only: Jira supplies the font, the component
-// shapes and dark mode.
+// title, status and actions on the right), cards with a quiet border, figure tiles, summary boxes (a fact
+// with its icon, as on Jira's summary page), and links that open another Qorren page. UI Kit only: Jira
+// supplies the font, the component shapes and dark mode.
 
 import React from 'react';
-import { Box, Breadcrumbs, BreadcrumbsItem, Heading, Inline, Pressable, Stack, Text, xcss } from '@forge/react';
+import { Box, Breadcrumbs, BreadcrumbsItem, Heading, Icon, Inline, Pressable, Stack, Text, xcss } from '@forge/react';
 import { useProductContext } from '@forge/react';
 import { useNavigation } from '../router';
 import { appUrl, routePath, type Route } from '../routing';
@@ -146,27 +146,62 @@ export const Tiles = ({ children }: { children: React.ReactNode }) => (
   </Inline>
 );
 
-const field = xcss({ width: '200px' });
-const wideField = xcss({ width: '100%' });
+const summaryBox = xcss({
+  borderWidth: 'border.width',
+  borderStyle: 'solid',
+  borderColor: 'color.border',
+  borderRadius: 'radius.large',
+  backgroundColor: 'elevation.surface',
+  height: '100%',
+});
+const summaryIcon = xcss({ borderRadius: 'radius.medium', backgroundColor: 'elevation.surface.sunken', minWidth: '40px' });
+const summaryText = xcss({ flexGrow: 1, minWidth: '0' });
+
+export type SummaryIcon = React.ComponentProps<typeof Icon>['glyph'];
+
+export interface SummaryItem {
+  icon: SummaryIcon;
+  /** The fact itself, in bold; a long one (a sentence or a list) can set plain to keep it in regular type. */
+  value: React.ReactNode;
+  /** What the fact is, under it. */
+  label: string;
+  plain?: boolean;
+}
 
 /**
- * Label and value pairs, like a Jira work item's fields: short ones side by side in even columns, a wide
- * one (a sentence or a list) on a row of its own. Each label sits close above its value, in bold and a size
- * larger, and the pairs keep more space between them than within, so each reads as one group.
+ * One fact as a box, like the boxes on Jira's summary page: an icon on a quiet tile, the fact in bold and
+ * what it is under it, in a smaller, subtle type.
  */
-export const Fields = ({ items }: { items: Array<{ label: string; value: React.ReactNode; wide?: boolean }> }) => (
-  <Inline space="space.400" rowSpace="space.300" shouldWrap>
-    {items.map((f) => (
-      <Box key={f.label} xcss={f.wide ? wideField : field}>
+export const SummaryBox = ({ icon, value, label, plain = false }: SummaryItem) => (
+  <Box xcss={summaryBox} padding="space.300">
+    <Inline space="space.150" alignBlock="center">
+      <Box xcss={summaryIcon} padding="space.100">
+        <Icon glyph={icon} label="" color="color.icon.subtle" />
+      </Box>
+      <Box xcss={summaryText}>
         <Stack space="space.050">
-          {/* Each in its own Box: Jira's page styles put a 12px margin on a paragraph that follows another. */}
+          <Box>{typeof value === 'string' ? <Text size="large" weight={plain ? 'regular' : 'bold'}>{value}</Text> : value}</Box>
           <Box>
-            <Text size="large" weight="bold">
-              {f.label}
-            </Text>
+            <Text color="color.text.subtle">{label}</Text>
           </Box>
-          <Box>{typeof f.value === 'string' ? <Text>{f.value}</Text> : f.value}</Box>
         </Stack>
+      </Box>
+    </Inline>
+  </Box>
+);
+
+/** An even share of the row: every column starts from no width and grows by the same amount. */
+const summaryColumn = xcss({ flexGrow: 1, width: '0px', minWidth: '0' });
+
+/**
+ * Boxes side by side in even columns, all of one row's height. UI Kit has no grid, so each box is an even
+ * share of an Inline.
+ */
+export const SummaryBoxes = ({ items }: { items: SummaryItem[] }) => (
+  <Inline space="space.200" alignBlock="stretch">
+    {items.map((item) => (
+      <Box key={item.label} xcss={summaryColumn}>
+        <SummaryBox {...item} />
       </Box>
     ))}
   </Inline>

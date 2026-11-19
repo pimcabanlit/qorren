@@ -1,16 +1,17 @@
 // One disruption, laid out like a Jira work item: breadcrumbs, then a side menu from the top left with the
 // title and the actions beside it (Ask Rovo, the primary one, and Review and approve), and below them the
-// open section. The menu keeps the page to one part at a time: Case overview (what happened, its type, when it
-// was recorded and its Jira work item, each under a bold label) · Affected orders · Options · Scenario
-// analysis · Similar decisions · Related work · Agent's work · Final approval. "Options" compares the
-// original plan (the plan as scheduled, checked against the disruption) with options A to D, and below the
-// table gives the engine's answer as the "Initial Insight" card: the recommended (or approved) option with
-// what it changes against the original plan. "Scenario analysis" holds "Try a change" and the planner's own
-// what-ifs, newest first. The engine's validator decides feasibility; this screen only shows what it found.
-// While anything is computing the screen reads the disruption again every few seconds; a set that failed
-// or stalled can be computed again. Tooltips explain the risk levels, feasibility and the ranking; the same
-// facts are in the visible text, so nothing depends on hovering. Every figure and every affected order can
-// be selected to show the working: the stored rows it comes from (Working.tsx).
+// open section. The menu keeps the page to one part at a time: Disruption Issue (what happened, its type,
+// when it was recorded, its Jira work item and any notes, each a box with its icon, as on Jira's summary
+// page) · Affected orders · Options · Scenario analysis · Similar decisions · Related work · Agent's work ·
+// Final approval. "Options" opens with the engine's answer, the "Initial Insight" card: the recommended (or
+// approved) option with what it changes against the original plan. Below it the table compares the original
+// plan (the plan as scheduled, checked against the disruption) with the four options. "Scenario analysis"
+// holds "Try a change" and the planner's own what-ifs, newest first. The engine's validator decides
+// feasibility; this screen only shows what it found. While anything is computing the screen reads the
+// disruption again every few seconds; a set that failed or stalled can be computed again. Tooltips explain
+// feasibility and the ranking; the same facts are in the visible text, so nothing depends on hovering. Every
+// figure and every affected order (in the link colour) can be selected to show the working: the stored rows
+// it comes from (Working.tsx).
 
 import React, { useCallback, useEffect, useState } from 'react';
 import {
@@ -24,8 +25,6 @@ import {
   Inline,
   Label,
   Link,
-  List,
-  ListItem,
   Lozenge,
   ModalTransition,
   Pressable,
@@ -37,11 +36,11 @@ import {
   Tooltip,
   xcss,
 } from '@forge/react';
-import { DISRUPTION_TYPE_LABELS, WHAT_IF_LIMITS, type AffectedOrder, type DisruptionDetail, type ScenarioCard } from '../../../shared/planning';
+import { DISRUPTION_TYPE_LABELS, WHAT_IF_LIMITS, type DisruptionDetail, type ScenarioCard } from '../../../shared/planning';
 import { formatKpi, formatPlantTime, kpiLabel } from '../../../shared/format';
 import { failed, invoke } from '../../invoke';
-import { Card, Fields, PageCrumbs, PageHeader } from '../page';
-import { RISK, severityStatus, StatusLozenge } from '../status';
+import { Card, PageCrumbs, PageHeader, SummaryBoxes } from '../page';
+import { severityStatus, StatusLozenge } from '../status';
 import { POLL_MS, selected, StateLozenge, type Option } from './common';
 import { AgentActivitySection } from './Agent';
 import { AskRovo, RelatedWorkSection, SimilarDecisions } from './Context';
@@ -80,11 +79,6 @@ export const FEASIBLE_HINT =
 
 /** The Rank column's hint: how options are ranked, and what feasible means (an option or what-if may say "Can't run"). */
 const RANK_COLUMN_HINT = `${RANKING_HINT} ${FEASIBLE_HINT}`;
-
-export const RISK_HINT =
-  'Risk is the worst of three checks on the original plan. Material: high when the order runs short, medium when stock it uses falls below ' +
-  'safety level. Capacity: high when an operation cannot be placed, medium or low when a machine it uses is over 90% or 75% busy. Delivery: high ' +
-  'when the order is late, medium or low when it has under 4 hours or under a day to spare.';
 
 /** The sections of one disruption, in the side menu. */
 type Section = 'OVERVIEW' | 'AFFECTED' | 'OPTIONS' | 'SCENARIOS' | 'SIMILAR' | 'RELATED' | 'AGENT' | 'APPROVAL';
@@ -195,30 +189,53 @@ export const DisruptionDetailView = ({ disruptionId }: Props) => {
 
   const sections: Array<NavGroup<Section>> = [
     {
-      heading: 'What happened',
+      heading: 'Overview',
       sections: [
         {
           key: 'OVERVIEW',
           icon: 'overview',
-          label: 'Case overview',
+          label: 'Disruption Issue',
           content: (
             <Panel>
-              <Stack space="space.300">
-                <Card>
-                  <Fields
-                    items={[
-                      {
-                        label: 'What happened',
-                        value: detail.effects.length > 1 ? <List type="unordered">{detail.effects.map((e) => <ListItem key={e}>{e}</ListItem>)}</List> : (detail.effects[0] ?? detail.title),
-                        wide: true,
-                      },
-                      { label: 'Type', value: DISRUPTION_TYPE_LABELS[detail.type] },
-                      { label: 'Recorded', value: formatPlantTime(detail.createdAt, zone) },
-                      { label: 'Jira work item', value: detail.jiraIssueKey ? <Text><Link href={`/browse/${detail.jiraIssueKey}`}>{detail.jiraIssueKey}</Link></Text> : 'None yet' },
-                      ...(detail.description ? [{ label: 'Notes', value: detail.description, wide: true }] : []),
-                    ]}
-                  />
-                </Card>
+              <Stack space="space.200">
+                <SummaryBoxes
+                  items={[
+                    {
+                      icon: 'warning',
+                      label: 'What happened',
+                      value:
+                        detail.effects.length > 1 ? (
+                          <Stack space="space.050">
+                            {detail.effects.map((e) => (
+                              <Text key={e} size="large" weight="bold">
+                                {e}
+                              </Text>
+                            ))}
+                          </Stack>
+                        ) : (
+                          (detail.effects[0] ?? detail.title)
+                        ),
+                    },
+                  ]}
+                />
+                <SummaryBoxes
+                  items={[
+                    { icon: 'tools', label: 'Type', value: DISRUPTION_TYPE_LABELS[detail.type] },
+                    { icon: 'calendar', label: 'Recorded', value: formatPlantTime(detail.createdAt, zone) },
+                    {
+                      icon: 'work-item',
+                      label: 'Jira work item',
+                      value: detail.jiraIssueKey ? (
+                        <Text size="large" weight="bold">
+                          <Link href={`/browse/${detail.jiraIssueKey}`}>{detail.jiraIssueKey}</Link>
+                        </Text>
+                      ) : (
+                        'None yet'
+                      ),
+                    },
+                  ]}
+                />
+                {detail.description ? <SummaryBoxes items={[{ icon: 'comment', label: 'Notes', value: detail.description, plain: true }]} /> : null}
                 {detail.state === 'COMPUTED' && !detail.recommendation && !detail.decided ? (
                   <SectionMessage appearance="warning" title="No feasible option">
                     <Text>None of the options keeps to every rule. See their problems under Options, or try a change of your own under Scenario analysis.</Text>
@@ -252,6 +269,18 @@ export const DisruptionDetailView = ({ disruptionId }: Props) => {
           content: (
             <Panel>
               <Stack space="space.300">
+                {approved ? (
+                  <Headline label="Approved" scenario={approved} original={original} note="The option the planner approved. Its follow-up actions are under Final approval." onShow={showFigure} />
+                ) : recommended && detail.recommendation ? (
+                  <Headline
+                    label="Initial Insight"
+                    scenario={recommended}
+                    original={original}
+                    note={`Ranked ${recommended.rank ?? 1} of ${feasibleCount} feasible option${feasibleCount === 1 ? '' : 's'} by Qorren's engine, and checked by its validator.`}
+                    description={detail.recommendation.description}
+                    onShow={showFigure}
+                  />
+                ) : null}
                 <Stack space="space.150">
                   <Inline space="space.050" alignBlock="center">
                     <Heading as="h2" size="small">
@@ -266,18 +295,6 @@ export const DisruptionDetailView = ({ disruptionId }: Props) => {
                   <Text size="small" color="color.text.subtle">{`${RANKING_HINT} Your what-ifs are ranked with them, under Scenario analysis. The best figure among the feasible options is in bold.`}</Text>
                   <Text size="small" color="color.text.subtle">{`${SHOW_TIMELINE_HINT} ${SHOW_FIGURE_HINT}`}</Text>
                 </Stack>
-                {approved ? (
-                  <Headline label="Approved" scenario={approved} original={original} note="The option the planner approved. Its follow-up actions are under Final approval." onShow={showFigure} />
-                ) : recommended && detail.recommendation ? (
-                  <Headline
-                    label="Initial Insight"
-                    scenario={recommended}
-                    original={original}
-                    note={`Ranked ${recommended.rank ?? 1} of ${feasibleCount} feasible option${feasibleCount === 1 ? '' : 's'} by Qorren's engine, and checked by its validator.`}
-                    description={detail.recommendation.description}
-                    onShow={showFigure}
-                  />
-                ) : null}
                 <Violations scenarios={options} />
               </Stack>
             </Panel>
@@ -516,14 +533,6 @@ const Hint = ({ label, hint }: { label: string; hint?: string }) =>
     <HeadText>{label}</HeadText>
   );
 
-export function riskHint(order: AffectedOrder): string {
-  const basis = order.riskBasis;
-  if (!order.risk || !basis) return 'No risk figures for this order.';
-  const level = (v: string) => v.toLowerCase();
-  const reason = basis.reason ? ` ${basis.reason}` : '';
-  return `${order.risk.charAt(0)}${level(order.risk.slice(1))} risk, the worst of material (${level(basis.material)}), capacity (${level(basis.capacity)}) and delivery (${level(basis.delivery)}).${reason}`;
-}
-
 const AffectedOrders = ({ detail, onShow }: { detail: DisruptionDetail; onShow: (orderId: string, orderNumber: string) => void }) => {
   const zone = detail.timezone;
   return (
@@ -540,42 +549,27 @@ const AffectedOrders = ({ detail, onShow }: { detail: DisruptionDetail; onShow: 
             label="Affected orders"
             rowsPerPage={20}
             head={tableHead([
-                { key: 'order', content: 'Order' },
-                { key: 'item', content: 'Item' },
-                { key: 'due', content: 'Due' },
-                { key: 'priority', content: <Hint label="Priority" hint="1 is the most urgent." /> },
-                { key: 'problem', content: 'What breaks' },
-                { key: 'risk', content: <Hint label="Risk" hint={RISK_HINT} /> },
+                { key: 'order', content: 'Order', width: 12 },
+                { key: 'item', content: 'Item', width: 10 },
+                { key: 'due', content: 'Due', width: 20 },
+                { key: 'priority', content: <Hint label="Priority" hint="1 is the most urgent." />, width: 9 },
+                { key: 'problem', content: 'What breaks', width: 49 },
               ])}
             rows={detail.affectedOrders.map((o) => ({
               key: o.orderNumber,
               cells: [
                 {
                   key: 'order',
-                  content: (
-                    <Button appearance="subtle" spacing="compact" onClick={() => onShow(o.productionOrderId, o.orderNumber)}>
-                      {o.orderNumber}
-                    </Button>
-                  ),
+                  content: <TextLink testId="qorren-order" onClick={() => onShow(o.productionOrderId, o.orderNumber)}>{o.orderNumber}</TextLink>,
                 },
                 { key: 'item', content: o.itemCode },
                 { key: 'due', content: formatPlantTime(o.due, zone) },
                 { key: 'priority', content: String(o.priority) },
                 { key: 'problem', content: o.problem },
-                {
-                  key: 'risk',
-                  content: o.risk ? (
-                    <Tooltip content={riskHint(o)}>
-                      <StatusLozenge status={RISK[o.risk] ?? { text: o.risk, appearance: 'neutral' }} />
-                    </Tooltip>
-                  ) : (
-                    ''
-                  ),
-                },
               ],
             }))}
           />
-          <Text size="small" color="color.text.subtle">Select an order to see the rows behind it, step by step. Point at a risk label to see what it is based on.</Text>
+          <Text size="small" color="color.text.subtle">Select an order to see the rows behind it, step by step.</Text>
         </Stack>
       )}
     </Stack>
@@ -620,7 +614,7 @@ function problems(s: ScenarioCard): string {
 export const SHOW_FIGURE_HINT = 'Select a figure to see every row it is worked out from, and check that they add up to it.';
 export const SHOW_TIMELINE_HINT = 'Select an option to see its schedule before and after, machine by machine.';
 
-const optionLink = xcss({
+const textLink = xcss({
   backgroundColor: 'color.background.neutral.subtle',
   borderRadius: 'radius.small',
   textAlign: 'start',
@@ -628,13 +622,20 @@ const optionLink = xcss({
   ':hover': { textDecoration: 'underline' },
 });
 
-/** An option's name: selecting it shows its schedule before and after. */
-const OptionNameCell = ({ name, isBold, onClick }: { name: string; isBold: boolean; onClick: () => void }) => (
-  <Pressable testId="qorren-timeline" xcss={optionLink} onClick={onClick}>
-    <Text color="color.link" weight={isBold ? 'bold' : 'medium'}>
-      {name}
+/** Text in the link colour that opens something on this page, such as an option's schedule or an order's rows. */
+const TextLink = ({ children, onClick, testId, weight = 'medium' }: { children: string; onClick: () => void; testId: string; weight?: 'medium' | 'bold' }) => (
+  <Pressable testId={testId} xcss={textLink} onClick={onClick}>
+    <Text color="color.link" weight={weight}>
+      {children}
     </Text>
   </Pressable>
+);
+
+/** An option's name: selecting it shows its schedule before and after. */
+const OptionNameCell = ({ name, isBold, onClick }: { name: string; isBold: boolean; onClick: () => void }) => (
+  <TextLink testId="qorren-timeline" weight={isBold ? 'bold' : 'medium'} onClick={onClick}>
+    {name}
+  </TextLink>
 );
 
 /** Figures where the larger value is better; for the rest, smaller is better. Machine use is neither. */
