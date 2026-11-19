@@ -318,8 +318,11 @@ screens check `rovo.isEnabled()` before offering "Ask Rovo".
   parameter. The app opens the Disruptions page with the "Record disruption" dialog filled in from it (`draftFromUrl` keeps only known
   fields as short strings) and says it was filled in from a link; nothing is recorded until the planner
   saves. The link's site comes from Jira's `serverInfo`, never from the browser's page URL.
-- The disruption screen has "Ask Rovo" (shown only when `rovo.isEnabled()`), which opens the Qorren
-  planner on that disruption with `rovo.open`.
+- The disruption screen has "Ask Rovo" (shown only when `rovo.isEnabled()`), which opens Rovo chat with
+  the Qorren planner selected (`rovo.open` with no `prompt`) and an empty message box: the planner types
+  their own question. `rovo.open` sends any `prompt` at once and can't only fill the box in, so none is
+  passed. Chat doesn't know which Qorren page opened it, so a flag says how to name the disruption: its
+  Jira issue key, or else the plant code its first effect is about (both of which `resolve.ts` accepts).
 - **The agent's work on screen (task 8).** The disruption screen ("The agent's work") and the Jira issue
   panel show the agent's latest saved summary and its newest 25 steps (when, which action in plain words,
   what it was asked with, Qorren's one-line answer, status and for whom). The summary is checked by
