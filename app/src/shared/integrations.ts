@@ -203,7 +203,7 @@ export type IssuePanelData =
       action: ActionView | null;
       decision: DecisionView | null;
       /** The decided scenario, or else the recommended one, with the original plan's figures to compare. */
-      scenario: { name: string; feasible: boolean | null; kpis: KpiValue[]; originalKpis: KpiValue[]; recommended: boolean } | null;
+      scenario: { name: string; feasible: boolean | null; kpis: KpiValue[]; /** Empty when the original plan can't run: its figures would describe a plan that can't happen. */ originalKpis: KpiValue[]; recommended: boolean } | null;
       recommendation: string | null;
       /** The first few affected orders; `affectedTotal` counts them all. */
       affectedOrders: AffectedOrder[];

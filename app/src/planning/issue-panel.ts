@@ -59,7 +59,7 @@ export async function readIssuePanel(execute: Execute, issueKey: unknown, now: D
     disruption: { disruptionId: detail.disruptionId, type: detail.type, title: detail.title, status: detail.status, issueKey: detail.jiraIssueKey, createdAt: detail.createdAt },
     action: action ? actionView(action, detail.timezone) : null,
     decision,
-    scenario: card ? { name: card.name, feasible: card.feasible, kpis: card.kpis, originalKpis: original?.kpis ?? [], recommended: card === recommendedCard && !decidedCard } : null,
+    scenario: card ? { name: card.name, feasible: card.feasible, kpis: card.kpis, originalKpis: original?.feasible ? original.kpis : [], recommended: card === recommendedCard && !decidedCard } : null,
     recommendation: detail.recommendation?.description ?? null,
     affectedOrders: detail.affectedOrders.slice(0, AFFECTED_SHOWN),
     affectedTotal: detail.affectedOrders.length,

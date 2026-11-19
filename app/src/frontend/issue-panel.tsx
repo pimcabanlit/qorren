@@ -141,7 +141,7 @@ export const Panel = () => {
           {scenario.recommended && data.recommendation ? <Text size="small">{data.recommendation}</Text> : null}
           <Tiles>
             {PANEL_KPIS.map((k) => (
-              <StatTile key={k} label={kpiLabel(k)} value={figure(scenario.kpis, k)} hint={`Original plan: ${figure(scenario.originalKpis, k)}`} />
+              <StatTile key={k} label={kpiLabel(k)} value={figure(scenario.kpis, k)} hint={scenario.originalKpis.length > 0 ? `Original plan: ${figure(scenario.originalKpis, k)}` : undefined} />
             ))}
           </Tiles>
         </Stack>
