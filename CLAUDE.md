@@ -134,7 +134,7 @@ forge lint          # after every manifest change; needs the signed-in CLI, so C
   a number, `WideTable` lets a table with many columns scroll sideways rather than squeeze its column names);
   `components/disruptions/` is the Disruptions page (`Disruptions.tsx` the list with its filters and the record dialog
   hook, `RecordDisruption.tsx` the "Record disruption" dialog, `DisruptionDetail.tsx` one disruption: breadcrumbs, then
-  a grouped, collapsible side menu with count badges (`SectionNav.tsx`) from the top left, with the title and actions beside it, for the case overview
+  a side menu in the style of Jira's sidebar (`SectionNav.tsx`: groups that fold under a chevron, an icon per section, count badges) from the top left, with the title and actions beside it, for the case overview
   (what happened), affected orders, options (with the recommended option's "Initial Insight" card below the table), scenario
   analysis, similar decisions, related work, the agent's work and, last, final approval, with tooltips on the basis of risk, feasibility and ranking; `Decision.tsx`, `ActionsModal.tsx`, and `Context.tsx` for
   similar decisions, related work and "Ask Rovo", `Agent.tsx` for the agent's checked summary and steps, also
