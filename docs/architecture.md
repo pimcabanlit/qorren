@@ -112,7 +112,7 @@ The worked example in the data dictionary, step by step: purchase order line `PO
    in bold; selecting an option's name draws its schedule before and after (each in a card of its own, with the plan's name and
    its hours on one line, so both fit in the dialog in full screen), machine by machine, one working
    day per tab, with the jobs that move, pause for a repair or go late; then the violations, in a third
-   card. The three are Jira's own raised card: a soft shadow for the edge, no coloured border), Custom Scenario (the
+   card. The three are Jira's own raised card: a thin border on all four sides with a soft shadow under it, no coloured edge), Custom Scenario (the
    what-ifs, newest first), Similar Cases (such as an earlier delay from the same supplier, with what
    was chosen and whether its follow-up actions were done), Related work (issues and pages from Teamwork
    Graph and the stored links), Agent's work (Rovo's summary in a purple card), and Final approval (a

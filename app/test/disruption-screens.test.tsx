@@ -356,11 +356,19 @@ describe('the Disruptions page', () => {
     expect(textOf(problemsCard)).toContain('Problems the validator found');
     expect(textOf(problemsCard)).toContain('An error means the plan cannot run.');
     expect(problemsCard.find((n) => is(n, 'Heading')).props).toMatchObject({ as: 'h2', size: 'small' });
-    // Jira's own card for all three: a soft shadow for the edge, one xcss style (Jira drops a list), and no
-    // green edge on the insight.
+    // Jira's own card for all three: a real border on all four sides (a shadow alone is cut off at the
+    // sides by the section's scroll area) with a soft shadow under it, one xcss style (Jira drops a list),
+    // and no green edge on the insight.
     for (const card of [headline, optionsCard, problemsCard]) {
       expect(Array.isArray(card.props.xcss)).toBe(false);
-      expect(card.props.xcss).toEqual({ backgroundColor: 'elevation.surface.raised', boxShadow: 'elevation.shadow.raised', borderRadius: 'radius.large' });
+      expect(card.props.xcss).toEqual({
+        borderWidth: 'border.width',
+        borderStyle: 'solid',
+        borderColor: 'color.border',
+        borderRadius: 'radius.large',
+        backgroundColor: 'elevation.surface.raised',
+        boxShadow: 'elevation.shadow.raised',
+      });
     }
     // The ranking is explained in the heading's tooltip only, not again under the table.
     expect(textOf(optionsCard)).not.toContain('Only feasible options are ranked');

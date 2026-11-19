@@ -109,16 +109,19 @@ const TONES = {
   success: xcss({ ...cardStyle, borderColor: 'color.border.success', borderInlineStartWidth: 'border.width.selected' }),
   warning: xcss({ ...cardStyle, borderColor: 'color.border.warning', borderInlineStartWidth: 'border.width.selected' }),
   discovery: xcss({ ...cardStyle, borderColor: 'color.border.discovery', borderInlineStartWidth: 'border.width.selected' }),
-  /** Jira's own card: raised from the page by a soft outline and shadow rather than a border. */
-  raised: xcss({ backgroundColor: 'elevation.surface.raised', boxShadow: 'elevation.shadow.raised', borderRadius: 'radius.large' }),
+  /**
+   * Jira's own card: a thin border on all four sides and a soft shadow under it. The border is a real one:
+   * a shadow alone draws the edge just outside the box, and a section that scrolls cuts it off at the sides.
+   */
+  raised: xcss({ ...cardStyle, backgroundColor: 'elevation.surface.raised', boxShadow: 'elevation.shadow.raised' }),
 } as const;
 
 export type Tone = keyof typeof TONES;
 
 /**
  * A bordered card. Success, warning and discovery add a coloured edge: green for a decision taken, amber
- * for what needs action, purple for Rovo. Raised is Jira's own card, with a soft shadow for its edge: the
- * Scenario Analysis sections.
+ * for what needs action, purple for Rovo. Raised is Jira's own card, a border with a soft shadow under it:
+ * the Scenario Analysis sections.
  */
 export const Card = ({ tone = 'neutral', children, testId }: { tone?: Tone; children: React.ReactNode; testId?: string }) => (
   <Box xcss={TONES[tone]} padding="space.200" testId={testId}>
