@@ -109,11 +109,20 @@ const TONES = {
   success: xcss({ ...cardStyle, borderColor: 'color.border.success', borderInlineStartWidth: 'border.width.selected' }),
   warning: xcss({ ...cardStyle, borderColor: 'color.border.warning', borderInlineStartWidth: 'border.width.selected' }),
   discovery: xcss({ ...cardStyle, borderColor: 'color.border.discovery', borderInlineStartWidth: 'border.width.selected' }),
+  /**
+   * Jira's own card: a thin border on all four sides and a soft shadow under it. The border is a real one:
+   * a shadow alone draws the edge just outside the box, and a section that scrolls cuts it off at the sides.
+   */
+  raised: xcss({ ...cardStyle, backgroundColor: 'elevation.surface.raised', boxShadow: 'elevation.shadow.raised' }),
 } as const;
 
 export type Tone = keyof typeof TONES;
 
-/** A bordered card. A tone other than neutral adds a coloured edge: green for the engine's answer, amber for what needs action, purple for Rovo. */
+/**
+ * A bordered card. Success, warning and discovery add a coloured edge: green for a decision taken, amber
+ * for what needs action, purple for Rovo. Raised is Jira's own card, a border with a soft shadow under it:
+ * the Scenario Analysis sections.
+ */
 export const Card = ({ tone = 'neutral', children, testId }: { tone?: Tone; children: React.ReactNode; testId?: string }) => (
   <Box xcss={TONES[tone]} padding="space.200" testId={testId}>
     {children}
@@ -177,7 +186,7 @@ export interface SummaryItem {
  * what it is under it, in a smaller, subtle type.
  */
 export const SummaryBox = ({ icon, value, label, plain = false }: SummaryItem) => (
-  <Box xcss={summaryBox} padding="space.300">
+  <Box xcss={summaryBox} padding="space.200">
     <Inline space="space.150" alignBlock="center">
       <Box xcss={summaryIcon} padding="space.100">
         <Icon glyph={icon} label="" color="color.icon.subtle" />

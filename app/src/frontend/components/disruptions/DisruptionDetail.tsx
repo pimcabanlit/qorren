@@ -52,7 +52,7 @@ import { DecisionSteps } from './Steps';
 import { SectionNav, type NavGroup } from './SectionNav';
 import { FigureWorkingModal, OrderImpactModal } from './Working';
 import { TimelineModal } from './Timeline';
-import { End, HeadText, tableHead, WideTable } from '../table-head';
+import { End, HeadText, Inset, tableHead, WideTable } from '../table-head';
 
 /** The comparison's columns, in the order the ranking reads them. */
 const KPI_COLUMNS = ['LATE_ORDERS', 'TOTAL_LATENESS', 'SAFETY_BREACH_QTY', 'OPS_MOVED', 'START_SHIFT_MINUTES', 'ON_TIME_RATE', 'UTILIZATION', 'CHANGEOVER_TIME'];
@@ -285,25 +285,26 @@ export const DisruptionDetailView = ({ disruptionId }: Props) => {
                     onShow={showFigure}
                   />
                 ) : null}
-                <Card testId="qorren-options">
-                  <Stack space="space.300">
-                    <Stack space="space.150">
+                <Card tone="raised" testId="qorren-options">
+                  <Stack space="space.150">
+                    <Stack space="space.050">
                       <Inline space="space.050" alignBlock="center">
                         <Heading as="h2" size="small">
                           Options side by side
                         </Heading>
                         <InfoTip text={RANKING_HINT} />
                       </Inline>
-                      <Text>
-                        The original plan is the plan as it was scheduled, checked against the disruption. The four options below it are ways to reschedule around it.
-                      </Text>
-                      <Comparison scenarios={options} recommendedId={detail.recommendation?.scenarioId} onShow={showFigure} onShowTimeline={showTimeline} />
-                      <Text size="small" color="color.text.subtle">{`${RANKING_HINT} Your what-ifs are ranked with them, under Custom Scenario. The best figure among the feasible options is in bold.`}</Text>
-                      <Text size="small" color="color.text.subtle">{`${SHOW_TIMELINE_HINT} ${SHOW_FIGURE_HINT}`}</Text>
+                      {/* In a Box, the paragraph drops the margin Jira gives one on its own. */}
+                      <Box>
+                        <Text>
+                          The original plan is the plan as it was scheduled, checked against the disruption. The four options below it are ways to reschedule around it.
+                        </Text>
+                      </Box>
                     </Stack>
-                    <Violations scenarios={options} />
+                    <Comparison scenarios={options} recommendedId={detail.recommendation?.scenarioId} onShow={showFigure} onShowTimeline={showTimeline} />
                   </Stack>
                 </Card>
+                <Violations scenarios={options} framed />
               </Stack>
             </Panel>
           ),
@@ -474,13 +475,13 @@ interface HeadlineProps {
   onShow: ShowFigure;
 }
 
-/** The engine's answer first: the recommended (or approved) option and what it changes against the original plan. Green, never Rovo's purple. */
+/** The engine's answer first: the recommended (or approved) option and what it changes against the original plan. A raised card, like the sections under it; its lozenge is green, never Rovo's purple. */
 const Headline = ({ label, scenario, original, note, description, onShow }: HeadlineProps) => {
   const kpis = new Map(scenario.kpis.map((k) => [k.name, k]));
   // An original plan that can't run keeps every start time, so its figures (nothing late) would mislead.
   const before = new Map((original?.feasible ? original.kpis : []).map((k) => [k.name, k]));
   return (
-    <Card tone="success" testId="qorren-headline">
+    <Card tone="raised" testId="qorren-headline">
       <Stack space="space.150">
         <Inline space="space.100" rowSpace="space.050" alignBlock="center" shouldWrap>
           <Lozenge appearance="success" isBold>
@@ -519,9 +520,6 @@ const Headline = ({ label, scenario, original, note, description, onShow }: Head
             );
           })}
         </Inline>
-        <Text size="small" color="color.text.subtlest">
-          Select a figure to see the rows behind it.
-        </Text>
       </Stack>
     </Card>
   );
@@ -625,7 +623,6 @@ function problems(s: ScenarioCard): string {
 }
 
 export const SHOW_FIGURE_HINT = 'Select a figure to see every row it is worked out from, and check that they add up to it.';
-export const SHOW_TIMELINE_HINT = 'Select an option to see its schedule before and after, machine by machine.';
 
 const textLink = xcss({
   backgroundColor: 'color.background.neutral.subtle',
@@ -714,23 +711,29 @@ const Comparison = ({ scenarios, recommendedId, onShow, onShowTimeline }: { scen
       <DynamicTable
         label="Options side by side"
         highlightedRowIndex={recommended >= 0 ? recommended : undefined}
-        head={tableHead([
-          { key: 'option', content: 'Option' },
-          { key: 'rank', content: <Hint label="Rank" hint={RANK_COLUMN_HINT} /> },
-          ...kpiHead(KPI_COLUMNS),
-          { key: 'problems', content: 'Problems' },
-        ])}
+        head={tableHead(
+          [
+            { key: 'option', content: 'Option' },
+            { key: 'rank', content: <Hint label="Rank" hint={RANK_COLUMN_HINT} /> },
+            ...kpiHead(KPI_COLUMNS),
+            { key: 'problems', content: 'Problems' },
+          ],
+          { inset: true },
+        )}
         rows={scenarios.map((s) => ({
           key: s.scenarioId,
           cells: [
             {
               key: 'option',
-              content:
-                s.state === 'COMPUTED' ? (
-                  <OptionNameCell name={s.name} isBold={s.scenarioId === recommendedId} onClick={() => onShowTimeline(s.scenarioId)} />
-                ) : (
-                  <Text weight={s.scenarioId === recommendedId ? 'bold' : 'regular'}>{s.name}</Text>
-                ),
+              content: (
+                <Inset>
+                  {s.state === 'COMPUTED' ? (
+                    <OptionNameCell name={s.name} isBold={s.scenarioId === recommendedId} onClick={() => onShowTimeline(s.scenarioId)} />
+                  ) : (
+                    <Text weight={s.scenarioId === recommendedId ? 'bold' : 'regular'}>{s.name}</Text>
+                  )}
+                </Inset>
+              ),
             },
             { key: 'rank', content: rankCell(s) },
             ...kpiCells(s, KPI_COLUMNS, onShow, best),
@@ -868,7 +871,8 @@ const FreshWhatIf = ({ scenario, feasibleCount }: { scenario: ScenarioCard; feas
   );
 };
 
-const Violations = ({ scenarios, initial }: { scenarios: ScenarioCard[]; initial?: string }) => {
+/** The validator's problems for one option or what-if at a time. Framed, they are a card of their own, as on Scenario Analysis. */
+const Violations = ({ scenarios, initial, framed = false }: { scenarios: ScenarioCard[]; initial?: string; framed?: boolean }) => {
   const withProblems = scenarios.filter((s) => s.state === 'COMPUTED' && s.violations.length > 0);
   const options: Option[] = withProblems.map((s) => ({ value: s.scenarioId, label: isWhatIf(s) ? whatIfTitle(s) : s.name }));
   const [chosen, setChosen] = useState<string | undefined>(initial);
@@ -877,11 +881,17 @@ const Violations = ({ scenarios, initial }: { scenarios: ScenarioCard[]; initial
   const total = scenario.errorCount + scenario.warningCount;
   const id = `qorren-violations-${isWhatIf(scenario) ? 'whatifs' : 'options'}`;
 
-  return (
+  const problems = (
     <Stack space="space.100">
-      <Heading as="h3" size="xsmall">
-        Problems the validator found
-      </Heading>
+      {framed ? (
+        <Heading as="h2" size="small">
+          Problems the validator found
+        </Heading>
+      ) : (
+        <Heading as="h3" size="xsmall">
+          Problems the validator found
+        </Heading>
+      )}
       <Label labelFor={id}>{isWhatIf(withProblems[0]) ? 'What-if' : 'Option'}</Label>
       <Select inputId={id} options={options} value={selected(options, scenario.scenarioId)} onChange={(o: Option | null) => setChosen(o?.value)} />
       <DynamicTable
@@ -904,5 +914,12 @@ const Violations = ({ scenarios, initial }: { scenarios: ScenarioCard[]; initial
       {total > scenario.violations.length ? <Text size="small">{`Showing ${scenario.violations.length} of ${total.toLocaleString('en-US')}, errors first.`}</Text> : null}
       <Text size="small" color="color.text.subtle">An error means the plan cannot run. A warning means it can, but something is off, such as stock below its safety level.</Text>
     </Stack>
+  );
+  return framed ? (
+    <Card tone="raised" testId="qorren-problems">
+      {problems}
+    </Card>
+  ) : (
+    problems
   );
 };

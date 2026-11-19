@@ -24,6 +24,11 @@ interface Step {
 
 /** An even share of the row, as the summary boxes are. */
 const column = xcss({ flexGrow: 1, width: '0px', minWidth: '0' });
+/**
+ * The illustrations' height. With the boxes above, the steps and their buttons fit a 1280 by 800 screen in
+ * full screen (F11), so the whole Disruption Issue shows without scrolling.
+ */
+export const STEP_IMAGE_HEIGHT = 110;
 
 const plural = (n: number, word: string) => `${n.toLocaleString('en-US')} ${word}${n === 1 ? '' : 's'}`;
 
@@ -68,15 +73,15 @@ interface Props {
 
 export const DecisionSteps = ({ detail, feasibleCount, approved, onOpen }: Props) => (
   <Card testId="qorren-steps">
-    <Stack space="space.300">
+    <Stack space="space.200">
       <Heading as="h2" size="medium">
         From disruption to decision in 3 steps
       </Heading>
       <Inline space="space.300" alignBlock="start">
         {steps(detail, feasibleCount, approved).map((s) => (
           <Box key={s.section} xcss={column}>
-            <Stack space="space.150">
-              <Image src={s.image} alt={s.alt} height={130} />
+            <Stack space="space.100">
+              <Image src={s.image} alt={s.alt} height={STEP_IMAGE_HEIGHT} />
               <Box>
                 <Text size="large" weight="bold">
                   {s.title}

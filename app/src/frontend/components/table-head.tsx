@@ -14,11 +14,20 @@ const band = xcss({ height: '40px' });
 /** A column name, in the head's own type. Use it inside a Tooltip when the column explains itself on hover. */
 export const HeadText = ({ children }: { children: string }) => <Box>{children}</Box>;
 
-/** A head cell's content on the band. The last cell's band bleeds to the left only (see above). */
-export const HeadCell = ({ children, last = false }: { children?: React.ReactNode; last?: boolean }) => {
+/**
+ * A head cell's content on the band. The last cell's band bleeds to the left only (see above). An inset
+ * first cell keeps its name in from the table's edge, in line with body cells in an Inset.
+ */
+export const HeadCell = ({ children, last = false, inset = false }: { children?: React.ReactNode; last?: boolean; inset?: boolean }) => {
   const cell = (
     <Bleed inline="space.100" block="space.050">
-      <Box backgroundColor="elevation.surface.sunken" paddingInline="space.100" paddingBlock="space.050" xcss={band}>
+      <Box
+        backgroundColor="elevation.surface.sunken"
+        paddingInlineStart={inset ? 'space.200' : 'space.100'}
+        paddingInlineEnd="space.100"
+        paddingBlock="space.050"
+        xcss={band}
+      >
         {children}
       </Box>
     </Bleed>
@@ -28,10 +37,24 @@ export const HeadCell = ({ children, last = false }: { children?: React.ReactNod
 
 type HeadCellSpec = { key: string; content: React.ReactNode } & Record<string, unknown>;
 
-/** A DynamicTable head with every cell on the band. A plain name takes the head's own type. */
-export const tableHead = (cells: HeadCellSpec[]) => ({
-  cells: cells.map((cell, i) => ({ ...cell, content: <HeadCell last={i === cells.length - 1}>{cell.content}</HeadCell> })),
+/**
+ * A DynamicTable head with every cell on the band. A plain name takes the head's own type. With inset, the
+ * first column's name keeps a little space from the table's edge: for a table whose rows can be
+ * highlighted, with each first cell in an Inset, so its text doesn't touch the highlight's edge.
+ */
+export const tableHead = (cells: HeadCellSpec[], { inset = false }: { inset?: boolean } = {}) => ({
+  cells: cells.map((cell, i) => ({
+    ...cell,
+    content: (
+      <HeadCell last={i === cells.length - 1} inset={inset && i === 0}>
+        {cell.content}
+      </HeadCell>
+    ),
+  })),
 });
+
+/** A first cell's content, in from the table's edge, under an inset head (tableHead). */
+export const Inset = ({ children }: { children: React.ReactNode }) => <Box paddingInlineStart="space.100">{children}</Box>;
 
 /** A cell's content against the cell's right edge, for numbers, as Jira aligns them. */
 export const End = ({ children }: { children: React.ReactNode }) => (

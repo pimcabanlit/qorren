@@ -346,18 +346,41 @@ describe('the Disruptions page', () => {
     expect(optionsText.indexOf('Initial Insight')).toBeGreaterThan(-1);
     expect(optionsText.indexOf('Initial Insight')).toBeLessThan(optionsText.indexOf('Options side by side'));
     expect(optionsText.indexOf('Options side by side')).toBeLessThan(optionsText.indexOf('Problems the validator found'));
-    // Two cards, so the insight and the table don't read as one: the table and the problems sit in their own.
+    // Three cards, so the insight, the table and the problems don't read as one.
     const optionsCard = renderer.root.find((n) => n.props.testId === 'qorren-options' && is(n, 'Box'));
+    const problemsCard = renderer.root.find((n) => n.props.testId === 'qorren-problems' && is(n, 'Box'));
     expect(textOf(optionsCard)).toContain('Options side by side');
-    expect(textOf(optionsCard)).toContain('Problems the validator found');
+    expect(textOf(optionsCard)).not.toContain('Problems the validator found');
     expect(textOf(optionsCard)).not.toContain('Initial Insight');
     expect(textOf(headline)).not.toContain('Options side by side');
-    // A card's border is one xcss style: a list of styles shows no border in Jira.
-    for (const card of [headline, optionsCard]) {
+    expect(textOf(problemsCard)).toContain('Problems the validator found');
+    expect(textOf(problemsCard)).toContain('An error means the plan cannot run.');
+    expect(problemsCard.find((n) => is(n, 'Heading')).props).toMatchObject({ as: 'h2', size: 'small' });
+    // Jira's own card for all three: a real border on all four sides (a shadow alone is cut off at the
+    // sides by the section's scroll area) with a soft shadow under it, one xcss style (Jira drops a list),
+    // and no green edge on the insight.
+    for (const card of [headline, optionsCard, problemsCard]) {
       expect(Array.isArray(card.props.xcss)).toBe(false);
-      expect(card.props.xcss).toMatchObject({ borderStyle: 'solid', borderWidth: 'border.width' });
+      expect(card.props.xcss).toEqual({
+        borderWidth: 'border.width',
+        borderStyle: 'solid',
+        borderColor: 'color.border',
+        borderRadius: 'radius.large',
+        backgroundColor: 'elevation.surface.raised',
+        boxShadow: 'elevation.shadow.raised',
+      });
     }
-    expect(headline.props.xcss).toMatchObject({ borderColor: 'color.border.success', borderInlineStartWidth: 'border.width.selected' });
+    // The ranking is explained in the heading's tooltip only, not again under the table.
+    expect(textOf(optionsCard)).not.toContain('Only feasible options are ranked');
+    expect(textOf(optionsCard)).not.toContain('The best figure among the feasible options is in bold.');
+    // The heading and its description sit close together, in one tight stack.
+    const intro = optionsCard.find((n) => is(n, 'Stack') && n.props.space === 'space.050' && textOf(n).includes('Options side by side'));
+    expect(textOf(intro)).toContain('The original plan is the plan as it was scheduled');
+    // The option names keep space from the row's edge, under a head inset the same way.
+    const comparison = optionsCard.find((n) => is(n, 'DynamicTable') && n.props.label === 'Options side by side');
+    expect(comparison.props.head.cells[0].content.props.inset).toBe(true);
+    expect(comparison.props.head.cells.slice(1).every((c: { content: { props: { inset: boolean } } }) => !c.content.props.inset)).toBe(true);
+    for (const row of comparison.props.rows) expect(row.cells[0].content.type.name).toBe('Inset');
     const text = all(renderer);
     expect(text).not.toContain('Working out the options');
     // B's row: rank 1, 100% on time, 0 lateness, 2 moved, 1,920 minutes shifted.
@@ -592,7 +615,6 @@ describe('the Disruptions page', () => {
     expect(tips.some((t) => textOf(t).trim() === 'Feasible')).toBe(false);
     const info = renderer.root.find((n) => is(n, 'Icon') && n.props.glyph === 'info');
     expect(info.props.label).toMatch(/^Only feasible options are ranked\. Fewest late orders first/);
-    expect(all(renderer)).toContain('Only feasible options are ranked. Fewest late orders first');
     // Every figure's column explains itself.
     expect(tips.find((t) => textOf(t).trim() === 'Late orders')?.props.content).toBe('How many production orders finish after their due date.');
   });
@@ -730,7 +752,9 @@ describe('show the working', () => {
   it("lists the rows behind a figure, and says they add up to the figure shown", async () => {
     handlers.getFigureWorking = () => FIGURE;
     await open(COMPUTED);
-    expect(all(renderer)).toContain('Select a figure to see every row it is worked out from');
+    // The figures and option names are links on their own: Scenario Analysis carries no hint lines about them.
+    expect(all(renderer)).not.toContain('Select a figure to see the rows behind it.');
+    expect(all(renderer)).not.toContain('Select an option to see its schedule before and after');
     await act(async () => inRow(renderer, 'Keep the sequence', '120 min').props.onClick());
     await flush();
     expect(calls.find((c) => c.name === 'getFigureWorking')?.payload).toEqual({ scenarioId: 'sA', kpi: 'TOTAL_LATENESS' });
@@ -785,7 +809,6 @@ describe('show the working', () => {
     };
     handlers.getOptionTimeline = () => TIMELINE;
     await open(COMPUTED);
-    expect(all(renderer)).toContain('Select an option to see its schedule before and after, machine by machine.');
     await act(async () => inRow(renderer, 'Original plan', 'Original plan').props.onClick());
     await flush();
     expect(calls.find((c) => c.name === 'getOptionTimeline')?.payload).toEqual({ scenarioId: 's0' });
@@ -846,6 +869,11 @@ describe('show the working', () => {
     expect(textOf(after)).toContain('1009');
     expect(textOf(after)).not.toContain('Before: the original plan');
     for (const c of [before, after]) expect(c.props.xcss).toMatchObject({ borderStyle: 'solid', borderColor: 'color.border' });
+    // Each plan's name and its hours share one line, and the note on working days sits under the tabs.
+    const titleLine = after.find((n) => is(n, 'Inline') && n.props.spread === 'space-between');
+    expect(textOf(titleLine).replace(/\s+/g, ' ').trim()).toBe('After: Move to other machines Dec 9, 2026, 6 AM to 10 PM');
+    const body = textOf(view.root);
+    expect(body.indexOf('One working day per tab')).toBeGreaterThan(body.indexOf('After: Move to other machines'));
   });
 
   it('says so plainly when the rows do not add up to the figure shown', async () => {
