@@ -90,7 +90,8 @@ The worked example in the data dictionary, step by step: purchase order line `PO
    scheduler, checks each against the five hard constraints. KPIs are computed and the feasible
    alternatives ranked. Rows are written in multi-row inserts; the run is marked `COMPLETED` last.
 6. **Compared.** The disruption page has its side menu at the top left, under the breadcrumbs, styled like
-   Jira's sidebar: groups that fold under a chevron, an icon for each section and count badges. Beside it sit the title, "Ask Rovo" (the primary button) and "Review and approve", and
+   Jira's sidebar: groups that fold under a chevron, an icon for each section and count badges. The menu stays put while the
+   open section scrolls (UI Kit has no sticky position, so each fills the rest of the window and scrolls on its own). Beside it sit the title, "Ask Rovo" (the primary button) and "Review and approve", and
    below them the open section. It opens on Case overview: what happened, its type, when it was recorded and
    its Jira work item, each under a bold label. The menu splits the rest so the planner reads one thing at a
    time: Affected orders, Options (the original plan, unranked, and the four options in plain words with their KPIs, the best ranked first and the best
