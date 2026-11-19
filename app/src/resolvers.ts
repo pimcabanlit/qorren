@@ -29,6 +29,7 @@ import { getProjectIssueTypes, jiraSetupStatus, listJiraProjects, mapJiraProject
 import { confirmActions, getActionProposals, syncActionStatuses } from './planning/confirm-actions';
 import { decide } from './planning/decisions';
 import { recordDisruption } from './planning/disruptions';
+import { readHome } from './planning/home';
 import { readIssuePanel } from './planning/issue-panel';
 import { getDisruption, getDisruptionFormOptions, getWhatIfOptions, listDisruptions } from './planning/read';
 import { getOrderImpact } from './planning/order-impact';
@@ -40,7 +41,7 @@ import { findSimilarDecisions } from './planning/similar';
 import { readSetupRecord } from './setup/record';
 import { canRetryNow, computeSetupStatus, shouldRequeue } from './setup/status';
 import type { DataJobStatus, PlantOverview, StartJobResult } from './shared/data';
-import type { AgentActivity, DisruptionDetail, DisruptionFormOptions, DisruptionList, RelatedWork, SaveResult, SimilarDecision, WhatIfOptions } from './shared/planning';
+import type { AgentActivity, DisruptionDetail, DisruptionFormOptions, DisruptionList, HomeView, RelatedWork, SaveResult, SimilarDecision, WhatIfOptions } from './shared/planning';
 import { readAgentActivity } from './rovo/steps';
 import { askCase, kvsRuns, readTestState, scoreAnswer, startRun } from './rovo/test-runs';
 import type { AgentTestResult, AgentTestRun, AgentTestState } from './shared/agent-test';
@@ -166,7 +167,7 @@ function accountIdOf(request: Request): string | null {
   return typeof id === 'string' && id !== '' ? id.slice(0, 128) : null;
 }
 
-/* Disruptions tab. Every write takes the account from the Forge context, never from the payload. */
+/* Overview and Disruptions pages. Every write takes the account from the Forge context, never from the payload. */
 
 const NOT_READY = 'Qorren is still setting up its tables. Try again when setup is complete.';
 const setupReady = async () => (await readSetupRecord()).schemaVersion === LATEST_MIGRATION;
@@ -174,8 +175,13 @@ const pushScenarioRun = (body: ScenarioRunBody) => queueScenarioRun(body);
 const planLog = (line: string) => console.log(`[qorren-planning] ${line}`);
 
 async function listDisruptionsResolver(): Promise<DisruptionList> {
-  if (!(await setupReady())) return { plants: [], disruptions: [], truncated: false };
+  if (!(await setupReady())) return { plants: [], disruptions: [], truncated: false, ordersAtRisk: 0 };
   return listDisruptions(forgeExecute, new Date());
+}
+
+async function getHomeResolver(): Promise<HomeView> {
+  if (!(await setupReady())) return { plant: null, openActions: [], openActionCount: 0, recentDecisions: [], dataQuality: { errors: 0, warnings: 0, lastImport: null } };
+  return readHome(forgeExecute);
 }
 
 async function getDisruptionFormOptionsResolver(request: Request): Promise<DisruptionFormOptions> {
@@ -429,6 +435,7 @@ export const globalPageHandler = makeResolver<GlobalPageResolvers>({
   getSetupStatus,
   getPlantOverview,
   listDisruptions: listDisruptionsResolver,
+  getHome: getHomeResolver,
   getDisruptionFormOptions: getDisruptionFormOptionsResolver,
   recordDisruption: recordDisruptionResolver,
   getDisruption: getDisruptionResolver,

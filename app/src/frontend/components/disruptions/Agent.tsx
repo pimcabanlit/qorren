@@ -9,12 +9,13 @@ import { Button, DynamicTable, Heading, Inline, Lozenge, SectionMessage, Spinner
 import { figureLabel, formatKpi, formatPlantTime } from '../../../shared/format';
 import { AGENT_ACTION_LABELS, type AgentActivity, type AgentNumberSource, type AgentStepView, type AgentSummaryView } from '../../../shared/planning';
 import { failed, invoke } from '../../invoke';
+import { Card } from '../page';
 import { tableHead } from '../table-head';
 
 const STATUS = {
   OK: { label: 'Answered', appearance: 'success' },
-  REJECTED: { label: 'Refused', appearance: 'moved' },
-  ERROR: { label: 'Failed', appearance: 'removed' },
+  REJECTED: { label: 'Refused', appearance: 'warning' },
+  ERROR: { label: 'Failed', appearance: 'danger' },
 } as const;
 
 type Segment = AgentSummaryView['segments'][number];
@@ -172,12 +173,18 @@ export const AgentActivityView = ({ activity, timeZone }: { activity: AgentActiv
   }
   return (
     <Stack space="space.200">
-      <Stack space="space.100">
-        <Heading as="h4" size="xsmall">
-          Its summary
-        </Heading>
-        {activity.summary ? <Summary summary={activity.summary} timeZone={timeZone} /> : <Text>The agent has not saved a summary yet.</Text>}
-      </Stack>
+      {/* Purple is kept for Rovo's work, so the agent's words never look like the engine's figures. */}
+      <Card tone="discovery" testId="qorren-agent-summary">
+        <Stack space="space.100">
+          <Inline space="space.100" alignBlock="center">
+            <Lozenge appearance="discovery">Rovo agent</Lozenge>
+            <Heading as="h4" size="xsmall">
+              Its summary
+            </Heading>
+          </Inline>
+          {activity.summary ? <Summary summary={activity.summary} timeZone={timeZone} /> : <Text>The agent has not saved a summary yet.</Text>}
+        </Stack>
+      </Card>
       {activity.steps.length > 0 ? (
         <Stack space="space.100">
           <Heading as="h4" size="xsmall">
@@ -213,7 +220,7 @@ export const AgentActivitySection = ({ disruptionId, timeZone }: { disruptionId:
 
   return (
     <Stack space="space.100">
-      <Heading as="h3" size="small">
+      <Heading as="h2" size="small">
         The agent&apos;s work
       </Heading>
       {error ? <Text>{error}</Text> : null}

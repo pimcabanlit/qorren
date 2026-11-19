@@ -89,12 +89,15 @@ The worked example in the data dictionary, step by step: purchase order line `PO
    `EARLIEST_DUE_DATE`, `PRIORITY_FIRST`, `REASSIGN_EQUIPMENT`). The validator, separate from the
    scheduler, checks each against the five hard constraints. KPIs are computed and the feasible
    alternatives ranked. Rows are written in multi-row inserts; the run is marked `COMPLETED` last.
-6. **Compared.** The disruption screen opens with what happened, the state of the options and the
-   recommended option (Option B), then splits the rest into tabs so the planner reads one thing at a
-   time: Affected orders, Options (the original plan, options A to D, their KPIs and violations, B ranked
-   first), Scenario analysis (the what-ifs, newest first), Similar decisions (such as an earlier delay from
-   the same supplier, with what was chosen and whether its follow-up actions were done), Related work
-   (issues and pages from Teamwork Graph and the stored links), Decision, and Agent's work. Tooltips give
+6. **Compared.** The disruption page opens with a page header (breadcrumbs, its one status, "Ask Rovo",
+   "Try a change" and "Review and approve"), what happened, and the recommended option (Option B) in a
+   green card with four figures against the original plan. A grouped side menu, with count badges, splits
+   the rest so the planner reads one thing at a time: Affected orders, Options (the original plan, options
+   A to D, their KPIs and violations, B ranked first, the best figure in bold), Scenario analysis (the
+   what-ifs, newest first), Similar decisions (such as an earlier delay from the same supplier, with what
+   was chosen and whether its follow-up actions were done), Related work (issues and pages from Teamwork
+   Graph and the stored links), Agent's work (Rovo's summary in a purple card), and Final approval (a
+   progress tracker: approve an option, create the Jira actions, write the decision record). Tooltips give
    the basis of each risk label, of feasibility and of the ranking. Every figure and every affected
    order can be selected to **show the working**: the stored rows it comes from, with the figure added up
    again in code and checked against the one shown ([data-dictionary.md](data-dictionary.md), Show the
@@ -128,9 +131,9 @@ The worked example in the data dictionary, step by step: purchase order line `PO
 
 | Component | Forge piece | Role |
 | --- | --- | --- |
-| Plant overview, disruption and comparison screens | `jira:globalPage` (UI Kit) | Main place to work: orders, imports, quality issues, disruptions, scenarios, decisions |
-| Issue panel | `jira:issuePanel` (UI Kit) | On a disruption or action issue: linked disruption, affected orders, scenario and decision |
-| Admin page | `jira:adminPage` (UI Kit) | Setup progress while setup runs or after it fails; once setup is done, four tabs: Plant data (sample plant, import), Jira (project setup), Confluence (space link, policy pages), Rovo agent (whether Rovo is on, the agent test set) |
+| Overview, disruptions, plant pages | `jira:globalPage` (UI Kit, `layout: basic`, `sections`) | Main place to work. Jira's sidebar lists Respond (Overview, Disruptions) and Plant (Production orders, Imports and data quality); the sidebar only changes the address, and the app reads it with `view.createHistory()` (`frontend/routing.ts`, `router.tsx`). A disruption is `/disruptions/<id>`. Each page draws its own header with breadcrumbs; the browser tab title follows the page |
+| Issue panel | `jira:issuePanel` (UI Kit) | On a disruption or action work item, compact: the disruption and its status, "Open in Qorren" (to `/disruptions/<id>`), the decision, three figures against the original plan, the first 5 affected orders, the follow-up actions and the agent's summary |
+| Admin page | `jira:adminPage` (UI Kit) | Setup progress while setup runs or after it fails; once setup is done, five tabs: Get started (the steps in order, each checked), Plant data (sample plant, import), Jira (project setup), Confluence (space link, policy pages), Rovo agent (whether Rovo is on, the agent test set). Admin subpages are Custom UI only, so the admin page keeps tabs |
 | Resolvers | `function` behind each UI module | Short reads and confirmed writes; 25-second limit. Never run the engine |
 | Queue and consumer | `@forge/events` queue, `consumer` module | Background jobs: schema migrations, imports, raw-to-core, engine runs. Up to 900 seconds with `timeoutSeconds` |
 | Lifecycle trigger | `trigger` on `avi:forge:installed:app` and `avi:forge:upgraded:app` | Queues the schema migration; retries with back-off if the queue push fails |
@@ -142,6 +145,12 @@ The worked example in the data dictionary, step by step: purchase order line `PO
 | Issue property | `jira:entityProperty` | Indexes the `qorren-link` property (`recordId`, `kind`) on the issues Qorren creates, so a retry finds them with JQL |
 
 UI Kit only: every component comes from `@forge/react` (tables are `DynamicTable`), per `app/AGENTS.md`.
+The screens follow Atlassian's own patterns so Qorren reads as part of Jira: a page header with
+breadcrumbs, title, status and actions (the primary one last); one status vocabulary for lozenges
+(`components/status.tsx`: green feasible, approved, done; red infeasible, failed, high risk; amber needs a
+decision, medium risk, warnings; blue in progress; grey the rest; purple only for Rovo); a neutral grey
+band on every table head; Jira's flags for the outcome of a step; ADS button wording ("Record disruption",
+"Review and approve", "Approve option B"); and recording a disruption in a modal, like Jira's Create.
 
 ## Subsystems
 
@@ -304,7 +313,7 @@ screens check `rovo.isEnabled()` before offering "Ask Rovo".
   that operation) comes back as a warning, and the summary says so.
 - `propose-disruption` reads the Jira issue as the user, quotes it, finds the plant codes it names (codes
   the agent passed win), and returns a link to the global page with the draft in a `qorrenDraft` query
-  parameter. The page opens "Record a disruption" filled in from it (`draftFromUrl` keeps only known
+  parameter. The app opens the Disruptions page with the "Record disruption" dialog filled in from it (`draftFromUrl` keeps only known
   fields as short strings) and says it was filled in from a link; nothing is recorded until the planner
   saves. The link's site comes from Jira's `serverInfo`, never from the browser's page URL.
 - The disruption screen has "Ask Rovo" (shown only when `rovo.isEnabled()`), which opens the Qorren

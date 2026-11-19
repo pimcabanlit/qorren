@@ -1,9 +1,9 @@
-// The contract between the disruption resolvers and the Disruptions tab of the global page. Imported by
+// The contract between the disruption resolvers and the Disruptions page of the global page. Imported by
 // both the backend (src/resolvers.ts, src/planning) and the UI Kit frontend, so a mismatch fails the
 // type check. Quantities travel as DECIMAL strings and times as UTC `YYYY-MM-DD HH:MM:SS` text.
 
 import type { FigureWorking, OrderImpact } from './working';
-import type { ActionProposals, ConfirmActionsRequest, ConfirmActionsResult, DecideRequest, DecisionView } from './integrations';
+import type { ActionProposals, ActionView, ConfirmActionsRequest, ConfirmActionsResult, DecideRequest, DecisionStatus, DecisionView } from './integrations';
 
 export const DISRUPTION_TYPES = ['MATERIAL_DELAY', 'EQUIPMENT_FAILURE', 'QUALITY_HOLD', 'PRIORITY_CHANGE'] as const;
 export type DisruptionType = (typeof DISRUPTION_TYPES)[number];
@@ -101,12 +101,32 @@ export interface DisruptionListItem {
   createdAt: string;
   /** The current set of scenarios as a whole; null before any. */
   state: ScenarioState | null;
+  /** The approved option of the current set, by name; null until one is approved. */
+  approved: string | null;
+  /** The recommended option of the current set, by name; null while computing or when none is feasible. */
+  recommended: string | null;
+  /** How many orders break in the original plan, or wait for one that does; null until it is computed. */
+  affectedOrders: number | null;
 }
 
 export interface DisruptionList {
-  plants: Array<{ plantId: string; name: string }>;
+  plants: Array<{ plantId: string; name: string; timezone: string }>;
   disruptions: DisruptionListItem[];
   truncated: boolean;
+  /** Orders affected in the original plan of a disruption with no approved option yet, each counted once. */
+  ordersAtRisk: number;
+}
+
+/** The overview page's other reads: open follow-up actions, recent decisions and data quality. */
+export interface HomeView {
+  plant: { name: string; timezone: string } | null;
+  /** Actions not yet done or cancelled, by their last known Jira status; the first few. */
+  openActions: Array<ActionView & { disruptionId: string; disruptionTitle: string }>;
+  openActionCount: number;
+  /** Newest first. */
+  recentDecisions: Array<{ decisionId: string; disruptionId: string; disruptionTitle: string; scenarioName: string; status: DecisionStatus; decidedBy: string; decidedAt: string }>;
+  /** Over the latest imports, as on the imports page. */
+  dataQuality: { errors: number; warnings: number; lastImport: string | null };
 }
 
 export interface ViolationLine {
@@ -316,9 +336,11 @@ export interface AgentActivity {
   steps: AgentStepView[];
 }
 
-/** Resolver functions behind the Disruptions tab (added to the global page's). */
+/** Resolver functions behind the global page's Overview and Disruptions pages. */
 export type PlanningResolvers = {
   listDisruptions: () => DisruptionList;
+  /** The overview page: open follow-up actions, recent decisions and data quality. */
+  getHome: () => HomeView;
   getDisruptionFormOptions: (request: { plantId: string }) => DisruptionFormOptions;
   recordDisruption: (request: RecordDisruptionRequest) => SaveResult;
   getDisruption: (request: { disruptionId: string }) => DisruptionDetail | null;

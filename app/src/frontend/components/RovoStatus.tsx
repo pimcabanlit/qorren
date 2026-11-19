@@ -26,7 +26,7 @@ export const RovoStatus = () => {
       ) : enabled ? (
         <Lozenge appearance="success">On</Lozenge>
       ) : (
-        <Lozenge appearance="moved">Off</Lozenge>
+        <Lozenge appearance="warning">Off</Lozenge>
       )}
     </Inline>
   );

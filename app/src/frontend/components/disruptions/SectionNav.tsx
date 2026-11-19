@@ -1,14 +1,17 @@
-// A side menu for the sections of one disruption: grouped rows under bold headings, the open section
-// highlighted, and a button that hides the menu so the tables get the whole width. UI Kit's Sidebar is
+// A side menu for the sections of one disruption, styled like Jira's sidebar: grouped rows under small
+// subtle headings, a count badge where a section has a count, the open section highlighted, and a button
+// that hides the menu so the tables get the whole width. UI Kit's Sidebar is
 // for an app's routed pages, so this is built from Pressable rows. A section is drawn once it has been
 // opened and is then only hidden, so it keeps its state and doesn't load again, as it did under Tabs.
 
 import React, { useState } from 'react';
-import { Box, Button, Inline, Pressable, Stack, Text, xcss } from '@forge/react';
+import { Badge, Box, Button, Inline, Pressable, Stack, Text, xcss } from '@forge/react';
 
 export interface NavSection<K extends string> {
   key: K;
   label: string;
+  /** Shown as a badge next to the label, such as the number of affected orders. */
+  count?: number;
   content: React.ReactNode;
 }
 
@@ -18,8 +21,8 @@ export interface NavGroup<K extends string> {
 }
 
 const menu = xcss({
-  width: '220px',
-  minWidth: '220px',
+  width: '232px',
+  minWidth: '232px',
   paddingInlineEnd: 'space.200',
   borderInlineEndWidth: 'border.width',
   borderRightStyle: 'solid',
@@ -77,7 +80,7 @@ export function SectionNav<K extends string>({ groups, selected, onSelect }: Pro
       <Stack space="space.100">
         <Box>
           <Button appearance="subtle" spacing="compact" iconBefore="chevron-right" onClick={() => setOpen(true)}>
-            {current ? `Show menu · ${current.label}` : 'Show menu'}
+            {current ? `Show menu · ${current.label}${current.count === undefined ? '' : ` (${current.count})`}` : 'Show menu'}
           </Button>
         </Box>
         {content}
@@ -90,15 +93,20 @@ export function SectionNav<K extends string>({ groups, selected, onSelect }: Pro
       <Box xcss={menu}>
         <Stack space="space.200">
           {groups.map((group) => (
-            <Stack key={group.heading} space="space.050">
-              <Box paddingInline="space.100">
-                <Text size="large" weight="bold">
+            <Stack key={group.heading} space="space.025">
+              <Box paddingInline="space.100" paddingBlockEnd="space.050">
+                <Text size="small" weight="bold" color="color.text.subtle">
                   {group.heading}
                 </Text>
               </Box>
               {group.sections.map((s) => (
-                <Pressable key={s.key} xcss={s.key === selected ? rowSelected : row} paddingInline="space.100" paddingBlock="space.075" onClick={() => onSelect(s.key)}>
-                  <Text color={s.key === selected ? 'color.text.selected' : 'color.text'}>{s.label}</Text>
+                <Pressable key={s.key} testId="qorren-section-row" xcss={s.key === selected ? rowSelected : row} paddingInline="space.100" paddingBlock="space.075" onClick={() => onSelect(s.key)}>
+                  <Inline spread="space-between" alignBlock="center" space="space.100">
+                    <Text weight={s.key === selected ? 'medium' : 'regular'} color={s.key === selected ? 'color.text.selected' : 'color.text'}>
+                      {s.label}
+                    </Text>
+                    {s.count === undefined ? null : <Badge appearance={s.key === selected ? 'primary' : 'default'}>{s.count}</Badge>}
+                  </Inline>
                 </Pressable>
               ))}
             </Stack>

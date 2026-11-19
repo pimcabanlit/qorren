@@ -32,12 +32,12 @@ interface PickedFile {
   data: string;
 }
 
-const STATE_TEXT: Record<DataJobStatus['state'], { text: string; appearance: 'default' | 'inprogress' | 'success' | 'removed' | 'new' }> = {
-  IDLE: { text: 'No imports yet', appearance: 'default' },
-  QUEUED: { text: 'Waiting to start', appearance: 'new' },
-  RUNNING: { text: 'Importing', appearance: 'inprogress' },
+const STATE_TEXT: Record<DataJobStatus['state'], { text: string; appearance: 'neutral' | 'information' | 'success' | 'danger' }> = {
+  IDLE: { text: 'No imports yet', appearance: 'neutral' },
+  QUEUED: { text: 'Waiting to start', appearance: 'neutral' },
+  RUNNING: { text: 'Importing', appearance: 'information' },
   FINISHED: { text: 'Finished', appearance: 'success' },
-  FAILED: { text: 'Failed', appearance: 'removed' },
+  FAILED: { text: 'Failed', appearance: 'danger' },
 };
 
 const OUTCOME_TEXT = { IMPORTED: 'Imported', SKIPPED: 'Skipped', FAILED: 'Failed' } as const;

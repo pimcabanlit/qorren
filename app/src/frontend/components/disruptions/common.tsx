@@ -1,21 +1,10 @@
-// Small pieces the Disruptions tab's screens share: the state lozenge, select options and a text field
-// handler.
+// Small pieces the disruption screens share: the state lozenge, select options and a text field handler.
 
 import React from 'react';
-import { Lozenge } from '@forge/react';
 import type { ScenarioState } from '../../../shared/planning';
+import { NOT_COMPUTED, SCENARIO_STATE, StatusLozenge } from '../status';
 
-export type LozengeAppearance = 'default' | 'success' | 'removed' | 'inprogress' | 'new' | 'moved';
-
-const STATES: Record<ScenarioState, { text: string; appearance: LozengeAppearance }> = {
-  COMPUTING: { text: 'Computing', appearance: 'inprogress' },
-  COMPUTED: { text: 'Computed', appearance: 'success' },
-  FAILED: { text: 'Failed', appearance: 'removed' },
-  STALLED: { text: 'Stalled', appearance: 'moved' },
-};
-
-export const StateLozenge = ({ state }: { state: ScenarioState | null }) =>
-  state ? <Lozenge appearance={STATES[state].appearance}>{STATES[state].text}</Lozenge> : <Lozenge>Not computed</Lozenge>;
+export const StateLozenge = ({ state }: { state: ScenarioState | null }) => <StatusLozenge status={state ? SCENARIO_STATE[state] : NOT_COMPUTED} />;
 
 export interface Option {
   label: string;

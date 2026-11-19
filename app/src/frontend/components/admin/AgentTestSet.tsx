@@ -31,9 +31,9 @@ const ResultLozenge = ({ c }: { c: AgentTestCaseResult }) =>
   c.pass === true ? (
     <Lozenge appearance="success">Passed</Lozenge>
   ) : c.pass === false ? (
-    <Lozenge appearance="removed">Failed</Lozenge>
+    <Lozenge appearance="danger">Failed</Lozenge>
   ) : c.askedAt ? (
-    <Lozenge appearance="inprogress">Asked</Lozenge>
+    <Lozenge appearance="information">Asked</Lozenge>
   ) : (
     <Lozenge>Not asked</Lozenge>
   );
@@ -200,7 +200,7 @@ export const AgentTestSet = () => {
                   key: String(i),
                   cells: [
                     { key: 'check', content: c.label },
-                    { key: 'result', content: <Lozenge appearance={c.pass ? 'success' : 'removed'}>{c.pass ? 'Pass' : 'Fail'}</Lozenge> },
+                    { key: 'result', content: <Lozenge appearance={c.pass ? 'success' : 'danger'}>{c.pass ? 'Pass' : 'Fail'}</Lozenge> },
                     { key: 'detail', content: c.detail ?? '' },
                   ],
                 }))}

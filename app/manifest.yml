@@ -7,6 +7,23 @@ modules:
       resolver:
         function: global-page-resolver
       title: Qorren
+      # Each page draws its own header, so Jira's own title bar isn't wanted (basic: the whole viewport
+      # with a margin on the left and breadcrumbs). The sidebar only changes the address; the app reads it
+      # with view.createHistory() (src/frontend/router.tsx, routing.ts).
+      layout: basic
+      sections:
+        - header: Respond
+          pages:
+            - title: Overview
+              route: overview
+            - title: Disruptions
+              route: disruptions
+        - header: Plant
+          pages:
+            - title: Production orders
+              route: orders
+            - title: Imports and data quality
+              route: imports
   # Setup and settings, under Jira settings > Apps. Shown to Jira admins only.
   jira:adminPage:
     - key: qorren-admin-page

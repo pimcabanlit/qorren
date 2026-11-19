@@ -319,7 +319,7 @@ const OrderBody = ({ impact }: { impact: OrderImpact }) => {
             rows={impact.problems.map((p, i) => ({
               key: String(i),
               cells: [
-                { key: 'severity', content: <Lozenge appearance={p.severity === 'ERROR' ? 'removed' : 'moved'}>{p.severity === 'ERROR' ? 'Error' : 'Warning'}</Lozenge> },
+                { key: 'severity', content: <Lozenge appearance={p.severity === 'ERROR' ? 'danger' : 'warning'}>{p.severity === 'ERROR' ? 'Error' : 'Warning'}</Lozenge> },
                 { key: 'rule', content: p.constraintType.charAt(0) + p.constraintType.slice(1).toLowerCase() },
                 { key: 'what', content: p.description },
               ],
@@ -360,7 +360,7 @@ const OrderBody = ({ impact }: { impact: OrderImpact }) => {
                   { key: 'by', content: at(m.requiredBy, zone) },
                   { key: 'free', content: qty(m.availableQty, m.uom) },
                   { key: 'covered', content: qty(m.allocatedQty, m.uom) },
-                  { key: 'short', content: isZero(m.shortQty) ? '' : <Lozenge appearance="removed">{qty(m.shortQty, m.uom)}</Lozenge> },
+                  { key: 'short', content: isZero(m.shortQty) ? '' : <Lozenge appearance="danger">{qty(m.shortQty, m.uom)}</Lozenge> },
                   { key: 'below', content: isZero(m.belowSafetyQty) ? '' : qty(m.belowSafetyQty, m.uom) },
                 ],
               }))}
@@ -410,7 +410,7 @@ const OrderBody = ({ impact }: { impact: OrderImpact }) => {
                   key: 'shift',
                   content: o.busiestShift ? shiftText(o.busiestShift, zone) : '',
                 },
-                { key: 'status', content: <Lozenge appearance={o.status === 'INFEASIBLE' ? 'removed' : 'success'}>{o.status === 'INFEASIBLE' ? 'Infeasible' : 'Feasible'}</Lozenge> },
+                { key: 'status', content: <Lozenge appearance={o.status === 'INFEASIBLE' ? 'danger' : 'success'}>{o.status === 'INFEASIBLE' ? 'Infeasible' : 'Feasible'}</Lozenge> },
               ],
             }))}
           />
@@ -453,7 +453,7 @@ const StockTable = ({ stock, orderNumber, zone }: { stock: ImpactStock; orderNum
             content: p.thisOrder ? (
               <Inline space="space.050" alignBlock="center">
                 <Text>{p.what}</Text>
-                <Lozenge appearance="inprogress">{orderNumber}</Lozenge>
+                <Lozenge appearance="information">{orderNumber}</Lozenge>
               </Inline>
             ) : (
               p.what

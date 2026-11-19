@@ -1,6 +1,6 @@
 // The Qorren admin page (Jira settings > Apps > Qorren admin). While setup runs, or after it fails, it
 // shows setup's progress and "Run setup again". Once setup is done it shows one tab per job, so nothing
-// needs a long scroll: plant data (the sample plant and CSV imports), Jira (the project Qorren writes
+// needs a long scroll: Get started (the steps in order, each with whether it is done), plant data (the sample plant and CSV imports), Jira (the project Qorren writes
 // to), Confluence (the space for decision records and the policy pages), and the Rovo agent (whether
 // Rovo is on, and the agent test set).
 
@@ -21,6 +21,7 @@ import ForgeReconciler, {
 import { makeInvoke } from '@forge/bridge';
 import type { AdminPageResolvers } from '../shared/setup';
 import { AgentTestSet } from './components/admin/AgentTestSet';
+import { GetStarted } from './components/admin/GetStarted';
 import { ConfluenceSetup } from './components/admin/ConfluenceSetup';
 import { JiraSetup } from './components/admin/JiraSetup';
 import { PlantData } from './components/PlantData';
@@ -82,11 +83,17 @@ const App = () => {
       {status.state === 'READY' ? (
         <Tabs id="qorren-admin-tabs" selected={tab} onChange={(index: number) => setTab(index)}>
           <TabList>
+            <Tab>Get started</Tab>
             <Tab>Plant data</Tab>
             <Tab>Jira</Tab>
             <Tab>Confluence</Tab>
             <Tab>Rovo agent</Tab>
           </TabList>
+          <TabPanel>
+            <Box paddingBlock="space.200">
+              <GetStarted openTab={setTab} />
+            </Box>
+          </TabPanel>
           <TabPanel>
             <Box paddingBlock="space.200">
               <PlantData />

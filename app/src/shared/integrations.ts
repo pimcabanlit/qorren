@@ -1,5 +1,5 @@
 // The contract between the Jira and Confluence resolvers and the screens that use them: the admin
-// page's Jira project and Confluence sections, the decision and action screens of the Disruptions tab,
+// page's Jira project and Confluence sections, the decision and action screens of the Disruptions page,
 // and the Jira issue panel. Imported by both the backend and the UI Kit frontend.
 
 import type { AffectedOrder, AgentActivity, DisruptionType, KpiValue } from './planning';
@@ -101,7 +101,7 @@ export interface LinkPolicyRequest {
   targetIds: string[];
 }
 
-/* --- Disruptions tab: decisions and actions ------------------------------------------------------- */
+/* --- Disruptions page: decisions and actions ------------------------------------------------------- */
 
 export const ACTION_TYPES = ['CONTACT_SUPPLIER', 'REASSIGN_MACHINE', 'UPDATE_SCHEDULE', 'EXPEDITE_ORDER'] as const;
 export type ActionType = (typeof ACTION_TYPES)[number];
@@ -202,10 +202,12 @@ export type IssuePanelData =
       /** The action this issue tracks, when it is an action issue. */
       action: ActionView | null;
       decision: DecisionView | null;
-      /** The decided scenario, or else the recommended one. */
-      scenario: { name: string; feasible: boolean | null; kpis: KpiValue[]; recommended: boolean } | null;
+      /** The decided scenario, or else the recommended one, with the original plan's figures to compare. */
+      scenario: { name: string; feasible: boolean | null; kpis: KpiValue[]; originalKpis: KpiValue[]; recommended: boolean } | null;
       recommendation: string | null;
+      /** The first few affected orders; `affectedTotal` counts them all. */
       affectedOrders: AffectedOrder[];
+      affectedTotal: number;
       /** The agent's checked summary and its steps on the disruption. */
       agent: AgentActivity;
     };

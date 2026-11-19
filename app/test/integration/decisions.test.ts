@@ -14,8 +14,9 @@ import { runJiraSetup } from '../../src/jira/setup';
 import { confirmActions, getActionProposals, syncActionStatuses } from '../../src/planning/confirm-actions';
 import { decide, readDecisions } from '../../src/planning/decisions';
 import { recordDisruption } from '../../src/planning/disruptions';
+import { readHome } from '../../src/planning/home';
 import { readIssuePanel } from '../../src/planning/issue-panel';
-import { getDisruption } from '../../src/planning/read';
+import { getDisruption, listDisruptions } from '../../src/planning/read';
 import { computeScenarios, createWhatIf, type ScenarioRunBody } from '../../src/planning/scenarios';
 import { SAMPLE_PLANT_FILES } from '../../src/sample/files.generated';
 import type { ActionProposals } from '../../src/shared/integrations';
@@ -187,12 +188,33 @@ describe.skipIf(!TIDB_URL)('decisions, Jira actions and Confluence against TiDB'
     expect(onAction.scenario?.name).toBe('Option B · Earliest due date first');
     expect(onAction.scenario?.kpis.find((k) => k.name === 'LATE_ORDERS')?.value).toBe('0.0000');
     expect(onAction.affectedOrders.map((o) => o.orderNumber)).toEqual(['MO-1002']);
+    expect(onAction.affectedTotal).toBe(1);
+    // The original plan's figures, for "Original plan: …" under each of the chosen option's.
+    const original = (await getDisruption(db.execute, disruptionId, now))!.scenarios.find((s) => s.type === 'DISRUPTION')!;
+    expect(onAction.scenario?.originalKpis).toEqual(original.kpis);
+    expect(onAction.scenario?.originalKpis.length).toBeGreaterThan(0);
     const onDisruption = await readIssuePanel(db.execute, 'QRN-1', now);
     expect(onDisruption).toMatchObject({ state: 'LINKED', role: 'DISRUPTION', action: null });
     if (onDisruption.state !== 'LINKED') throw new Error('expected linked');
     expect(onDisruption.decision?.actions.map((a) => a.jiraIssueKey)).toEqual(['QRN-2', 'QRN-3']);
     expect(await readIssuePanel(db.execute, 'QRN-99', now)).toEqual({ state: 'NOT_LINKED' });
     expect(await readIssuePanel(db.execute, 'not a key', now)).toEqual({ state: 'NOT_LINKED' });
+  });
+
+  it('shows the approval on the list and the Overview: the open follow-up actions and the latest decision', async () => {
+    const list = await listDisruptions(db.execute, now);
+    expect(list.disruptions.map((x) => x.approved)).toEqual(['Option B · Earliest due date first']);
+    // A decided disruption no longer puts its orders at risk.
+    expect(list.ordersAtRisk).toBe(0);
+    const home = await readHome(db.execute);
+    expect(home.plant?.timezone).toBe((await getDisruption(db.execute, disruptionId, now))!.timezone);
+    expect(home.openActionCount).toBe(2);
+    expect(home.openActions.map((a) => [a.jiraIssueKey, a.disruptionId, a.disruptionTitle])).toEqual([
+      ['QRN-2', disruptionId, 'POL-3001 (HSG-200) 1,080 minutes late'],
+      ['QRN-3', disruptionId, 'POL-3001 (HSG-200) 1,080 minutes late'],
+    ]);
+    expect(home.recentDecisions.map((d) => [d.decisionId, d.scenarioName, d.status, d.disruptionId])).toEqual([[decisionId, 'Option B · Earliest due date first', 'APPROVED', disruptionId]]);
+    expect(home.dataQuality.lastImport).not.toBeNull();
   });
 
   it('follows the Jira issue status', async () => {

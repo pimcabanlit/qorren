@@ -108,7 +108,7 @@ forge lint          # after every manifest change; needs the signed-in CLI, so C
   equals the package version), and `types.ts`, `qty.ts`, `time.ts` (types, decimal and minute helpers).
 - `app/src/planning/`: between the engine and Forge SQL. `model.ts` (core rows to a plant model, the
   horizon), `disruptions.ts` (record one), `scenarios.ts` (scenario sets, what-ifs, the job that computes
-  and writes them, the recommendation), `read.ts` (the Disruptions tab's reads), `decisions.ts` (approve, modify,
+  and writes them, the recommendation), `read.ts` (the Disruptions page's reads), `decisions.ts` (approve, modify,
   reject; the decisions shown), `actions.ts` (the actions drafted from an approved schedule),
   `confirm-actions.ts` (creating the confirmed Jira issues, and their status), `issue-panel.ts` (the panel's read),
   `working.ts` (show the working for a figure: its stored rows, and the figure added up again as a check) and
@@ -124,14 +124,23 @@ forge lint          # after every manifest change; needs the signed-in CLI, so C
 - `app/src/shared/`: types shared by resolvers and the UI Kit frontend. `shared/planning.ts` also holds
   `currentScenarioName` and `currentRecommendationText`, which show names stored before 0.4.1 ("Disrupted plan",
   "B · …") as "Original plan" and "Option B · …", and the older "cannot run as it is: 1 error, 1 warning" in plain
-  words. `app/src/frontend/`: the pages; `components/table-head.tsx` gives every table head the same tinted band, and `WideTable` lets a table with many columns scroll sideways rather than squeeze its column names;
-  `components/disruptions/` is the Disruptions tab (`DisruptionDetail.tsx` is one disruption: what happened, the
-  recommended option, then a grouped, collapsible side menu (`SectionNav.tsx`) for affected orders, options, scenario
+  words. `app/src/frontend/`: the pages. The global page uses Jira's sidebar (manifest `sections`, `layout: basic`):
+  `routing.ts` (routes and paths, pure), `router.tsx` (`view.createHistory()`, the tab title), `components/Pages.tsx`
+  (the route switch), `components/Overview.tsx` (the home: five figures, what needs a decision, open follow-up actions,
+  recent decisions; `planning/home.ts` reads them) and `components/PlantPages.tsx` (Production orders, Imports and
+  data quality). Shared building blocks: `components/page.tsx` (page header with breadcrumbs, sections, cards, figure
+  tiles, fields, `RouteLink`), `components/status.tsx` (the one lozenge vocabulary; purple only for Rovo), `flags.ts`
+  (Jira's flags), and `components/table-head.tsx`, which gives every table head the same neutral band (`End` right-aligns
+  a number, `WideTable` lets a table with many columns scroll sideways rather than squeeze its column names);
+  `components/disruptions/` is the Disruptions page (`Disruptions.tsx` the list with its filters and the record dialog
+  hook, `RecordDisruption.tsx` the "Record disruption" dialog, `DisruptionDetail.tsx` one disruption: a page header,
+  what happened, the recommended option's headline card, then a grouped, collapsible side menu with count badges (`SectionNav.tsx`) for affected orders, options, scenario
   analysis, similar decisions, related work, the agent's work and, last, final approval, with tooltips on the basis of risk, feasibility and ranking; `Decision.tsx`, `ActionsModal.tsx`, and `Context.tsx` for
   similar decisions, related work and "Ask Rovo", `Agent.tsx` for the agent's checked summary and steps, also
   on the issue panel, and `Working.tsx` with `working-text.ts` for "show the working": every figure and affected
-  order opens the rows behind it), `components/admin/` the admin page's Jira and Confluence steps and the agent test set
-  (`AgentTestSet.tsx`), `issue-panel.tsx` the Jira issue panel, and `forms.ts` the form rules.
+  order opens the rows behind it), `components/admin/` the admin page's Get started steps (`GetStarted.tsx`), Jira and
+  Confluence steps and the agent test set (`AgentTestSet.tsx`), `issue-panel.tsx` the compact Jira issue panel, and
+  `forms.ts` the form rules (a delay is entered in hours or minutes).
 - `app/src/rovo/`: the Qorren planner agent. `handlers.ts` (the Forge entry points: account from the context, the
   step log), `agent.ts` (the read actions, run-scenarios, the summary), `brief.ts` (the disruption brief within its
   budget), `what-if.ts`, `propose.ts`, `policies.ts` (Confluence excerpts), `resolve.ts` (a disruption from the
@@ -143,7 +152,8 @@ forge lint          # after every manifest change; needs the signed-in CLI, so C
   `app/src/planning/similar.ts`: similar past decisions, scored in code.
 - `app/test/`: Vitest. `test/support/data-dictionary.ts` reads `docs/data-dictionary.md` for the schema test.
   `test/engine/` tests the engine; `test/support/worked-example.ts` and `sample-model.ts` build its plants.
-  `test/disruption-screens.test.tsx` renders the Disruptions tab, the decision and actions screens and the issue
+  `test/routing.test.ts` tests the routes against manifest.yml's sidebar. `test/disruption-screens.test.tsx` renders the
+  Overview, the Disruptions page, the plant pages, the decision and actions screens, the admin page's Get started steps and the issue
   panel and the admin page's agent test set with UI Kit stand-ins. `test/support/fake-atlassian.ts` is an in-memory Jira and Confluence for
   `test/jira-setup.test.ts`, `test/phase4-resolvers.test.ts` and `test/integration/decisions.test.ts`. The agent:
   `test/rovo-unit.test.ts`, `test/rovo-handlers.test.ts`, `test/numbers.test.ts` (the number check), `test/trace.test.ts` (where each number came from),

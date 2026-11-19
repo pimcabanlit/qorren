@@ -1,7 +1,7 @@
 // The Jira actions of an approved decision, for the planner to check before anything is created: the
 // list Qorren built from the schedule, with an owner and a due date per action that the planner can
 // change, and a box to leave an action out. Only "Create" writes to Jira. An action that already has
-// its issue is shown with its key and isn't created again.
+// its work item is shown with its key and isn't created again.
 
 import React, { useEffect, useState } from 'react';
 import {
@@ -28,7 +28,8 @@ import { failed, invoke } from '../../invoke';
 interface Props {
   decisionId: string;
   onClose: () => void;
-  onCreated: () => void;
+  /** Called with Qorren's sentence on what it created, for the flag. */
+  onCreated: (message: string) => void;
 }
 
 export const ActionsModal = ({ decisionId, onClose, onCreated }: Props) => {
@@ -58,10 +59,10 @@ export const ActionsModal = ({ decisionId, onClose, onCreated }: Props) => {
     try {
       const result = await invoke('confirmActions', request.request);
       setNotice({ ok: result.ok, text: result.message });
-      if (result.ok) onCreated();
+      if (result.ok) onCreated(result.message);
       else if (result.created.length > 0) setProposals(await invoke('getActionProposals', { decisionId }));
     } catch (error) {
-      setNotice({ ok: false, text: failed('create the Jira issues', error) });
+      setNotice({ ok: false, text: failed('create the Jira work items', error) });
     } finally {
       setBusy(false);
     }
@@ -70,7 +71,7 @@ export const ActionsModal = ({ decisionId, onClose, onCreated }: Props) => {
   return (
     <Modal onClose={onClose} width="large">
       <ModalHeader>
-        <ModalTitle>Follow-up actions in Jira</ModalTitle>
+        <ModalTitle>Create the follow-up actions in Jira</ModalTitle>
       </ModalHeader>
       <ModalBody>
         {proposals === undefined && !notice ? <Spinner label="Loading the actions" /> : null}
@@ -84,8 +85,8 @@ export const ActionsModal = ({ decisionId, onClose, onCreated }: Props) => {
           <Stack space="space.200">
             <Text>
               {proposals.disruptionIssue.key
-                ? `Each issue is linked to the disruption's issue ${proposals.disruptionIssue.key}.`
-                : `Qorren first creates the disruption's issue in ${proposals.projectKey} (${proposals.disruptionIssue.typeName}: ${proposals.disruptionIssue.summary}), then links each action to it.`}
+                ? `Each work item is linked to the disruption's work item ${proposals.disruptionIssue.key}.`
+                : `Qorren first creates the disruption's work item in ${proposals.projectKey} (${proposals.disruptionIssue.typeName}: ${proposals.disruptionIssue.summary}), then links each action to it.`}
             </Text>
             {proposals.actions.length === 0 ? <Text>The approved option changes nothing that needs a follow-up action.</Text> : null}
             {proposals.actions.map((a) => {
@@ -98,7 +99,7 @@ export const ActionsModal = ({ decisionId, onClose, onCreated }: Props) => {
                     isDisabled={Boolean(a.jiraIssueKey)}
                     onChange={(e: { target: { checked?: boolean } }) => set(a.key, { include: Boolean(e.target.checked) })}
                   />
-                  <Text size="small">{`${ACTION_TYPE_LABELS[a.type]}. ${a.description}`}</Text>
+                  <Text size="small" color="color.text.subtle">{`${ACTION_TYPE_LABELS[a.type]}. ${a.description}`}</Text>
                   {!a.jiraIssueKey && c.include ? (
                     <Stack space="space.100">
                       <UserPicker label="Owner" name={`owner-${a.key}`} defaultValue={c.ownerId ?? undefined} onChange={(u) => set(a.key, { ownerId: u?.id ?? null })} />
@@ -123,7 +124,7 @@ export const ActionsModal = ({ decisionId, onClose, onCreated }: Props) => {
         </Button>
         {proposals && proposals.jiraReady && pending.length > 0 ? (
           <LoadingButton appearance="primary" isLoading={busy} onClick={create}>
-            {`Create ${pending.length} issue${pending.length === 1 ? '' : 's'} in ${proposals.projectKey}`}
+            {`Create ${pending.length} work item${pending.length === 1 ? '' : 's'} in ${proposals.projectKey}`}
           </LoadingButton>
         ) : null}
       </ModalFooter>
