@@ -7,8 +7,8 @@
 // its place) and Affected orders. Analyze: Scenario Analysis and Custom Scenario. Knowledge: Similar Cases,
 // Related work and Agent's work. Decide: Final approval. "Scenario Analysis" opens with the engine's answer,
 // the "Initial Insight" card: the recommended (or approved) option with what it changes against the original
-// plan. Below it the table compares the original plan (the plan as scheduled, checked against the
-// disruption) with the four options. "Custom Scenario" holds "Try a change" and the planner's own what-ifs,
+// plan. Below it, in a card of its own so the two don't read as one, the table compares the original plan
+// (the plan as scheduled, checked against the disruption) with the four options, and the validator's problems. "Custom Scenario" holds "Try a change" and the planner's own what-ifs,
 // newest first. The engine's validator decides feasibility; this screen only shows what it found. While
 // anything is computing the screen reads the disruption again every few seconds; a set that failed or
 // stalled can be computed again. Tooltips explain feasibility and the ranking; the same facts are in the
@@ -272,7 +272,7 @@ export const DisruptionDetailView = ({ disruptionId }: Props) => {
           count: options.length,
           content: (
             <Panel>
-              <Stack space="space.300">
+              <Stack space="space.400">
                 {approved ? (
                   <Headline label="Approved" scenario={approved} original={original} note="The option the planner approved. Its follow-up actions are under Final approval." onShow={showFigure} />
                 ) : recommended && detail.recommendation ? (
@@ -285,21 +285,25 @@ export const DisruptionDetailView = ({ disruptionId }: Props) => {
                     onShow={showFigure}
                   />
                 ) : null}
-                <Stack space="space.150">
-                  <Inline space="space.050" alignBlock="center">
-                    <Heading as="h2" size="small">
-                      Options side by side
-                    </Heading>
-                    <InfoTip text={RANKING_HINT} />
-                  </Inline>
-                  <Text>
-                    The original plan is the plan as it was scheduled, checked against the disruption. The four options below it are ways to reschedule around it.
-                  </Text>
-                  <Comparison scenarios={options} recommendedId={detail.recommendation?.scenarioId} onShow={showFigure} onShowTimeline={showTimeline} />
-                  <Text size="small" color="color.text.subtle">{`${RANKING_HINT} Your what-ifs are ranked with them, under Custom Scenario. The best figure among the feasible options is in bold.`}</Text>
-                  <Text size="small" color="color.text.subtle">{`${SHOW_TIMELINE_HINT} ${SHOW_FIGURE_HINT}`}</Text>
-                </Stack>
-                <Violations scenarios={options} />
+                <Card testId="qorren-options">
+                  <Stack space="space.300">
+                    <Stack space="space.150">
+                      <Inline space="space.050" alignBlock="center">
+                        <Heading as="h2" size="small">
+                          Options side by side
+                        </Heading>
+                        <InfoTip text={RANKING_HINT} />
+                      </Inline>
+                      <Text>
+                        The original plan is the plan as it was scheduled, checked against the disruption. The four options below it are ways to reschedule around it.
+                      </Text>
+                      <Comparison scenarios={options} recommendedId={detail.recommendation?.scenarioId} onShow={showFigure} onShowTimeline={showTimeline} />
+                      <Text size="small" color="color.text.subtle">{`${RANKING_HINT} Your what-ifs are ranked with them, under Custom Scenario. The best figure among the feasible options is in bold.`}</Text>
+                      <Text size="small" color="color.text.subtle">{`${SHOW_TIMELINE_HINT} ${SHOW_FIGURE_HINT}`}</Text>
+                    </Stack>
+                    <Violations scenarios={options} />
+                  </Stack>
+                </Card>
               </Stack>
             </Panel>
           ),

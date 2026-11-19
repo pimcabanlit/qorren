@@ -92,26 +92,30 @@ export const PageSection = ({ title, action, children }: { title: string; action
   </Stack>
 );
 
-const card = xcss({
+/**
+ * A card's look, one style per tone. A Box takes one xcss style, not a list: Jira drops a list, and the
+ * card would show no border at all.
+ */
+const cardStyle = {
   borderWidth: 'border.width',
   borderStyle: 'solid',
   borderColor: 'color.border',
   borderRadius: 'radius.large',
   backgroundColor: 'elevation.surface',
-});
+} as const;
 
 const TONES = {
-  neutral: xcss({ borderColor: 'color.border' }),
-  success: xcss({ borderColor: 'color.border.success', borderInlineStartWidth: 'border.width.selected' }),
-  warning: xcss({ borderColor: 'color.border.warning', borderInlineStartWidth: 'border.width.selected' }),
-  discovery: xcss({ borderColor: 'color.border.discovery', borderInlineStartWidth: 'border.width.selected' }),
+  neutral: xcss(cardStyle),
+  success: xcss({ ...cardStyle, borderColor: 'color.border.success', borderInlineStartWidth: 'border.width.selected' }),
+  warning: xcss({ ...cardStyle, borderColor: 'color.border.warning', borderInlineStartWidth: 'border.width.selected' }),
+  discovery: xcss({ ...cardStyle, borderColor: 'color.border.discovery', borderInlineStartWidth: 'border.width.selected' }),
 } as const;
 
 export type Tone = keyof typeof TONES;
 
 /** A bordered card. A tone other than neutral adds a coloured edge: green for the engine's answer, amber for what needs action, purple for Rovo. */
 export const Card = ({ tone = 'neutral', children, testId }: { tone?: Tone; children: React.ReactNode; testId?: string }) => (
-  <Box xcss={[card, TONES[tone]]} padding="space.200" testId={testId}>
+  <Box xcss={TONES[tone]} padding="space.200" testId={testId}>
     {children}
   </Box>
 );

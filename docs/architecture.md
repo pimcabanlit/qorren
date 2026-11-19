@@ -106,10 +106,11 @@ The worked example in the data dictionary, step by step: purchase order line `PO
    section keeps the title. The menu splits the rest so
    the planner reads one thing at a time: Affected orders (order, item, due, priority and what breaks; the
    order number, in the link colour, opens its working), Scenario Analysis (first the recommended option as the
-   "Initial Insight" green card with four figures against the original plan; then the original plan,
-   unranked, and the four options in plain words with their KPIs, the best ranked first and the best figure
+   "Initial Insight" green card with four figures against the original plan; then, in a card of its own so
+   the two don't read as one, "Options side by side": the original plan, unranked, and the four options in plain words with their KPIs, the best ranked first and the best figure
    in bold; selecting an option's name draws its schedule before and after, machine by machine, one working
-   day per tab, with the jobs that move, pause for a repair or go late; then the violations), Custom Scenario (the
+   day per tab, with the jobs that move, pause for a repair or go late; then the violations, in the same
+   card), Custom Scenario (the
    what-ifs, newest first), Similar Cases (such as an earlier delay from the same supplier, with what
    was chosen and whether its follow-up actions were done), Related work (issues and pages from Teamwork
    Graph and the stored links), Agent's work (Rovo's summary in a purple card), and Final approval (a

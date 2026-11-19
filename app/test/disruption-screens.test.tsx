@@ -329,7 +329,7 @@ describe('the Disruptions page', () => {
       vi.advanceTimersByTime(5_000);
     });
     await flush();
-    // The Disruption Issue section holds the details only; the engine's answer opens Options, above the table.
+    // The Disruption Issue section holds the details only; the engine's answer opens Scenario Analysis, above the table.
     expect(renderer.root.findAll((n) => n.props.testId === 'qorren-headline')).toHaveLength(0);
     expect(button(renderer, 'Review and approve').props.appearance).toBeUndefined();
     await openSection('Scenario Analysis');
@@ -345,6 +345,18 @@ describe('the Disruptions page', () => {
     expect(optionsText.indexOf('Initial Insight')).toBeGreaterThan(-1);
     expect(optionsText.indexOf('Initial Insight')).toBeLessThan(optionsText.indexOf('Options side by side'));
     expect(optionsText.indexOf('Options side by side')).toBeLessThan(optionsText.indexOf('Problems the validator found'));
+    // Two cards, so the insight and the table don't read as one: the table and the problems sit in their own.
+    const optionsCard = renderer.root.find((n) => n.props.testId === 'qorren-options' && is(n, 'Box'));
+    expect(textOf(optionsCard)).toContain('Options side by side');
+    expect(textOf(optionsCard)).toContain('Problems the validator found');
+    expect(textOf(optionsCard)).not.toContain('Initial Insight');
+    expect(textOf(headline)).not.toContain('Options side by side');
+    // A card's border is one xcss style: a list of styles shows no border in Jira.
+    for (const card of [headline, optionsCard]) {
+      expect(Array.isArray(card.props.xcss)).toBe(false);
+      expect(card.props.xcss).toMatchObject({ borderStyle: 'solid', borderWidth: 'border.width' });
+    }
+    expect(headline.props.xcss).toMatchObject({ borderColor: 'color.border.success', borderInlineStartWidth: 'border.width.selected' });
     const text = all(renderer);
     expect(text).not.toContain('Working out the options');
     // B's row: rank 1, 100% on time, 0 lateness, 2 moved, 1,920 minutes shifted.
