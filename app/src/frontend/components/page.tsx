@@ -177,7 +177,7 @@ export interface SummaryItem {
  * what it is under it, in a smaller, subtle type.
  */
 export const SummaryBox = ({ icon, value, label, plain = false }: SummaryItem) => (
-  <Box xcss={summaryBox} padding="space.300">
+  <Box xcss={summaryBox} padding="space.200">
     <Inline space="space.150" alignBlock="center">
       <Box xcss={summaryIcon} padding="space.100">
         <Icon glyph={icon} label="" color="color.icon.subtle" />

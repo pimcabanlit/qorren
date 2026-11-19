@@ -2,7 +2,8 @@
 // Options or Scenario analysis shows its schedule next to the original plan, machine by machine, over
 // the working days around the disruption, one day per tab: what stays, what moves, what pauses for a
 // repair, and which orders finish late; then each changed operation in words, before and after. Before and
-// after each sit in a card of their own. Nights
+// after each sit in a card of their own, the plan's name and its hours on one line, and the note on working
+// days goes under the tabs, so both cards fit in the dialog on a 1280 by 800 screen in full screen. Nights
 // and days off are left out, so each day is one stretch of working time, and a day on its own is wide
 // enough for every job to carry its order number. The layout is worked out in code
 // (src/planning/timeline.ts) from the stored schedule.
@@ -19,7 +20,6 @@ const label = xcss({ width: LABEL_WIDTH, minWidth: LABEL_WIDTH });
 const track = xcss({ flexGrow: 1, minWidth: '0px', overflow: 'hidden' });
 // A tab panel sizes to its content; the day takes the modal's full width, as the track's widths assume.
 const dayPanel = xcss({ width: '100%' });
-const dayHeader = xcss({ borderLeftWidth: 'border.width', borderLeftStyle: 'solid', borderLeftColor: 'color.border', paddingInlineStart: 'space.050' });
 const gap = (width: string) => xcss({ width, minWidth: '0px', height: '28px' });
 
 const BAR_COLORS = {
@@ -109,13 +109,11 @@ export const TimelineModal = ({ scenarioId, onClose }: Props) => {
 export const TimelineBody = ({ timeline }: { timeline: OptionTimeline }) => {
   const [day, setDay] = useState(0);
   return (
-    <Stack space="space.300">
+    <Stack space="space.200">
       <Stack space="space.100">
-        <Text weight="semibold">{timeline.summary}</Text>
-        <Text size="small" color="color.text.subtle">
-          One working day per tab, from the plant's work calendar: nights and days off, when no shift runs, are left out. Each job shows its order
-          number.
-        </Text>
+        <Box>
+          <Text weight="semibold">{timeline.summary}</Text>
+        </Box>
         <Legend isOriginal={timeline.isOriginal} />
       </Stack>
       {timeline.machines.length === 0 ? (
@@ -129,8 +127,8 @@ export const TimelineBody = ({ timeline }: { timeline: OptionTimeline }) => {
           </TabList>
           {timeline.days.map((d) => (
             <TabPanel key={d.label}>
-              <Box xcss={dayPanel} paddingBlockStart="space.200">
-                <Stack space="space.300">
+              <Box xcss={dayPanel} paddingBlockStart="space.100">
+                <Stack space="space.200">
                   <Panel title={timeline.isOriginal ? 'The original plan' : 'Before: the original plan'} day={d.label} rows={d.before} testId="qorren-timeline-before" />
                   {d.after ? <Panel title={`After: ${timeline.scenarioName}`} day={d.label} rows={d.after} testId="qorren-timeline-after" /> : null}
                 </Stack>
@@ -139,6 +137,12 @@ export const TimelineBody = ({ timeline }: { timeline: OptionTimeline }) => {
           ))}
         </Tabs>
       )}
+      {timeline.machines.length > 0 ? (
+        <Text size="small" color="color.text.subtle">
+          One working day per tab, from the plant's work calendar: nights and days off, when no shift runs, are left out. Each job shows its order
+          number.
+        </Text>
+      ) : null}
       {timeline.changesOutside > 0 || timeline.machinesLeftOut > 0 ? <Text size="small">{outsideText(timeline)}</Text> : null}
       {timeline.changes.length > 0 ? <Changes timeline={timeline} /> : null}
       <Text size="small" color="color.text.subtle">
@@ -185,17 +189,15 @@ const Legend = ({ isOriginal }: { isOriginal: boolean }) => {
 const Panel = ({ title, day, rows, testId }: { title: string; day: string; rows: TimelineRow[]; testId: string }) => (
   <Card testId={testId}>
     <Stack space="space.100">
-      <Heading as="h4" size="xsmall">
-        {title}
-      </Heading>
-      <Inline space="space.0" alignBlock="end">
-        <Box xcss={label} />
-        <Box xcss={track}>
-          <Box xcss={dayHeader}>
-            <Text size="small" color="color.text.subtle">
-              {day}
-            </Text>
-          </Box>
+      {/* The plan's name and its hours on one line, so before and after both fit in a full-screen dialog. */}
+      <Inline space="space.200" alignBlock="center" spread="space-between" shouldWrap>
+        <Heading as="h4" size="xsmall">
+          {title}
+        </Heading>
+        <Box>
+          <Text size="small" color="color.text.subtle">
+            {day}
+          </Text>
         </Box>
       </Inline>
       {rows.map((r) => (

@@ -52,7 +52,7 @@ import { DecisionSteps } from './Steps';
 import { SectionNav, type NavGroup } from './SectionNav';
 import { FigureWorkingModal, OrderImpactModal } from './Working';
 import { TimelineModal } from './Timeline';
-import { End, HeadText, tableHead, WideTable } from '../table-head';
+import { End, HeadText, Inset, tableHead, WideTable } from '../table-head';
 
 /** The comparison's columns, in the order the ranking reads them. */
 const KPI_COLUMNS = ['LATE_ORDERS', 'TOTAL_LATENESS', 'SAFETY_BREACH_QTY', 'OPS_MOVED', 'START_SHIFT_MINUTES', 'ON_TIME_RATE', 'UTILIZATION', 'CHANGEOVER_TIME'];
@@ -288,18 +288,22 @@ export const DisruptionDetailView = ({ disruptionId }: Props) => {
                 <Card testId="qorren-options">
                   <Stack space="space.300">
                     <Stack space="space.150">
-                      <Inline space="space.050" alignBlock="center">
-                        <Heading as="h2" size="small">
-                          Options side by side
-                        </Heading>
-                        <InfoTip text={RANKING_HINT} />
-                      </Inline>
-                      <Text>
-                        The original plan is the plan as it was scheduled, checked against the disruption. The four options below it are ways to reschedule around it.
-                      </Text>
+                      <Stack space="space.050">
+                        <Inline space="space.050" alignBlock="center">
+                          <Heading as="h2" size="small">
+                            Options side by side
+                          </Heading>
+                          <InfoTip text={RANKING_HINT} />
+                        </Inline>
+                        {/* In a Box, the paragraph drops the margin Jira gives one on its own. */}
+                        <Box>
+                          <Text>
+                            The original plan is the plan as it was scheduled, checked against the disruption. The four options below it are ways to reschedule around it.
+                          </Text>
+                        </Box>
+                      </Stack>
                       <Comparison scenarios={options} recommendedId={detail.recommendation?.scenarioId} onShow={showFigure} onShowTimeline={showTimeline} />
                       <Text size="small" color="color.text.subtle">{`${RANKING_HINT} Your what-ifs are ranked with them, under Custom Scenario. The best figure among the feasible options is in bold.`}</Text>
-                      <Text size="small" color="color.text.subtle">{`${SHOW_TIMELINE_HINT} ${SHOW_FIGURE_HINT}`}</Text>
                     </Stack>
                     <Violations scenarios={options} />
                   </Stack>
@@ -519,9 +523,6 @@ const Headline = ({ label, scenario, original, note, description, onShow }: Head
             );
           })}
         </Inline>
-        <Text size="small" color="color.text.subtlest">
-          Select a figure to see the rows behind it.
-        </Text>
       </Stack>
     </Card>
   );
@@ -625,7 +626,6 @@ function problems(s: ScenarioCard): string {
 }
 
 export const SHOW_FIGURE_HINT = 'Select a figure to see every row it is worked out from, and check that they add up to it.';
-export const SHOW_TIMELINE_HINT = 'Select an option to see its schedule before and after, machine by machine.';
 
 const textLink = xcss({
   backgroundColor: 'color.background.neutral.subtle',
@@ -714,23 +714,29 @@ const Comparison = ({ scenarios, recommendedId, onShow, onShowTimeline }: { scen
       <DynamicTable
         label="Options side by side"
         highlightedRowIndex={recommended >= 0 ? recommended : undefined}
-        head={tableHead([
-          { key: 'option', content: 'Option' },
-          { key: 'rank', content: <Hint label="Rank" hint={RANK_COLUMN_HINT} /> },
-          ...kpiHead(KPI_COLUMNS),
-          { key: 'problems', content: 'Problems' },
-        ])}
+        head={tableHead(
+          [
+            { key: 'option', content: 'Option' },
+            { key: 'rank', content: <Hint label="Rank" hint={RANK_COLUMN_HINT} /> },
+            ...kpiHead(KPI_COLUMNS),
+            { key: 'problems', content: 'Problems' },
+          ],
+          { inset: true },
+        )}
         rows={scenarios.map((s) => ({
           key: s.scenarioId,
           cells: [
             {
               key: 'option',
-              content:
-                s.state === 'COMPUTED' ? (
-                  <OptionNameCell name={s.name} isBold={s.scenarioId === recommendedId} onClick={() => onShowTimeline(s.scenarioId)} />
-                ) : (
-                  <Text weight={s.scenarioId === recommendedId ? 'bold' : 'regular'}>{s.name}</Text>
-                ),
+              content: (
+                <Inset>
+                  {s.state === 'COMPUTED' ? (
+                    <OptionNameCell name={s.name} isBold={s.scenarioId === recommendedId} onClick={() => onShowTimeline(s.scenarioId)} />
+                  ) : (
+                    <Text weight={s.scenarioId === recommendedId ? 'bold' : 'regular'}>{s.name}</Text>
+                  )}
+                </Inset>
+              ),
             },
             { key: 'rank', content: rankCell(s) },
             ...kpiCells(s, KPI_COLUMNS, onShow, best),

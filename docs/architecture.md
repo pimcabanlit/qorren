@@ -101,14 +101,16 @@ The worked example in the data dictionary, step by step: purchase order line `PO
    its Jira work item and any notes, each a box with an icon on a tile, the fact in bold and what it is
    under it, like the boxes on Jira's summary page. Under them, "From disruption to decision in 3 steps"
    (see what breaks, compare the scenarios, approve and act), each an illustration (SVGs bundled with the
-   app, shown with UI Kit's Image), where this disruption stands on it and a button to its section. Here
+   app, shown with UI Kit's Image), where this disruption stands on it and a button to its section. On a
+   1280 by 800 screen in full screen the boxes and the steps, buttons included, fit without scrolling. Here
    the title would repeat the first box, so "Ask Rovo" and "Review and approve" take its place; every other
    section keeps the title. The menu splits the rest so
    the planner reads one thing at a time: Affected orders (order, item, due, priority and what breaks; the
    order number, in the link colour, opens its working), Scenario Analysis (first the recommended option as the
    "Initial Insight" green card with four figures against the original plan; then, in a card of its own so
    the two don't read as one, "Options side by side": the original plan, unranked, and the four options in plain words with their KPIs, the best ranked first and the best figure
-   in bold; selecting an option's name draws its schedule before and after (each in a card of its own), machine by machine, one working
+   in bold; selecting an option's name draws its schedule before and after (each in a card of its own, with the plan's name and
+   its hours on one line, so both fit in the dialog in full screen), machine by machine, one working
    day per tab, with the jobs that move, pause for a repair or go late; then the violations, in the same
    card), Custom Scenario (the
    what-ifs, newest first), Similar Cases (such as an earlier delay from the same supplier, with what
