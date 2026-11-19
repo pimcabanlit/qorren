@@ -7,7 +7,7 @@
 // for an app's routed pages, so this is built from Pressable rows. A section is drawn once it has been
 // opened and is then only hidden, so it keeps its state and doesn't load again, as it did under Tabs.
 // The menu, the title and the actions stay put while the section scrolls: UI Kit allows no sticky
-// position, so the menu and the section each fill the rest of the window and scroll on their own.
+// position, so the menu and the section each get a height (pinnedHeight) and scroll on their own.
 
 import React, { useState } from 'react';
 import { Badge, Box, Button, Icon, Inline, Pressable, Stack, Text, xcss } from '@forge/react';
@@ -30,28 +30,35 @@ export interface NavGroup<K extends string> {
 }
 
 /**
- * The window's height less what sits above the menu: Jira's top bar (48px) and the breadcrumbs with the
- * space under them (48px). The menu and the column beside it are each at most this tall, so Jira's page
- * doesn't scroll.
+ * How tall the menu and the column beside it may be, so that Jira's page doesn't scroll and they stay put.
+ * UI Kit allows no sticky position and drops vh and calc(), and its code can't read the window's height,
+ * so this is worked out from the screen's: less the browser's own bars, Jira's top bar and the breadcrumbs.
+ * Too tall and the page scrolls a little before they stop; too short and there is space under them.
  */
-const PINNED_HEIGHT = 'calc(100vh - 96px)';
-/**
- * The open section's height under a one-line header (the title and actions, 32px, and the space under it,
- * 16px), so only the section scrolls. A taller header, such as one with a "Working out the options"
- * message, makes the whole column scroll instead, which still keeps the menu in place.
- */
-const SECTION_HEIGHT = 'calc(100vh - 144px)';
+const BROWSER_BARS = 150;
+/** Jira's top bar (48px) and the breadcrumbs with the space under them (48px). */
+const ABOVE_MENU = 96;
+/** The title and actions (32px) and the space under them (16px), above the open section. */
+const HEADER = 48;
 
-const menu = xcss({
-  maxHeight: PINNED_HEIGHT,
-  overflowY: 'auto',
-  width: '248px',
-  minWidth: '248px',
-  paddingInlineEnd: 'space.200',
-  borderInlineEndWidth: 'border.width',
-  borderRightStyle: 'solid',
-  borderInlineEndColor: 'color.border',
-});
+/** The screen's height without the operating system's own bars, where the UI Kit runtime has it; 0 if not. */
+const screenHeight = () => (globalThis as { screen?: { availHeight?: number } }).screen?.availHeight ?? 0;
+
+export function pinnedHeight(available: number): number {
+  return Math.max(360, (available > 0 ? available - BROWSER_BARS : 700) - ABOVE_MENU);
+}
+
+const menu = (height: number) =>
+  xcss({
+    maxHeight: `${height}px`,
+    overflowY: 'auto',
+    width: '248px',
+    minWidth: '248px',
+    paddingInlineEnd: 'space.200',
+    borderInlineEndWidth: 'border.width',
+    borderRightStyle: 'solid',
+    borderInlineEndColor: 'color.border',
+  });
 
 const row = xcss({
   width: '100%',
@@ -71,8 +78,8 @@ const rowSelected = xcss({
 
 /** The open section takes the rest of the width, and may shrink below its tables' natural width. */
 const body = xcss({ flexGrow: 1, minWidth: '0' });
-const pinnedBody = xcss({ flexGrow: 1, minWidth: '0', maxHeight: PINNED_HEIGHT, overflowY: 'auto' });
-const pinnedSection = xcss({ maxHeight: SECTION_HEIGHT, overflowY: 'auto' });
+const pinned = (height: number) => xcss({ maxHeight: `${height}px`, overflowY: 'auto' });
+const pinnedBody = (height: number) => xcss({ flexGrow: 1, minWidth: '0', maxHeight: `${height}px`, overflowY: 'auto' });
 const hidden = xcss({ display: 'none' });
 
 interface Props<K extends string> {
@@ -85,6 +92,7 @@ interface Props<K extends string> {
 
 export function SectionNav<K extends string>({ groups, selected, onSelect, header }: Props<K>) {
   const [open, setOpen] = useState(true);
+  const [height] = useState(() => pinnedHeight(screenHeight()));
   const [visited, setVisited] = useState<ReadonlySet<K>>(() => new Set([selected]));
   const [folded, setFolded] = useState<ReadonlySet<string>>(() => new Set());
   const [shown, setShown] = useState(selected);
@@ -101,10 +109,10 @@ export function SectionNav<K extends string>({ groups, selected, onSelect, heade
   const current = sections.find((s) => s.key === selected);
 
   const content = (
-    <Box xcss={open ? pinnedBody : body}>
+    <Box xcss={open ? pinnedBody(height) : body}>
       <Stack space="space.200">
         {header ?? null}
-        <Box xcss={open && header ? pinnedSection : undefined}>
+        <Box xcss={open && header ? pinned(height - HEADER) : undefined}>
           {sections
             .filter((s) => s.key === selected || visited.has(s.key))
             .map((s) => (
@@ -132,7 +140,7 @@ export function SectionNav<K extends string>({ groups, selected, onSelect, heade
 
   return (
     <Inline space="space.300" alignBlock="start">
-      <Box xcss={menu}>
+      <Box xcss={menu(height)}>
         <Stack space="space.200">
           {groups.map((group) => {
             const open = !folded.has(group.heading);
