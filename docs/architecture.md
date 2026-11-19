@@ -89,10 +89,11 @@ The worked example in the data dictionary, step by step: purchase order line `PO
    `EARLIEST_DUE_DATE`, `PRIORITY_FIRST`, `REASSIGN_EQUIPMENT`). The validator, separate from the
    scheduler, checks each against the five hard constraints. KPIs are computed and the feasible
    alternatives ranked. Rows are written in multi-row inserts; the run is marked `COMPLETED` last.
-6. **Compared.** The disruption page opens with a page header (breadcrumbs, its one status, "Ask Rovo",
-   "Try a change" and "Review and approve"), what happened, and the recommended option (Option B) in a
-   green card with four figures against the original plan. A grouped side menu, with count badges, splits
-   the rest so the planner reads one thing at a time: Affected orders, Options (the original plan, options
+6. **Compared.** The disruption page has its grouped side menu, with count badges, at the top left, under
+   the breadcrumbs. Beside it sit the title, its one status, "Ask Rovo", "Try a change" and "Review and
+   approve", and below them the open section. It opens on Case overview: what happened, and the
+   recommended option (Option B) in a green card with four figures against the original plan. The menu
+   splits the rest so the planner reads one thing at a time: Affected orders, Options (the original plan, options
    A to D, their KPIs and violations, B ranked first, the best figure in bold), Scenario analysis (the
    what-ifs, newest first), Similar decisions (such as an earlier delay from the same supplier, with what
    was chosen and whether its follow-up actions were done), Related work (issues and pages from Teamwork

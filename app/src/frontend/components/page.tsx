@@ -43,7 +43,8 @@ interface PageHeaderProps {
   description?: string;
 }
 
-const Crumbs = ({ items }: { items: Crumb[] }) => {
+/** The breadcrumbs alone, for a page that puts its header somewhere other than the top (a disruption). */
+export const PageCrumbs = ({ items }: { items: Crumb[] }) => {
   const href = useHref();
   return (
     <Breadcrumbs>
@@ -56,7 +57,7 @@ const Crumbs = ({ items }: { items: Crumb[] }) => {
 
 export const PageHeader = ({ title, breadcrumbs, meta, actions, description }: PageHeaderProps) => (
   <Stack space="space.150">
-    {breadcrumbs ? <Crumbs items={breadcrumbs} /> : null}
+    {breadcrumbs ? <PageCrumbs items={breadcrumbs} /> : null}
     <Inline space="space.200" rowSpace="space.150" alignBlock="start" spread="space-between" shouldWrap>
       <Stack space="space.100">
         <Heading as="h1" size="large">

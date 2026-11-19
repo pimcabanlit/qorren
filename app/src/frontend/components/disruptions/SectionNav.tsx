@@ -1,6 +1,7 @@
 // A side menu for the sections of one disruption, styled like Jira's sidebar: grouped rows under small
 // subtle headings, a count badge where a section has a count, the open section highlighted, and a button
-// that hides the menu so the tables get the whole width. UI Kit's Sidebar is
+// that hides the menu so the tables get the whole width. The menu starts at the top of the page; the
+// header (the title and actions) sits beside it, above the open section. UI Kit's Sidebar is
 // for an app's routed pages, so this is built from Pressable rows. A section is drawn once it has been
 // opened and is then only hidden, so it keeps its state and doesn't load again, as it did under Tabs.
 
@@ -53,9 +54,11 @@ interface Props<K extends string> {
   groups: Array<NavGroup<K>>;
   selected: K;
   onSelect: (key: K) => void;
+  /** Shown above whichever section is open: the page's title and actions. */
+  header?: React.ReactNode;
 }
 
-export function SectionNav<K extends string>({ groups, selected, onSelect }: Props<K>) {
+export function SectionNav<K extends string>({ groups, selected, onSelect, header }: Props<K>) {
   const [open, setOpen] = useState(true);
   const [visited, setVisited] = useState<ReadonlySet<K>>(() => new Set([selected]));
   // Opening a section adds it to the ones drawn; a state update during render, so it applies at once.
@@ -65,13 +68,18 @@ export function SectionNav<K extends string>({ groups, selected, onSelect }: Pro
 
   const content = (
     <Box xcss={body}>
-      {sections
-        .filter((s) => s.key === selected || visited.has(s.key))
-        .map((s) => (
-          <Box key={s.key} xcss={s.key === selected ? undefined : hidden}>
-            {s.content}
-          </Box>
-        ))}
+      <Stack space="space.200">
+        {header ?? null}
+        <Box>
+          {sections
+            .filter((s) => s.key === selected || visited.has(s.key))
+            .map((s) => (
+              <Box key={s.key} xcss={s.key === selected ? undefined : hidden}>
+                {s.content}
+              </Box>
+            ))}
+        </Box>
+      </Stack>
     </Box>
   );
 

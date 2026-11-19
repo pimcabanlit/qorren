@@ -339,7 +339,8 @@ describe('the Disruptions page', () => {
     expect(text).toContain('Infeasible');
     expect(text).toContain('1 error, 1 warning');
     expect(text).toContain('MO-1002 op 10 needs 7 HSG-200');
-    expect(text).toContain('Short of HSG-200');
+    await openSection('Affected orders');
+    expect(all(renderer)).toContain('Short of HSG-200');
     await visitAll();
     expect(all(renderer)).toContain('0 of 20 what-ifs used');
   });
@@ -437,19 +438,23 @@ describe('the Disruptions page', () => {
     expect(buttons(renderer, 'Review and approve')).toHaveLength(0);
   });
 
-  it('labels what happened and the state of the options, and splits the rest into a grouped side menu', async () => {
+  it('opens on the case overview, with the menu from the top and the title and actions beside it', async () => {
     await open(COMPUTED);
     const text = all(renderer);
     expect(text).toMatch(/What happened\s+POL-3001 \(HSG-200\) 1,080 minutes late/);
     expect(text).not.toContain('Options:');
     // Counts are badges beside the label.
-    expect(menuLabels()).toEqual(['Affected orders 1', 'Options 3', 'Scenario analysis 0', 'Similar decisions', 'Related work', "Agent's work", 'Final approval']);
-    expect(menuRows().flatMap((r) => r.findAll((n) => is(n, 'Badge'))).map((n) => n.props.appearance)).toEqual(['primary', 'default', 'default']);
+    expect(menuLabels()).toEqual(['Case overview', 'Affected orders 1', 'Options 3', 'Scenario analysis 0', 'Similar decisions', 'Related work', "Agent's work", 'Final approval']);
+    expect(menuRows().flatMap((r) => r.findAll((n) => is(n, 'Badge'))).map((n) => n.props.appearance)).toEqual(['default', 'default', 'default']);
     for (const heading of ['What happened', 'Compare', 'Context', 'Decide']) {
       expect(renderer.root.findAll((n) => is(n, 'Text') && n.props.size === 'small' && n.props.weight === 'bold' && textOf(n).trim() === heading)).toHaveLength(1);
     }
-    expect(openedSection()).toBe('Affected orders 1');
+    expect(openedSection()).toBe('Case overview');
     expect(renderer.root.findAll((n) => is(n, 'BreadcrumbsItem')).map((n) => n.props.text)).toEqual(['Qorren', 'Disruptions']);
+    // The menu and the title share the top row: the header is drawn inside the menu's layout, above the open section.
+    const nav = renderer.root.find((n) => n.props.groups !== undefined && n.props.onSelect !== undefined);
+    expect(nav.findAll((n) => is(n, 'Heading') && n.props.as === 'h1')).toHaveLength(1);
+    expect(nav.findAll((n) => n.props.testId === 'qorren-headline')).not.toHaveLength(0);
     expect(renderer.root.find((n) => is(n, 'Heading') && n.props.as === 'h1').children.join('')).toBe(COMPUTED.title);
   });
 
@@ -464,13 +469,16 @@ describe('the Disruptions page', () => {
     await openSection('Options');
     expect(openedSection()).toBe('Options 3');
     expect(hasOptionsTable()).toBe(true);
+    // The title and actions stay above whichever section is open; the case overview is only hidden.
+    expect(renderer.root.findAll((n) => is(n, 'Heading') && n.props.as === 'h1')).toHaveLength(1);
+    expect(button(renderer, 'Review and approve')).toBeDefined();
     await openSection('Affected orders');
     expect(hasOptionsTable()).toBe(true);
 
     await act(async () => button(renderer, 'Hide menu').props.onClick());
     expect(menuRows()).toHaveLength(0);
     await act(async () => button(renderer, 'Show menu · Affected orders (1)').props.onClick());
-    expect(menuLabels()).toHaveLength(7);
+    expect(menuLabels()).toHaveLength(8);
   });
 
   it('explains a risk level on hover from its three checks and the reason, and what risk means on its column', async () => {

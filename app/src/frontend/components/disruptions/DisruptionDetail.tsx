@@ -39,7 +39,7 @@ import {
 import { DISRUPTION_TYPE_LABELS, WHAT_IF_LIMITS, type AffectedOrder, type DisruptionDetail, type ScenarioCard } from '../../../shared/planning';
 import { formatKpi, formatPlantTime, kpiLabel } from '../../../shared/format';
 import { failed, invoke } from '../../invoke';
-import { Card, Fields, PageHeader } from '../page';
+import { Card, Fields, PageCrumbs, PageHeader } from '../page';
 import { disruptionStatus, RISK, severityStatus, StatusLozenge } from '../status';
 import { POLL_MS, selected, StateLozenge, type Option } from './common';
 import { AgentActivitySection } from './Agent';
@@ -83,7 +83,7 @@ export const RISK_HINT =
   'when the order is late, medium or low when it has under 4 hours or under a day to spare.';
 
 /** The sections of one disruption, in the side menu. */
-type Section = 'AFFECTED' | 'OPTIONS' | 'SCENARIOS' | 'SIMILAR' | 'RELATED' | 'AGENT' | 'APPROVAL';
+type Section = 'OVERVIEW' | 'AFFECTED' | 'OPTIONS' | 'SCENARIOS' | 'SIMILAR' | 'RELATED' | 'AGENT' | 'APPROVAL';
 
 const isWhatIf = (s: ScenarioCard) => s.strategy === 'MANUAL';
 
@@ -109,7 +109,7 @@ export const DisruptionDetailView = ({ disruptionId }: Props) => {
   const [notice, setNotice] = useState<string>();
   const [recomputing, setRecomputing] = useState(false);
   const [whatIfOpen, setWhatIfOpen] = useState(false);
-  const [section, setSection] = useState<Section>('AFFECTED');
+  const [section, setSection] = useState<Section>('OVERVIEW');
   /** The what-if made on this screen since it opened, marked "New" until the planner leaves. */
   const [newWhatIf, setNewWhatIf] = useState<string>();
   const [working, setWorking] = useState<WorkingOpen>();
@@ -195,6 +195,48 @@ export const DisruptionDetailView = ({ disruptionId }: Props) => {
     {
       heading: 'What happened',
       sections: [
+        {
+          key: 'OVERVIEW',
+          label: 'Case overview',
+          content: (
+            <Panel>
+              <Stack space="space.300">
+                <Card>
+                  <Fields
+                    items={[
+                      {
+                        label: 'What happened',
+                        value: detail.effects.length > 1 ? <List type="unordered">{detail.effects.map((e) => <ListItem key={e}>{e}</ListItem>)}</List> : (detail.effects[0] ?? detail.title),
+                        wide: true,
+                      },
+                      { label: 'Type', value: DISRUPTION_TYPE_LABELS[detail.type] },
+                      { label: 'Recorded', value: formatPlantTime(detail.createdAt, zone) },
+                      { label: 'Jira work item', value: detail.jiraIssueKey ? <Link href={`/browse/${detail.jiraIssueKey}`}>{detail.jiraIssueKey}</Link> : 'None yet' },
+                      ...(detail.description ? [{ label: 'Notes', value: detail.description, wide: true }] : []),
+                    ]}
+                  />
+                </Card>
+                {approved ? (
+                  <Headline label="Approved" scenario={approved} original={original} note="The option the planner approved. Its follow-up actions are under Final approval." onShow={showFigure} />
+                ) : recommended && detail.recommendation ? (
+                  <Headline
+                    label="Recommended"
+                    scenario={recommended}
+                    original={original}
+                    note={`Ranked ${recommended.rank ?? 1} of ${feasibleCount} feasible option${feasibleCount === 1 ? '' : 's'} by Qorren's engine, and checked by its validator.`}
+                    description={detail.recommendation.description}
+                    onShow={showFigure}
+                  />
+                ) : null}
+                {detail.state === 'COMPUTED' && !detail.recommendation && !detail.decided ? (
+                  <SectionMessage appearance="warning" title="No feasible option">
+                    <Text>None of the options keeps to every rule. See their problems under Options, or try a change of your own under Scenario analysis.</Text>
+                  </SectionMessage>
+                ) : null}
+              </Stack>
+            </Panel>
+          ),
+        },
         {
           key: 'AFFECTED',
           label: 'Affected orders',
@@ -305,10 +347,9 @@ export const DisruptionDetailView = ({ disruptionId }: Props) => {
     },
   ];
 
-  return (
-    <Stack space="space.300">
+  const header = (
+    <Stack space="space.200">
       <PageHeader
-        breadcrumbs={crumbs}
         title={detail.title}
         meta={
           <>
@@ -332,23 +373,6 @@ export const DisruptionDetailView = ({ disruptionId }: Props) => {
           </>
         }
       />
-
-      <Card>
-        <Fields
-          items={[
-            {
-              label: 'What happened',
-              value: detail.effects.length > 1 ? <List type="unordered">{detail.effects.map((e) => <ListItem key={e}>{e}</ListItem>)}</List> : (detail.effects[0] ?? detail.title),
-              wide: true,
-            },
-            { label: 'Type', value: DISRUPTION_TYPE_LABELS[detail.type] },
-            { label: 'Recorded', value: formatPlantTime(detail.createdAt, zone) },
-            { label: 'Jira work item', value: detail.jiraIssueKey ? <Link href={`/browse/${detail.jiraIssueKey}`}>{detail.jiraIssueKey}</Link> : 'None yet' },
-            ...(detail.description ? [{ label: 'Notes', value: detail.description, wide: true }] : []),
-          ]}
-        />
-      </Card>
-
       {detail.state === 'COMPUTING' ? (
         <SectionMessage appearance="information" title="Working out the options">
           <Text>Qorren is checking the original plan against the disruption and scheduling four ways to recover, then checking each one. This page updates by itself.</Text>
@@ -371,26 +395,13 @@ export const DisruptionDetailView = ({ disruptionId }: Props) => {
         </SectionMessage>
       ) : null}
       {notice ? <Text>{notice}</Text> : null}
+    </Stack>
+  );
 
-      {approved ? (
-        <Headline label="Approved" scenario={approved} original={original} note="The option the planner approved. Its follow-up actions are under Final approval." onShow={showFigure} />
-      ) : recommended && detail.recommendation ? (
-        <Headline
-          label="Recommended"
-          scenario={recommended}
-          original={original}
-          note={`Ranked ${recommended.rank ?? 1} of ${feasibleCount} feasible option${feasibleCount === 1 ? '' : 's'} by Qorren's engine, and checked by its validator.`}
-          description={detail.recommendation.description}
-          onShow={showFigure}
-        />
-      ) : null}
-      {detail.state === 'COMPUTED' && !detail.recommendation && !detail.decided ? (
-        <SectionMessage appearance="warning" title="No feasible option">
-          <Text>None of the options keeps to every rule. See their problems under Options, or try a change of your own under Scenario analysis.</Text>
-        </SectionMessage>
-      ) : null}
-
-      <SectionNav groups={sections} selected={section} onSelect={setSection} />
+  return (
+    <Stack space="space.300">
+      <PageCrumbs items={crumbs} />
+      <SectionNav groups={sections} selected={section} onSelect={setSection} header={header} />
 
       <ModalTransition>
         {whatIfOpen ? (
