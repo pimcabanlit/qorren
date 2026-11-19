@@ -138,7 +138,7 @@ forge lint          # after every manifest change; needs the signed-in CLI, so C
   a side menu in the style of Jira's sidebar (`SectionNav.tsx`: groups that fold under a chevron, an icon per section, count badges; it, the title and the actions stay put while the section scrolls; `pinned-height.ts` sizes them from the window, full screen included) from the top left, with the title and actions beside it (on Disruption Issue the actions alone), in four groups: Overview (Disruption Issue:
   what happened, its type, when recorded, its Jira work item, as boxes like Jira's summary page, `SummaryBoxes` in `page.tsx`, then
   `Steps.tsx`, the three illustrated steps from disruption to decision, with SVGs in `frontend/assets/`; Affected orders), Analyze
-  (Scenario Analysis, with the recommended option's "Initial Insight" card, the table and the validator's problems each a raised card; Custom Scenario, the what-ifs),
+  (Scenario Analysis, with the recommended option's "Initial Insight" card, the table and the validator's problems each a raised card; Custom Scenario, the what-ifs and their problems, each a raised card),
   Knowledge (Similar Cases, Related work, Agent's work) and Decide (Final approval), with tooltips on the basis of feasibility and ranking; `Decision.tsx`, `ActionsModal.tsx`, and `Context.tsx` for
   similar decisions, related work and "Ask Rovo", `Agent.tsx` for the agent's checked summary and steps, also
   on the issue panel, and `Working.tsx` with `working-text.ts` for "show the working": every figure and affected

@@ -9,7 +9,7 @@
 // the "Initial Insight" card: the recommended (or approved) option with what it changes against the original
 // plan. Below it, in a card of its own so the two don't read as one, the table compares the original plan
 // (the plan as scheduled, checked against the disruption) with the four options, and the validator's problems. "Custom Scenario" holds "Try a change" and the planner's own what-ifs,
-// newest first. The engine's validator decides feasibility; this screen only shows what it found. While
+// newest first, in a card, with their problems in a second one. The engine's validator decides feasibility; this screen only shows what it found. While
 // anything is computing the screen reads the disruption again every few seconds; a set that failed or
 // stalled can be computed again. Tooltips explain feasibility and the ranking; the same facts are in the
 // visible text, so nothing depends on hovering. Every figure and every affected order (in the link colour)
@@ -622,8 +622,6 @@ function problems(s: ScenarioCard): string {
   return [...(s.errorCount > 0 ? [countText(s.errorCount, 'error')] : []), ...(s.warningCount > 0 ? [countText(s.warningCount, 'warning')] : [])].join(', ');
 }
 
-export const SHOW_FIGURE_HINT = 'Select a figure to see every row it is worked out from, and check that they add up to it.';
-
 const textLink = xcss({
   backgroundColor: 'color.background.neutral.subtle',
   borderRadius: 'radius.small',
@@ -761,80 +759,98 @@ const CustomScenario = ({ whatIfs, used, newWhatIf, feasibleCount, canTry, onTry
   const fresh = whatIfs.find((s) => s.scenarioId === newWhatIf);
   const whatIfBest = bestValues(whatIfs, WHAT_IF_KPI_COLUMNS);
   return (
-    <Stack space="space.200">
-      <Stack space="space.100">
-        <Inline space="space.200" alignBlock="center" spread="space-between">
-          <Heading as="h2" size="small">
-            Custom Scenario
-          </Heading>
-          <Text size="small" color="color.text.subtle">{`${used} of ${WHAT_IF_LIMITS.perDisruption} what-ifs used`}</Text>
-        </Inline>
-        <Text>
-          Test an idea of your own on the original plan: run an operation on another machine, start it later, or run it before another one. Qorren
-          schedules it and the validator checks it, the same way as the four options.
-        </Text>
-        <Box>
-          <Button iconBefore="add" isDisabled={!canTry} onClick={onTry}>
-            Try a change
-          </Button>
-        </Box>
-      </Stack>
+    <Stack space="space.400">
+      <Card tone="raised" testId="qorren-whatifs">
+        <Stack space="space.150">
+          <Stack space="space.050">
+            <Inline space="space.200" alignBlock="center" spread="space-between">
+              <Heading as="h2" size="small">
+                Custom Scenario
+              </Heading>
+              <Inline space="space.150" alignBlock="center">
+                <Text size="small" color="color.text.subtle">{`${used} of ${WHAT_IF_LIMITS.perDisruption} what-ifs used`}</Text>
+                <Button iconBefore="add" isDisabled={!canTry} onClick={onTry}>
+                  Try a change
+                </Button>
+              </Inline>
+            </Inline>
+            {/* In a Box, the paragraph drops the margin Jira gives one on its own. */}
+            <Box>
+              <Text>
+                Test an idea of your own on the original plan: run an operation on another machine, start it later, or run it before another one. Qorren
+                schedules it and checks it, the same way as the four options.
+              </Text>
+            </Box>
+          </Stack>
 
-      {fresh ? <FreshWhatIf scenario={fresh} feasibleCount={feasibleCount} /> : null}
+          {fresh ? <FreshWhatIf scenario={fresh} feasibleCount={feasibleCount} /> : null}
 
-      {whatIfs.length === 0 ? (
-        <EmptyState header="No what-ifs yet" description="Try a change to see how it compares with the options." width="narrow" />
-      ) : (
-        <WideTable>
-          <DynamicTable
-            label="What-ifs, newest first"
-            rowsPerPage={10}
-            head={tableHead([
-                { key: 'whatif', content: 'What-if' },
-                { key: 'made', content: 'Made' },
-                { key: 'rank', content: <Hint label="Rank" hint={RANK_COLUMN_HINT} /> },
-                ...kpiHead(WHAT_IF_KPI_COLUMNS),
-                { key: 'problems', content: 'Problems' },
-              ])}
-            rows={whatIfs.map((s) => ({
-              key: s.scenarioId,
-              cells: [
-                {
-                  key: 'whatif',
-                  content: (
-                    <Stack space="space.050">
-                      <Inline space="space.100" alignBlock="center">
-                        {s.state === 'COMPUTED' ? (
-                          <OptionNameCell name={whatIfTitle(s)} isBold={s.rank === 1} onClick={() => onShowTimeline(s.scenarioId)} />
-                        ) : (
-                          <Text weight={s.rank === 1 ? 'bold' : 'medium'}>{whatIfTitle(s)}</Text>
-                        )}
-                        {s.scenarioId === newWhatIf ? <Lozenge appearance="information" isBold>New</Lozenge> : null}
-                      </Inline>
-                      {s.changes.map((c) => (
-                        <Text key={c} size="small">
-                          {c}
-                        </Text>
-                      ))}
-                    </Stack>
-                  ),
-                },
-                { key: 'made', content: formatPlantTime(s.createdAt, zone) },
-                { key: 'rank', content: rankCell(s) },
-                ...kpiCells(s, WHAT_IF_KPI_COLUMNS, onShow, whatIfBest),
-                { key: 'problems', content: problems(s) },
-              ],
-            }))}
-          />
-        </WideTable>
-      )}
+          {whatIfs.length === 0 ? (
+            <EmptyState header="No what-ifs yet" description="Try a change to see how it compares with the options." width="narrow" />
+          ) : (
+            <WideTable minWidth="840px">
+              <DynamicTable
+                label="What-ifs, newest first"
+                rowsPerPage={10}
+                head={tableHead(
+                  [
+                    { key: 'whatif', content: 'What-if' },
+                    { key: 'rank', content: <Hint label="Rank" hint={RANK_COLUMN_HINT} /> },
+                    ...kpiHead(WHAT_IF_KPI_COLUMNS),
+                    { key: 'problems', content: 'Problems' },
+                  ],
+                  { inset: true },
+                )}
+                rows={whatIfs.map((s) => ({
+                  key: s.scenarioId,
+                  cells: [
+                    { key: 'whatif', content: <WhatIfCell scenario={s} isNew={s.scenarioId === newWhatIf} zone={zone} onShowTimeline={onShowTimeline} /> },
+                    { key: 'rank', content: rankCell(s) },
+                    ...kpiCells(s, WHAT_IF_KPI_COLUMNS, onShow, whatIfBest),
+                    { key: 'problems', content: problems(s) },
+                  ],
+                }))}
+              />
+            </WideTable>
+          )}
+        </Stack>
+      </Card>
 
-      {whatIfs.length > 0 ? <Text size="small" color="color.text.subtle">{SHOW_FIGURE_HINT}</Text> : null}
-
-      <Violations key={newWhatIf ?? 'none'} scenarios={whatIfs} initial={newWhatIf} />
+      <Violations key={newWhatIf ?? 'none'} scenarios={whatIfs} initial={newWhatIf} framed />
     </Stack>
   );
 };
+
+/**
+ * A what-if's first cell: its name (which opens its schedule) with when it was made beside it, and its
+ * changes under it. Each line in a Box, so Jira's paragraph margin doesn't push them apart.
+ */
+const WhatIfCell = ({ scenario: s, isNew, zone, onShowTimeline }: { scenario: ScenarioCard; isNew: boolean; zone: string; onShowTimeline: ShowTimeline }) => (
+  <Inset>
+    <Stack space="space.025">
+      <Inline space="space.100" alignBlock="center">
+        {s.state === 'COMPUTED' ? (
+          <OptionNameCell name={whatIfTitle(s)} isBold={s.rank === 1} onClick={() => onShowTimeline(s.scenarioId)} />
+        ) : (
+          <Text weight={s.rank === 1 ? 'bold' : 'medium'}>{whatIfTitle(s)}</Text>
+        )}
+        {isNew ? <Lozenge appearance="information" isBold>New</Lozenge> : null}
+        <Box>
+          <Text size="small" color="color.text.subtlest">
+            {formatPlantTime(s.createdAt, zone)}
+          </Text>
+        </Box>
+      </Inline>
+      {s.changes.map((c) => (
+        <Box key={c}>
+          <Text size="small" color="color.text.subtle">
+            {c}
+          </Text>
+        </Box>
+      ))}
+    </Stack>
+  </Inset>
+);
 
 /** What happened to the what-if the planner just made. */
 const FreshWhatIf = ({ scenario, feasibleCount }: { scenario: ScenarioCard; feasibleCount: number }) => {
@@ -871,7 +887,7 @@ const FreshWhatIf = ({ scenario, feasibleCount }: { scenario: ScenarioCard; feas
   );
 };
 
-/** The validator's problems for one option or what-if at a time. Framed, they are a card of their own, as on Scenario Analysis. */
+/** The validator's problems for one option or what-if at a time. Framed, they are a card of their own, on Scenario Analysis and Custom Scenario. */
 const Violations = ({ scenarios, initial, framed = false }: { scenarios: ScenarioCard[]; initial?: string; framed?: boolean }) => {
   const withProblems = scenarios.filter((s) => s.state === 'COMPUTED' && s.violations.length > 0);
   const options: Option[] = withProblems.map((s) => ({ value: s.scenarioId, label: isWhatIf(s) ? whatIfTitle(s) : s.name }));
@@ -916,7 +932,7 @@ const Violations = ({ scenarios, initial, framed = false }: { scenarios: Scenari
     </Stack>
   );
   return framed ? (
-    <Card tone="raised" testId="qorren-problems">
+    <Card tone="raised" testId={isWhatIf(withProblems[0]) ? 'qorren-whatif-problems' : 'qorren-problems'}>
       {problems}
     </Card>
   ) : (

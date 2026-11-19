@@ -634,10 +634,30 @@ describe('the Disruptions page', () => {
     expect(rowsOf('Options side by side').map((r) => r.split(' · ')[0].split(' ')[0])).toEqual(['Original', 'Earliest', 'Keep']);
     const whatIfs = rowsOf('What-ifs, newest first');
     expect(whatIfs).toHaveLength(2);
-    expect(whatIfs[0]).toBe("What-if 2 MO-1002 op 10 (ASM) on CNC-01 Nov 15, 2026, 19:00 Can't run – – – – 1 error");
+    // When it was made sits beside the name, so there is no Made column to push the table sideways.
+    expect(whatIfs[0]).toBe("What-if 2 Nov 15, 2026, 19:00 MO-1002 op 10 (ASM) on CNC-01 Can't run – – – – 1 error");
     const cantRun = renderer.root.findAll((n) => is(n, 'Tooltip') && textOf(n).trim() === "Can't run");
     expect(cantRun.map((t) => t.props.content)).toEqual([expect.stringMatching(/^It can't run: the validator found 1 error,/)]);
-    expect(whatIfs[1]).toMatch(/^What-if 1 MO-1001 op 10 \(ASM\) on ASM-02 Nov 15, 2026, 18:00 3 2 4,780 min 0 57 None$/);
+    expect(whatIfs[1]).toMatch(/^What-if 1 Nov 15, 2026, 18:00 MO-1001 op 10 \(ASM\) on ASM-02 3 2 4,780 min 0 57 None$/);
+    // Two raised cards, as on Scenario Analysis: the what-ifs with their heading and "Try a change", and the problems.
+    const whatIfCard = renderer.root.find((n) => n.props.testId === 'qorren-whatifs' && is(n, 'Box'));
+    const problemsCard = renderer.root.find((n) => n.props.testId === 'qorren-whatif-problems' && is(n, 'Box'));
+    for (const c of [whatIfCard, problemsCard]) expect(c.props.xcss).toMatchObject({ backgroundColor: 'elevation.surface.raised', boxShadow: 'elevation.shadow.raised', borderStyle: 'solid' });
+    expect(textOf(whatIfCard)).toContain('Custom Scenario');
+    expect(textOf(whatIfCard)).toContain('2 of 20 what-ifs used');
+    expect(whatIfCard.findAll((n) => is(n, 'Button') && textOf(n).trim() === 'Try a change')).toHaveLength(1);
+    expect(textOf(whatIfCard)).not.toContain('Problems the validator found');
+    expect(textOf(problemsCard)).toContain('CNC-01 cannot run MO-1002 op 10');
+    expect(problemsCard.find((n) => is(n, 'Heading')).props).toMatchObject({ as: 'h2', size: 'small' });
+    // The heading and its description sit close together; no hint line under the table.
+    const intro = whatIfCard.find((n) => is(n, 'Stack') && n.props.space === 'space.050' && textOf(n).includes('Custom Scenario'));
+    expect(textOf(intro)).toContain('Test an idea of your own on the original plan');
+    expect(all(renderer)).not.toContain('Select a figure to see every row');
+    // The names keep space from the table's edge, under a head inset the same way; no Made column.
+    const table = whatIfCard.find((n) => is(n, 'DynamicTable') && n.props.label === 'What-ifs, newest first');
+    expect(table.props.head.cells.map((c: { key: string }) => c.key)).toEqual(['whatif', 'rank', 'LATE_ORDERS', 'TOTAL_LATENESS', 'SAFETY_BREACH_QTY', 'OPS_MOVED', 'problems']);
+    expect(table.props.head.cells[0].content.props.inset).toBe(true);
+    for (const row of table.findAll((n) => is(n, 'row'))) expect(row.findAll((n) => typeof n.type === 'function' && n.type.name === 'Inset')).toHaveLength(1);
     expect(menuLabels()).toContain('Custom Scenario 2');
     // Nothing is new until the planner makes a what-if on this screen.
     expect(renderer.root.findAll((n) => is(n, 'Lozenge') && textOf(n).trim() === 'New')).toHaveLength(0);
@@ -667,7 +687,7 @@ describe('the Disruptions page', () => {
     const text = all(renderer);
     expect(text).toContain('What-if 2 is infeasible');
     expect(text).toContain('The validator found 1 error.');
-    expect(rowsOf('What-ifs, newest first')[0]).toMatch(/^What-if 2 New MO-1002/);
+    expect(rowsOf('What-ifs, newest first')[0]).toMatch(/^What-if 2 New Nov 15, 2026, 19:00 MO-1002/);
     expect(select(renderer, 'qorren-violations-whatifs').props.value).toEqual({ value: 's-w2', label: 'What-if 2' });
     expect(text).toContain('CNC-01 cannot run MO-1002 op 10');
   });
