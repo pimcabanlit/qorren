@@ -1,4 +1,4 @@
-// Reads for the Disruptions tab. Every list is bounded and every query has an ORDER BY. Figures are
+// Reads for the Disruptions page. Every list is bounded and every query has an ORDER BY. Figures are
 // shown only for COMPUTED scenarios: a scenario still COMPUTING (or killed halfway) shows its state and
 // nothing else. The ranking is worked out here, at read time, with the engine's own rule.
 
@@ -15,6 +15,7 @@ import {
   type DisruptionDetail,
   type DisruptionFormOptions,
   type DisruptionList,
+  type DisruptionListItem,
   type DisruptionType,
   type ScenarioCard,
   type ScenarioState,
@@ -27,6 +28,38 @@ import { optText, parseId, text, timeText, type Row } from './values';
 import type { Change } from '../engine/types';
 
 export const DISRUPTIONS_SHOWN = 50;
+/** The list reads at most this many order violations, and orders in batches of this many. */
+const LIST_ERRORS_READ = 5_000;
+const ORDER_BATCH = 500;
+/** How far up a chain of orders the affected-order rule follows (affectedOrderProblems). */
+const CHAIN_DEPTH = 20;
+
+/**
+ * The orders named, and the orders each one feeds, up the chain: exactly what the affected-order rule
+ * needs, so the list's counts agree with the disruption's own table however many orders the plant has.
+ */
+async function readOrderChains(execute: Execute, ids: string[]): Promise<Map<string, { number: string; parentId: string | null }>> {
+  const orders = new Map<string, { number: string; parentId: string | null }>();
+  let next = [...new Set(ids)];
+  for (let depth = 0; next.length > 0 && depth <= CHAIN_DEPTH; depth += 1) {
+    const parents = new Set<string>();
+    for (let i = 0; i < next.length; i += ORDER_BATCH) {
+      const batch = next.slice(i, i + ORDER_BATCH);
+      const rows = await select<Row>(
+        execute,
+        `SELECT production_order_id, order_number, parent_production_order_id FROM core_production_order WHERE production_order_id IN (${inList(batch.length)}) ORDER BY production_order_id LIMIT ${ORDER_BATCH}`,
+        batch,
+      );
+      for (const o of rows) {
+        const parentId = optText(o.parent_production_order_id);
+        orders.set(text(o.production_order_id), { number: text(o.order_number), parentId });
+        if (parentId) parents.add(parentId);
+      }
+    }
+    next = [...parents].filter((id) => !orders.has(id));
+  }
+  return orders;
+}
 
 /** A scenario's state for the screens; COMPUTING too long is STALLED. */
 export function scenarioState(status: string, createdAt: string, now: Date): ScenarioState {
@@ -45,12 +78,31 @@ export function setState(states: ScenarioState[]): ScenarioState | null {
   return 'COMPUTED';
 }
 
-function titleOf(effects: string[]): string {
+export function titleOf(effects: string[]): string {
   return effects.length > 0 ? effects.join('; ') : 'No active effects';
 }
 
+/**
+ * The affected orders of an original plan: every order with an ERROR, then every order it feeds (up the
+ * parent links), since a parent can't start before its child finishes. The order IDs in the order found,
+ * each with what breaks. Shared by the list's counts and the disruption's table, so the two agree.
+ */
+export function affectedOrderProblems(errors: Array<{ orderId: string; description: string }>, orders: Map<string, { number: string; parentId: string | null }>): Map<string, string> {
+  const problem = new Map<string, string>();
+  for (const e of errors) if (!problem.has(e.orderId)) problem.set(e.orderId, e.description);
+  for (const [orderId] of [...problem]) {
+    let parentId = orders.get(orderId)?.parentId ?? null;
+    for (let depth = 0; parentId && depth < 20; depth += 1) {
+      if (!problem.has(parentId)) problem.set(parentId, `Waits for ${orders.get(orderId)?.number ?? ''}, which is affected.`);
+      parentId = orders.get(parentId)?.parentId ?? null;
+    }
+  }
+  for (const id of [...problem.keys()]) if (!orders.has(id)) problem.delete(id);
+  return problem;
+}
+
 export async function listDisruptions(execute: Execute, now: Date): Promise<DisruptionList> {
-  const plants = await select<Row>(execute, 'SELECT plant_id, plant_name FROM core_plant ORDER BY plant_name, plant_id LIMIT 20');
+  const plants = await select<Row>(execute, 'SELECT plant_id, plant_name, timezone FROM core_plant ORDER BY plant_name, plant_id LIMIT 20');
   const rows = await select<Row>(
     execute,
     'SELECT disruption_id, disruption_type, status, jira_issue_key, created_at FROM operational_disruption ' +
@@ -62,29 +114,85 @@ export async function listDisruptions(execute: Execute, now: Date): Promise<Disr
   const scenarios = ids.length
     ? await select<Row>(
         execute,
-        'SELECT scenario_id, trigger_reference_id, scenario_type, parent_scenario_id, strategy, status, created_at FROM schedule_scenario ' +
+        'SELECT scenario_id, trigger_reference_id, plant_id, scenario_name, scenario_type, parent_scenario_id, strategy, status, created_at FROM schedule_scenario ' +
           `WHERE trigger_reference_id IN (${inList(ids.length)}) AND status <> 'SUPERSEDED' ORDER BY trigger_reference_id, created_at, scenario_id`,
         ids,
       )
     : [];
-  return {
-    plants: plants.map((p) => ({ plantId: text(p.plant_id), name: text(p.plant_name) })),
-    disruptions: shown.map((r) => {
-      const id = text(r.disruption_id);
+
+  // Each disruption's current set: its newest original plan, options A to D, and the planner's what-ifs.
+  const sets = new Map(
+    ids.map((id) => {
       const mine = scenarios.filter((s) => text(s.trigger_reference_id) === id);
       const root = [...mine].reverse().find((s) => text(s.scenario_type) === 'DISRUPTION');
-      const set = root ? mine.filter((s) => s === root || (text(s.parent_scenario_id) === text(root.scenario_id) && text(s.strategy) !== 'MANUAL')) : [];
-      return {
-        disruptionId: id,
-        type: text(r.disruption_type) as DisruptionType,
-        title: titleOf((effects.get(id) ?? []).map((e) => e.text)),
-        status: text(r.status),
-        jiraIssueKey: optText(r.jira_issue_key),
-        createdAt: timeText(r.created_at),
-        state: setState(set.map((s) => scenarioState(text(s.status), timeText(s.created_at), now))),
-      };
+      const all = root ? mine.filter((s) => s === root || text(s.parent_scenario_id) === text(root.scenario_id)) : [];
+      return [id, { root, all, options: all.filter((s) => text(s.strategy) !== 'MANUAL') }] as const;
     }),
+  );
+  const computedRoots = [...sets.values()].map((s) => s.root).filter((r): r is Row => !!r && isComputed(text(r.status)));
+  const rootIds = computedRoots.map((r) => text(r.scenario_id));
+
+  // The recommendation of each set, and the affected orders of each original plan (the same rule as the disruption's table).
+  const recommendations = rootIds.length
+    ? await select<Row>(
+        execute,
+        "SELECT s.parent_scenario_id, s.scenario_name FROM schedule_recommendation r JOIN schedule_scenario s ON s.scenario_id = r.scenario_id WHERE r.status = 'PROPOSED' " +
+          `AND s.parent_scenario_id IN (${inList(rootIds.length)}) ORDER BY r.created_at DESC, r.recommendation_id`,
+        rootIds,
+      )
+    : [];
+  const errors = rootIds.length
+    ? await select<Row>(
+        execute,
+        "SELECT scenario_id, affected_entity_id, description FROM schedule_constraint_violation WHERE severity = 'ERROR' AND affected_entity_type = 'ORDER' " +
+          `AND scenario_id IN (${inList(rootIds.length)}) ORDER BY scenario_id, affected_entity_id, constraint_type, description, violation_id LIMIT ${LIST_ERRORS_READ}`,
+        rootIds,
+      )
+    : [];
+  const orders = await readOrderChains(
+    execute,
+    errors.map((e) => text(e.affected_entity_id)),
+  );
+
+  const affectedIds = new Map<string, string[]>();
+  for (const root of computedRoots) {
+    const sid = text(root.scenario_id);
+    const mine = errors.filter((e) => text(e.scenario_id) === sid).map((e) => ({ orderId: text(e.affected_entity_id), description: text(e.description) }));
+    affectedIds.set(sid, [...affectedOrderProblems(mine, orders).keys()]);
+  }
+
+  const disruptions: DisruptionListItem[] = shown.map((r) => {
+    const id = text(r.disruption_id);
+    const { root, all, options } = sets.get(id)!;
+    const approved = all.find((s) => text(s.status) === 'APPROVED');
+    const rec = root ? recommendations.find((x) => text(x.parent_scenario_id) === text(root.scenario_id)) : undefined;
+    const affected = root ? affectedIds.get(text(root.scenario_id)) : undefined;
+    return {
+      disruptionId: id,
+      type: text(r.disruption_type) as DisruptionType,
+      title: titleOf((effects.get(id) ?? []).map((e) => e.text)),
+      status: text(r.status),
+      jiraIssueKey: optText(r.jira_issue_key),
+      createdAt: timeText(r.created_at),
+      state: setState(options.map((s) => scenarioState(text(s.status), timeText(s.created_at), now))),
+      approved: approved ? currentScenarioName(text(approved.scenario_name)) : null,
+      recommended: rec ? currentScenarioName(text(rec.scenario_name)) : null,
+      affectedOrders: affected ? affected.length : null,
+    };
+  });
+
+  // Orders at risk: affected in the original plan of a disruption not decided yet, each counted once.
+  const atRisk = new Set<string>();
+  for (const d of disruptions) {
+    const root = sets.get(d.disruptionId)!.root;
+    if (!d.approved && root) for (const o of affectedIds.get(text(root.scenario_id)) ?? []) atRisk.add(o);
+  }
+
+  return {
+    plants: plants.map((p) => ({ plantId: text(p.plant_id), name: text(p.plant_name), timezone: text(p.timezone) || 'UTC' })),
+    disruptions,
     truncated: rows.length > DISRUPTIONS_SHOWN,
+    ordersAtRisk: atRisk.size,
   };
 }
 
@@ -200,7 +308,7 @@ export async function getDisruption(execute: Execute, disruptionId: unknown, now
     state: setState(cards.filter((c) => c.strategy !== 'MANUAL').map((c) => c.state)),
     scenarios: cards,
     affectedOrders: root && rootCard?.state === 'COMPUTED' ? await affectedOrders(execute, text(root.scenario_id)) : [],
-    recommendation: rec ? { scenarioId: text(rec.scenario_id), description: currentRecommendationText(text(rec.description)) } : null,
+    recommendation: rec ? { scenarioId: text(rec.scenario_id), description: currentRecommendationText(text(rec.description), ranked.length) } : null,
     whatIfsUsed: Math.min(Number(whatIfs?.n ?? 0), WHAT_IF_LIMITS.perDisruption),
     decided: cards.some((c) => c.decision === 'APPROVED'),
     decisions: await readDecisions(execute, id, timezone),
@@ -240,18 +348,13 @@ export async function affectedOrders(execute: Execute, disruptionScenarioId: str
     [disruptionScenarioId],
   );
   const byId = new Map(orders.map((o) => [text(o.production_order_id), o]));
-  const problem = new Map<string, string>();
-  for (const e of errors) if (!problem.has(text(e.affected_entity_id))) problem.set(text(e.affected_entity_id), text(e.description));
-  for (const [orderId] of [...problem]) {
-    let parentId = optText(byId.get(orderId)?.parent_production_order_id);
-    for (let depth = 0; parentId && depth < 20; depth += 1) {
-      if (!problem.has(parentId)) problem.set(parentId, `Waits for ${text(byId.get(orderId)?.order_number)}, which is affected.`);
-      parentId = optText(byId.get(parentId)?.parent_production_order_id);
-    }
-  }
+  const problem = affectedOrderProblems(
+    errors.map((e) => ({ orderId: text(e.affected_entity_id), description: text(e.description) })),
+    new Map(orders.map((o) => [text(o.production_order_id), { number: text(o.order_number), parentId: optText(o.parent_production_order_id) }])),
+  );
   const runId = await latestRun(execute, disruptionScenarioId);
   const ids = [...problem.keys()];
-  const risks = runId
+  const risks = runId && ids.length
     ? await select<Row>(
         execute,
         `SELECT production_order_id, material_risk, capacity_risk, delivery_risk, risk_reason FROM fact_order_delivery_risk WHERE calculation_run_id = ? AND production_order_id IN (${inList(ids.length)}) ORDER BY production_order_id`,
@@ -259,7 +362,6 @@ export async function affectedOrders(execute: Execute, disruptionScenarioId: str
       )
     : [];
   return ids
-    .filter((oid) => byId.has(oid))
     .map((oid) => {
       const o = byId.get(oid)!;
       return {

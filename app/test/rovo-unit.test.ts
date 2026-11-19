@@ -248,8 +248,9 @@ describe('the draft in a page link', () => {
 
   it('fills the form from the draft without the plant, which the form chooses separately', () => {
     const form = formFromDraft({ plantId: 'p-1', type: 'MATERIAL_DELAY', purchaseOrderLineId: 'pol-1', deltaMinutes: '1080' });
-    expect(form).toMatchObject({ type: 'MATERIAL_DELAY', purchaseOrderLineId: 'pol-1', deltaMinutes: '1080', qty: '' });
+    expect(form).toMatchObject({ type: 'MATERIAL_DELAY', purchaseOrderLineId: 'pol-1', delay: '18', delayUnit: 'HOURS', qty: '' });
     expect(form).not.toHaveProperty('plantId');
+    expect(form).not.toHaveProperty('deltaMinutes');
   });
 });
 

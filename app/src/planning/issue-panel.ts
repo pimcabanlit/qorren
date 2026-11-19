@@ -10,6 +10,8 @@ import { readAgentActivity } from '../rovo/steps';
 import { getDisruption } from './read';
 import { optText, text, type Row } from './values';
 
+/** The panel is narrow: it lists the first few affected orders and counts the rest. */
+const AFFECTED_SHOWN = 5;
 const ISSUE_KEY = /^[A-Z][A-Z0-9_]{0,30}-[1-9]\d{0,9}$/;
 
 export async function readIssuePanel(execute: Execute, issueKey: unknown, now: Date): Promise<IssuePanelData> {
@@ -49,6 +51,7 @@ export async function readIssuePanel(execute: Execute, issueKey: unknown, now: D
   const decidedCard = decision && decision.status !== 'REJECTED' ? detail.scenarios.find((s) => s.scenarioId === decision.scenarioId) : undefined;
   const recommendedCard = detail.recommendation ? detail.scenarios.find((s) => s.scenarioId === detail.recommendation!.scenarioId) : undefined;
   const card = decidedCard ?? recommendedCard;
+  const original = detail.scenarios.find((s) => s.type === 'DISRUPTION');
   return {
     state: 'LINKED',
     role: action ? 'ACTION' : 'DISRUPTION',
@@ -56,9 +59,10 @@ export async function readIssuePanel(execute: Execute, issueKey: unknown, now: D
     disruption: { disruptionId: detail.disruptionId, type: detail.type, title: detail.title, status: detail.status, issueKey: detail.jiraIssueKey, createdAt: detail.createdAt },
     action: action ? actionView(action, detail.timezone) : null,
     decision,
-    scenario: card ? { name: card.name, feasible: card.feasible, kpis: card.kpis, recommended: card === recommendedCard && !decidedCard } : null,
+    scenario: card ? { name: card.name, feasible: card.feasible, kpis: card.kpis, originalKpis: original?.kpis ?? [], recommended: card === recommendedCard && !decidedCard } : null,
     recommendation: detail.recommendation?.description ?? null,
-    affectedOrders: detail.affectedOrders.slice(0, 20),
+    affectedOrders: detail.affectedOrders.slice(0, AFFECTED_SHOWN),
+    affectedTotal: detail.affectedOrders.length,
     agent: await readAgentActivity(execute, detail.disruptionId),
   };
 }

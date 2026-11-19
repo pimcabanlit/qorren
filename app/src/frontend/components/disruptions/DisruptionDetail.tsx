@@ -1,16 +1,19 @@
-// One disruption. The top shows what happened, a message while the options are not ready, and the
-// recommended option; below it, a side menu keeps the rest to one part at a time: Affected orders · Options ·
-// Scenario analysis · Similar decisions · Related work · Agent's work · Final approval.
-// "Options" compares the original plan (the plan as scheduled, checked against the disruption) with
-// options A to D; "Scenario analysis" holds "Try a change" and the planner's own what-ifs, newest first.
-// The engine's validator decides feasibility; this screen only shows what it found. While anything is
-// computing the screen reads the disruption again every few seconds; a set that failed or stalled can be
-// computed again. Tooltips explain the risk levels, feasibility and the ranking; the same facts are in
-// the visible text, so nothing depends on hovering. Every figure and every affected order can be selected
-// to show the working: the stored rows it comes from (Working.tsx).
+// One disruption, laid out like a Jira work item: a page header (breadcrumbs, the title, its status, kind
+// and Jira key, and the actions: Ask Rovo, Try a change, Review and approve), the details as label and
+// value, a message while the options are not ready, and the engine's answer first: the recommended (or
+// approved) option with what it changes against the original plan. Below it, a side menu keeps the rest
+// to one part at a time: Affected orders · Options · Scenario analysis · Similar decisions · Related work ·
+// Agent's work · Final approval. "Options" compares the original plan (the plan as scheduled, checked
+// against the disruption) with options A to D; "Scenario analysis" holds "Try a change" and the planner's
+// own what-ifs, newest first. The engine's validator decides feasibility; this screen only shows what it
+// found. While anything is computing the screen reads the disruption again every few seconds; a set that
+// failed or stalled can be computed again. Tooltips explain the risk levels, feasibility and the ranking;
+// the same facts are in the visible text, so nothing depends on hovering. Every figure and every affected
+// order can be selected to show the working: the stored rows it comes from (Working.tsx).
 
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  Badge,
   Box,
   Button,
   DynamicTable,
@@ -19,28 +22,34 @@ import {
   Icon,
   Inline,
   Label,
+  Link,
   List,
   ListItem,
   Lozenge,
   ModalTransition,
+  Pressable,
   SectionMessage,
   Select,
   Spinner,
   Stack,
   Text,
   Tooltip,
+  xcss,
 } from '@forge/react';
 import { DISRUPTION_TYPE_LABELS, WHAT_IF_LIMITS, type AffectedOrder, type DisruptionDetail, type ScenarioCard } from '../../../shared/planning';
 import { formatKpi, formatPlantTime, kpiLabel } from '../../../shared/format';
 import { failed, invoke } from '../../invoke';
-import { POLL_MS, selected, StateLozenge, type LozengeAppearance, type Option } from './common';
+import { Card, Fields, PageHeader } from '../page';
+import { disruptionStatus, RISK, severityStatus, StatusLozenge } from '../status';
+import { POLL_MS, selected, StateLozenge, type Option } from './common';
 import { AgentActivitySection } from './Agent';
 import { AskRovo, RelatedWorkSection, SimilarDecisions } from './Context';
 import { DecisionSection } from './Decision';
+import { TYPE_CARDS } from './RecordDisruption';
 import { WhatIfModal } from './WhatIfModal';
 import { SectionNav, type NavGroup } from './SectionNav';
 import { FigureWorkingModal, OrderImpactModal } from './Working';
-import { HeadText, tableHead, WideTable } from '../table-head';
+import { End, HeadText, tableHead, WideTable } from '../table-head';
 
 /** The comparison's columns, in the order the ranking reads them. */
 const KPI_COLUMNS = ['LATE_ORDERS', 'TOTAL_LATENESS', 'SAFETY_BREACH_QTY', 'OPS_MOVED', 'START_SHIFT_MINUTES', 'ON_TIME_RATE', 'UTILIZATION', 'CHANGEOVER_TIME'];
@@ -73,8 +82,6 @@ export const RISK_HINT =
   'safety level. Capacity: high when an operation cannot be placed, medium or low when a machine it uses is over 90% or 75% busy. Delivery: high ' +
   'when the order is late, medium or low when it has under 4 hours or under a day to spare.';
 
-const RISK: Record<string, LozengeAppearance> = { HIGH: 'removed', MEDIUM: 'moved', LOW: 'default', NONE: 'success' };
-
 /** The sections of one disruption, in the side menu. */
 type Section = 'AFFECTED' | 'OPTIONS' | 'SCENARIOS' | 'SIMILAR' | 'RELATED' | 'AGENT' | 'APPROVAL';
 
@@ -92,10 +99,9 @@ const whatIfTitle = (s: ScenarioCard) => s.name.split(' · ')[0];
 
 interface Props {
   disruptionId: string;
-  onBack: () => void;
 }
 
-export const DisruptionDetailView = ({ disruptionId, onBack }: Props) => {
+export const DisruptionDetailView = ({ disruptionId }: Props) => {
   const [detail, setDetail] = useState<DisruptionDetail | null>();
   const [loadError, setLoadError] = useState<string>();
   const [tick, setTick] = useState(0);
@@ -147,19 +153,15 @@ export const DisruptionDetailView = ({ disruptionId, onBack }: Props) => {
     }
   };
 
-  const backButton = (
-    <Inline spread="space-between">
-      <Button appearance="subtle" onClick={onBack}>
-        Back to disruptions
-      </Button>
-      {detail ? <AskRovo disruptionId={detail.disruptionId} title={detail.title} /> : null}
-    </Inline>
-  );
+  const crumbs = [
+    { text: 'Qorren', route: { page: 'overview' } as const },
+    { text: 'Disruptions', route: { page: 'disruptions' } as const },
+  ];
 
   if (loadError) {
     return (
-      <Stack space="space.200">
-        {backButton}
+      <Stack space="space.300">
+        <PageHeader breadcrumbs={crumbs} title="Disruption" />
         <SectionMessage appearance="error" title="Something went wrong">
           <Text>{loadError}</Text>
         </SectionMessage>
@@ -169,8 +171,8 @@ export const DisruptionDetailView = ({ disruptionId, onBack }: Props) => {
   if (detail === undefined) return <Spinner size="large" label="Loading the disruption" />;
   if (detail === null) {
     return (
-      <Stack space="space.200">
-        {backButton}
+      <Stack space="space.300">
+        <PageHeader breadcrumbs={crumbs} title="Disruption not found" />
         <SectionMessage appearance="warning" title="Disruption not found">
           <Text>It may have been removed. Go back to the list to see the current disruptions.</Text>
         </SectionMessage>
@@ -179,11 +181,15 @@ export const DisruptionDetailView = ({ disruptionId, onBack }: Props) => {
   }
 
   const zone = detail.timezone;
-  const names = new Map(detail.scenarios.map((s) => [s.scenarioId, s.name]));
   const options = detail.scenarios.filter((s) => !isWhatIf(s));
   const whatIfs = detail.scenarios.filter(isWhatIf).sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.name.localeCompare(a.name, 'en', { numeric: true }));
   const canTry = detail.state === 'COMPUTED' && !detail.decided && detail.whatIfsUsed < WHAT_IF_LIMITS.perDisruption;
   const feasibleCount = detail.scenarios.filter((s) => s.rank !== null).length;
+  const approved = detail.scenarios.find((s) => s.decision === 'APPROVED');
+  const recommended = detail.recommendation ? detail.scenarios.find((s) => s.scenarioId === detail.recommendation!.scenarioId) : undefined;
+  const original = detail.scenarios.find((s) => s.type === 'DISRUPTION');
+  const status = disruptionStatus({ state: detail.state, approved: approved?.name ?? null, recommended: recommended?.name ?? null });
+  const canDecide = detail.state === 'COMPUTED' && !detail.decided && feasibleCount > 0;
 
   const sections: Array<NavGroup<Section>> = [
     {
@@ -191,7 +197,8 @@ export const DisruptionDetailView = ({ disruptionId, onBack }: Props) => {
       sections: [
         {
           key: 'AFFECTED',
-          label: detail.state === 'COMPUTED' ? `Affected orders (${detail.affectedOrders.length})` : 'Affected orders',
+          label: 'Affected orders',
+          count: detail.state === 'COMPUTED' ? detail.affectedOrders.length : undefined,
           content: (
             <Panel>
               <AffectedOrders detail={detail} onShow={(orderId, orderNumber) => setWorking({ kind: 'ORDER', orderId, orderNumber })} />
@@ -206,12 +213,13 @@ export const DisruptionDetailView = ({ disruptionId, onBack }: Props) => {
         {
           key: 'OPTIONS',
           label: 'Options',
+          count: options.length,
           content: (
             <Panel>
-              <Stack space="space.200">
-                <Stack space="space.100">
+              <Stack space="space.300">
+                <Stack space="space.150">
                   <Inline space="space.050" alignBlock="center">
-                    <Heading as="h3" size="small">
+                    <Heading as="h2" size="small">
                       Options side by side
                     </Heading>
                     <InfoTip text={RANKING_HINT} />
@@ -219,9 +227,9 @@ export const DisruptionDetailView = ({ disruptionId, onBack }: Props) => {
                   <Text>
                     The original plan is the plan as it was scheduled, checked against the disruption. Options A to D are four ways to reschedule around it.
                   </Text>
-                  <Comparison scenarios={options} onShow={showFigure} />
-                  <Text>{`${RANKING_HINT} Your what-ifs are ranked with them, under Scenario analysis.`}</Text>
-                  <Text size="small">{SHOW_FIGURE_HINT}</Text>
+                  <Comparison scenarios={options} recommendedId={detail.recommendation?.scenarioId} onShow={showFigure} />
+                  <Text size="small" color="color.text.subtle">{`${RANKING_HINT} Your what-ifs are ranked with them, under Scenario analysis. The best figure among the feasible options is in bold.`}</Text>
+                  <Text size="small" color="color.text.subtle">{SHOW_FIGURE_HINT}</Text>
                 </Stack>
                 <Violations scenarios={options} />
               </Stack>
@@ -230,7 +238,8 @@ export const DisruptionDetailView = ({ disruptionId, onBack }: Props) => {
         },
         {
           key: 'SCENARIOS',
-          label: `Scenario analysis (${whatIfs.length})`,
+          label: 'Scenario analysis',
+          count: whatIfs.length,
           content: (
             <Panel>
               <ScenarioAnalysis
@@ -298,29 +307,47 @@ export const DisruptionDetailView = ({ disruptionId, onBack }: Props) => {
 
   return (
     <Stack space="space.300">
-      {backButton}
+      <PageHeader
+        breadcrumbs={crumbs}
+        title={detail.title}
+        meta={
+          <>
+            <StatusLozenge status={status} />
+            <Lozenge>{TYPE_CARDS[detail.type].name}</Lozenge>
+            {detail.jiraIssueKey ? <Link href={`/browse/${detail.jiraIssueKey}`}>{detail.jiraIssueKey}</Link> : null}
+            <Text size="small" color="color.text.subtle">{`Recorded ${formatPlantTime(detail.createdAt, zone)}`}</Text>
+          </>
+        }
+        actions={
+          <>
+            <AskRovo disruptionId={detail.disruptionId} title={detail.title} />
+            <Button isDisabled={!canTry} onClick={() => setWhatIfOpen(true)}>
+              Try a change
+            </Button>
+            {canDecide ? (
+              <Button appearance="primary" onClick={() => setSection('APPROVAL')}>
+                Review and approve
+              </Button>
+            ) : null}
+          </>
+        }
+      />
 
-      <Stack space="space.100">
-        <Stack space="space.050">
-          <Text size="small" weight="semibold" color="color.text.subtle">
-            What happened
-          </Text>
-          <Heading as="h2" size="medium">
-            {detail.title}
-          </Heading>
-        </Stack>
-        <Text>
-          {`${DISRUPTION_TYPE_LABELS[detail.type]}, recorded ${formatPlantTime(detail.createdAt, zone)}${detail.jiraIssueKey ? `, tracked in ${detail.jiraIssueKey}` : ''}.`}
-        </Text>
-        {detail.effects.length > 1 ? (
-          <List type="unordered">
-            {detail.effects.map((e) => (
-              <ListItem key={e}>{e}</ListItem>
-            ))}
-          </List>
-        ) : null}
-        {detail.description ? <Text>{detail.description}</Text> : null}
-      </Stack>
+      <Card>
+        <Fields
+          items={[
+            {
+              label: 'What happened',
+              value: detail.effects.length > 1 ? <List type="unordered">{detail.effects.map((e) => <ListItem key={e}>{e}</ListItem>)}</List> : (detail.effects[0] ?? detail.title),
+              wide: true,
+            },
+            { label: 'Type', value: DISRUPTION_TYPE_LABELS[detail.type] },
+            { label: 'Recorded', value: formatPlantTime(detail.createdAt, zone) },
+            { label: 'Jira work item', value: detail.jiraIssueKey ? <Link href={`/browse/${detail.jiraIssueKey}`}>{detail.jiraIssueKey}</Link> : 'None yet' },
+            ...(detail.description ? [{ label: 'Notes', value: detail.description, wide: true }] : []),
+          ]}
+        />
+      </Card>
 
       {detail.state === 'COMPUTING' ? (
         <SectionMessage appearance="information" title="Working out the options">
@@ -345,10 +372,17 @@ export const DisruptionDetailView = ({ disruptionId, onBack }: Props) => {
       ) : null}
       {notice ? <Text>{notice}</Text> : null}
 
-      {detail.recommendation ? (
-        <SectionMessage appearance="success" title={`Recommended option: ${names.get(detail.recommendation.scenarioId) ?? 'an option'}`}>
-          <Text>{detail.recommendation.description}</Text>
-        </SectionMessage>
+      {approved ? (
+        <Headline label="Approved" scenario={approved} original={original} note="The option the planner approved. Its follow-up actions are under Final approval." onShow={showFigure} />
+      ) : recommended && detail.recommendation ? (
+        <Headline
+          label="Recommended"
+          scenario={recommended}
+          original={original}
+          note={`Ranked ${recommended.rank ?? 1} of ${feasibleCount} feasible option${feasibleCount === 1 ? '' : 's'} by Qorren's engine, and checked by its validator.`}
+          description={detail.recommendation.description}
+          onShow={showFigure}
+        />
       ) : null}
       {detail.state === 'COMPUTED' && !detail.recommendation && !detail.decided ? (
         <SectionMessage appearance="warning" title="No feasible option">
@@ -378,6 +412,79 @@ export const DisruptionDetailView = ({ disruptionId, onBack }: Props) => {
         ) : null}
       </ModalTransition>
     </Stack>
+  );
+};
+
+/** The figures the headline card shows, the ones the ranking reads first. */
+const HEADLINE_KPIS = ['LATE_ORDERS', 'TOTAL_LATENESS', 'SAFETY_BREACH_QTY', 'OPS_MOVED'];
+
+const figureTile = xcss({
+  width: '100%',
+  textAlign: 'left',
+  borderRadius: 'radius.medium',
+  backgroundColor: 'elevation.surface.sunken',
+  ':hover': { backgroundColor: 'color.background.neutral.subtle.hovered' },
+});
+const tileBox = xcss({ flexGrow: 1, minWidth: '150px' });
+
+interface HeadlineProps {
+  label: 'Recommended' | 'Approved';
+  scenario: ScenarioCard;
+  original: ScenarioCard | undefined;
+  note: string;
+  description?: string;
+  onShow: ShowFigure;
+}
+
+/** The engine's answer first: the recommended (or approved) option and what it changes against the original plan. Green, never Rovo's purple. */
+const Headline = ({ label, scenario, original, note, description, onShow }: HeadlineProps) => {
+  const kpis = new Map(scenario.kpis.map((k) => [k.name, k]));
+  const before = new Map((original?.kpis ?? []).map((k) => [k.name, k]));
+  return (
+    <Card tone="success" testId="qorren-headline">
+      <Stack space="space.150">
+        <Inline space="space.100" rowSpace="space.050" alignBlock="center" shouldWrap>
+          <Lozenge appearance="success" isBold>
+            {label}
+          </Lozenge>
+          <Text size="small" color="color.text.subtle">
+            {note}
+          </Text>
+        </Inline>
+        <Heading as="h2" size="medium">
+          {scenario.name}
+        </Heading>
+        {description ? <Text>{description}</Text> : null}
+        <Inline space="space.100" rowSpace="space.100" shouldWrap>
+          {HEADLINE_KPIS.filter((name) => kpis.has(name)).map((name) => {
+            const k = kpis.get(name)!;
+            const was = before.get(name);
+            return (
+              <Box key={name} xcss={tileBox}>
+                <Pressable testId="qorren-figure" xcss={figureTile} padding="space.150" onClick={() => onShow(scenario.scenarioId, name)}>
+                  <Stack space="space.025">
+                    <Text size="small" color="color.text.subtle">
+                      {kpiLabel(name)}
+                    </Text>
+                    <Text size="large" weight="bold">
+                      {formatKpi(k.value, k.unit)}
+                    </Text>
+                    {was ? (
+                      <Text size="small" color="color.text.subtlest">
+                        {`Original plan: ${formatKpi(was.value, was.unit)}`}
+                      </Text>
+                    ) : null}
+                  </Stack>
+                </Pressable>
+              </Box>
+            );
+          })}
+        </Inline>
+        <Text size="small" color="color.text.subtlest">
+          Select a figure to see the rows behind it.
+        </Text>
+      </Stack>
+    </Card>
   );
 };
 
@@ -412,7 +519,7 @@ const AffectedOrders = ({ detail, onShow }: { detail: DisruptionDetail; onShow: 
   const zone = detail.timezone;
   return (
     <Stack space="space.100">
-      <Heading as="h3" size="small">
+      <Heading as="h2" size="small">
         Affected orders
       </Heading>
       {detail.affectedOrders.length === 0 ? (
@@ -450,7 +557,7 @@ const AffectedOrders = ({ detail, onShow }: { detail: DisruptionDetail; onShow: 
                   key: 'risk',
                   content: o.risk ? (
                     <Tooltip content={riskHint(o)}>
-                      <Lozenge appearance={RISK[o.risk] ?? 'default'}>{o.risk.toLowerCase()}</Lozenge>
+                      <StatusLozenge status={RISK[o.risk] ?? { text: o.risk, appearance: 'neutral' }} />
                     </Tooltip>
                   ) : (
                     ''
@@ -459,7 +566,7 @@ const AffectedOrders = ({ detail, onShow }: { detail: DisruptionDetail; onShow: 
               ],
             }))}
           />
-          <Text size="small">Select an order to see the rows behind it, step by step. Point at a risk label to see what it is based on.</Text>
+          <Text size="small" color="color.text.subtle">Select an order to see the rows behind it, step by step. Point at a risk label to see what it is based on.</Text>
         </Stack>
       )}
     </Stack>
@@ -469,7 +576,7 @@ const AffectedOrders = ({ detail, onShow }: { detail: DisruptionDetail; onShow: 
 function feasibility(s: ScenarioCard) {
   if (s.state !== 'COMPUTED') return <StateLozenge state={s.state} />;
   if (s.decision === 'APPROVED') return <Lozenge appearance="success" isBold>Approved</Lozenge>;
-  if (s.decision === 'REJECTED') return <Lozenge appearance="removed">Rejected</Lozenge>;
+  if (s.decision === 'REJECTED') return <Lozenge appearance="danger">Rejected</Lozenge>;
   if (s.feasible) {
     return (
       <Tooltip content={FEASIBLE_HINT}>
@@ -479,7 +586,7 @@ function feasibility(s: ScenarioCard) {
   }
   return (
     <Tooltip content={`Infeasible: the validator found ${countText(s.errorCount, 'error')}, rules this plan breaks, so it cannot run. They are listed under "Problems the validator found".`}>
-      <Lozenge appearance="removed">Infeasible</Lozenge>
+      <Lozenge appearance="danger">Infeasible</Lozenge>
     </Tooltip>
   );
 }
@@ -494,49 +601,90 @@ function problems(s: ScenarioCard): string {
 
 export const SHOW_FIGURE_HINT = 'Select a figure to see every row it is worked out from, and check that they add up to it.';
 
-const kpiCells = (s: ScenarioCard, columns: string[], onShow: ShowFigure) => {
+/** Figures where the larger value is better; for the rest, smaller is better. Machine use is neither. */
+const HIGHER_IS_BETTER = new Set(['ON_TIME_RATE']);
+const NO_BEST = new Set(['UTILIZATION']);
+
+/**
+ * The best value of each figure among the feasible options, as the number; a figure where every feasible
+ * option has the same value has none, since nothing stands out.
+ */
+export function bestValues(scenarios: ScenarioCard[], columns: string[]): Map<string, number> {
+  const feasible = scenarios.filter((s) => s.rank !== null);
+  const best = new Map<string, number>();
+  for (const name of columns) {
+    if (NO_BEST.has(name)) continue;
+    const values = feasible.map((s) => s.kpis.find((k) => k.name === name)?.value).filter((v): v is string => v !== undefined).map(Number);
+    if (values.length < 2 || values.every((v) => v === values[0])) continue;
+    best.set(name, HIGHER_IS_BETTER.has(name) ? Math.max(...values) : Math.min(...values));
+  }
+  return best;
+}
+
+const figure = xcss({
+  backgroundColor: 'color.background.neutral.subtle',
+  borderRadius: 'radius.small',
+  textAlign: 'right',
+  ':hover': { backgroundColor: 'color.background.neutral.subtle.hovered', textDecoration: 'underline' },
+});
+
+/** A figure in a table: selecting it shows the working. Right-aligned, bold when it is the best. */
+const FigureCell = ({ text, isBest, onClick }: { text: string; isBest: boolean; onClick: () => void }) => (
+  <End>
+    <Pressable testId="qorren-figure" xcss={figure} paddingInline="space.050" onClick={onClick}>
+      <Text color="color.link" weight={isBest ? 'bold' : 'regular'}>
+        {text}
+      </Text>
+    </Pressable>
+  </End>
+);
+
+const kpiCells = (s: ScenarioCard, columns: string[], onShow: ShowFigure, best: Map<string, number>) => {
   const kpis = new Map(s.kpis.map((k) => [k.name, k]));
   return columns.map((name) => {
     const k = kpis.get(name);
     return {
       key: name,
-      content: k ? (
-        <Button appearance="subtle" spacing="compact" onClick={() => onShow(s.scenarioId, name)}>
-          {formatKpi(k.value, k.unit)}
-        </Button>
-      ) : (
-        ''
-      ),
+      content: k ? <FigureCell text={formatKpi(k.value, k.unit)} isBest={s.rank !== null && best.get(name) === Number(k.value)} onClick={() => onShow(s.scenarioId, name)} /> : '',
     };
   });
 };
 
-const kpiHead = (columns: string[]) => columns.map((name) => ({ key: name, content: <Hint label={kpiLabel(name)} hint={KPI_HINTS[name]} /> }));
+const kpiHead = (columns: string[]) => columns.map((name) => ({ key: name, content: <End><Hint label={kpiLabel(name)} hint={KPI_HINTS[name]} /></End> }));
 
-const Comparison = ({ scenarios, onShow }: { scenarios: ScenarioCard[]; onShow: ShowFigure }) => (
-  <WideTable>
-    <DynamicTable
-      label="Options side by side"
-      head={tableHead([
+/** An option's place in the ranking, as a badge: the first is the blue one. */
+const RankBadge = ({ rank }: { rank: number | null }) => (rank === null ? null : <Badge appearance={rank === 1 ? 'primary' : 'default'}>{rank}</Badge>);
+
+/** The options side by side; the recommended one's row is highlighted (a what-if can outrank them all). */
+const Comparison = ({ scenarios, recommendedId, onShow }: { scenarios: ScenarioCard[]; recommendedId?: string; onShow: ShowFigure }) => {
+  const best = bestValues(scenarios, KPI_COLUMNS);
+  const recommended = scenarios.findIndex((s) => s.scenarioId === recommendedId);
+  return (
+    <WideTable>
+      <DynamicTable
+        label="Options side by side"
+        highlightedRowIndex={recommended >= 0 ? recommended : undefined}
+        head={tableHead([
           { key: 'option', content: 'Option' },
           { key: 'rank', content: <Hint label="Rank" hint={RANKING_HINT} /> },
           { key: 'feasible', content: <Hint label="Feasible" hint={FEASIBLE_HINT} /> },
           ...kpiHead(KPI_COLUMNS),
           { key: 'problems', content: 'Problems' },
         ])}
-      rows={scenarios.map((s) => ({
-        key: s.scenarioId,
-        cells: [
-          { key: 'option', content: <Text weight={s.rank === 1 ? 'bold' : 'regular'}>{optionName(s.name)}</Text> },
-          { key: 'rank', content: s.rank === null ? '' : String(s.rank) },
-          { key: 'feasible', content: feasibility(s) },
-          ...kpiCells(s, KPI_COLUMNS, onShow),
-          { key: 'problems', content: problems(s) },
-        ],
-      }))}
-    />
-  </WideTable>
-);
+        rows={scenarios.map((s) => ({
+          key: s.scenarioId,
+          cells: [
+            { key: 'option', content: <Text weight={s.scenarioId === recommendedId ? 'bold' : 'regular'}>{optionName(s.name)}</Text> },
+            { key: 'rank', content: <RankBadge rank={s.rank} /> },
+            { key: 'feasible', content: feasibility(s) },
+            ...kpiCells(s, KPI_COLUMNS, onShow, best),
+            { key: 'problems', content: problems(s) },
+          ],
+        }))}
+      />
+    </WideTable>
+  );
+};
 
 interface ScenarioAnalysisProps {
   whatIfs: ScenarioCard[];
@@ -551,21 +699,22 @@ interface ScenarioAnalysisProps {
 
 const ScenarioAnalysis = ({ whatIfs, used, newWhatIf, feasibleCount, canTry, onTry, onShow, zone }: ScenarioAnalysisProps) => {
   const fresh = whatIfs.find((s) => s.scenarioId === newWhatIf);
+  const whatIfBest = bestValues(whatIfs, WHAT_IF_KPI_COLUMNS);
   return (
     <Stack space="space.200">
       <Stack space="space.100">
         <Inline space="space.200" alignBlock="center" spread="space-between">
-          <Heading as="h3" size="small">
+          <Heading as="h2" size="small">
             Scenario analysis
           </Heading>
-          <Text>{`${used} of ${WHAT_IF_LIMITS.perDisruption} what-ifs used`}</Text>
+          <Text size="small" color="color.text.subtle">{`${used} of ${WHAT_IF_LIMITS.perDisruption} what-ifs used`}</Text>
         </Inline>
         <Text>
           Test an idea of your own on the original plan: run an operation on another machine, start it later, or run it before another one. Qorren
           schedules it and the validator checks it, the same way as options A to D.
         </Text>
         <Box>
-          <Button appearance="primary" isDisabled={!canTry} onClick={onTry}>
+          <Button iconBefore="add" isDisabled={!canTry} onClick={onTry}>
             Try a change
           </Button>
         </Box>
@@ -574,7 +723,7 @@ const ScenarioAnalysis = ({ whatIfs, used, newWhatIf, feasibleCount, canTry, onT
       {fresh ? <FreshWhatIf scenario={fresh} feasibleCount={feasibleCount} /> : null}
 
       {whatIfs.length === 0 ? (
-        <EmptyState header="No what-ifs yet" description="Try a change to see how it compares with the options." />
+        <EmptyState header="No what-ifs yet" description="Try a change to see how it compares with the options." width="narrow" />
       ) : (
         <WideTable>
           <DynamicTable
@@ -597,7 +746,7 @@ const ScenarioAnalysis = ({ whatIfs, used, newWhatIf, feasibleCount, canTry, onT
                     <Stack space="space.050">
                       <Inline space="space.100" alignBlock="center">
                         <Text weight={s.rank === 1 ? 'bold' : 'medium'}>{whatIfTitle(s)}</Text>
-                        {s.scenarioId === newWhatIf ? <Lozenge appearance="new">New</Lozenge> : null}
+                        {s.scenarioId === newWhatIf ? <Lozenge appearance="information" isBold>New</Lozenge> : null}
                       </Inline>
                       {s.changes.map((c) => (
                         <Text key={c} size="small">
@@ -608,9 +757,9 @@ const ScenarioAnalysis = ({ whatIfs, used, newWhatIf, feasibleCount, canTry, onT
                   ),
                 },
                 { key: 'made', content: formatPlantTime(s.createdAt, zone) },
-                { key: 'rank', content: s.rank === null ? '' : String(s.rank) },
+                { key: 'rank', content: <RankBadge rank={s.rank} /> },
                 { key: 'feasible', content: feasibility(s) },
-                ...kpiCells(s, WHAT_IF_KPI_COLUMNS, onShow),
+                ...kpiCells(s, WHAT_IF_KPI_COLUMNS, onShow, whatIfBest),
                 { key: 'problems', content: problems(s) },
               ],
             }))}
@@ -618,7 +767,7 @@ const ScenarioAnalysis = ({ whatIfs, used, newWhatIf, feasibleCount, canTry, onT
         </WideTable>
       )}
 
-      {whatIfs.length > 0 ? <Text size="small">{SHOW_FIGURE_HINT}</Text> : null}
+      {whatIfs.length > 0 ? <Text size="small" color="color.text.subtle">{SHOW_FIGURE_HINT}</Text> : null}
 
       <Violations key={newWhatIf ?? 'none'} scenarios={whatIfs} initial={newWhatIf} />
     </Stack>
@@ -671,7 +820,7 @@ const Violations = ({ scenarios, initial }: { scenarios: ScenarioCard[]; initial
 
   return (
     <Stack space="space.100">
-      <Heading as="h3" size="small">
+      <Heading as="h3" size="xsmall">
         Problems the validator found
       </Heading>
       <Label labelFor={id}>{isWhatIf(withProblems[0]) ? 'What-if' : 'Option'}</Label>
@@ -687,14 +836,14 @@ const Violations = ({ scenarios, initial }: { scenarios: ScenarioCard[]; initial
         rows={scenario.violations.map((v, i) => ({
           key: `${scenario.scenarioId}-${i}`,
           cells: [
-            { key: 'severity', content: <Lozenge appearance={v.severity === 'ERROR' ? 'removed' : 'moved'}>{v.severity === 'ERROR' ? 'Error' : 'Warning'}</Lozenge> },
+            { key: 'severity', content: <StatusLozenge status={severityStatus(v.severity)} /> },
             { key: 'type', content: v.constraintType.charAt(0) + v.constraintType.slice(1).toLowerCase() },
             { key: 'description', content: v.description },
           ],
         }))}
       />
-      {total > scenario.violations.length ? <Text>{`Showing ${scenario.violations.length} of ${total.toLocaleString('en-US')}, errors first.`}</Text> : null}
-      <Text size="small">An error means the plan cannot run. A warning means it can, but something is off, such as stock below its safety level.</Text>
+      {total > scenario.violations.length ? <Text size="small">{`Showing ${scenario.violations.length} of ${total.toLocaleString('en-US')}, errors first.`}</Text> : null}
+      <Text size="small" color="color.text.subtle">An error means the plan cannot run. A warning means it can, but something is off, such as stock below its safety level.</Text>
     </Stack>
   );
 };

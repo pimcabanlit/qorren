@@ -1,24 +1,46 @@
-// The Disruptions tab's forms (src/frontend/forms.ts): what each one sends, and the message for a
+// The Disruptions page's forms (src/frontend/forms.ts): what each one sends, and the message for a
 // missing or bad field. The resolvers check again; test/integration/planning.test.ts covers that side.
 
 import { describe, expect, it } from 'vitest';
-import { disruptionRequest, EMPTY_CHANGE, EMPTY_DISRUPTION_FORM, whatIfChanges, type DisruptionForm } from '../src/frontend/forms';
+import { delayMinutes, disruptionRequest, EMPTY_CHANGE, EMPTY_DISRUPTION_FORM, formFromDraft, whatIfChanges, type DisruptionForm } from '../src/frontend/forms';
 
 const form = (patch: Partial<DisruptionForm>): DisruptionForm => ({ ...EMPTY_DISRUPTION_FORM, ...patch });
 const ZONE = 'Asia/Manila';
 
 describe('the disruption form', () => {
-  it('sends a late delivery with its delay in minutes', () => {
-    expect(disruptionRequest('P1', form({ type: 'MATERIAL_DELAY', purchaseOrderLineId: 'L1', deltaMinutes: ' 1080 ', jiraIssueKey: 'qor-12' }), ZONE)).toEqual({
+  it('sends a late delivery with its delay in minutes, entered in minutes', () => {
+    expect(disruptionRequest('P1', form({ type: 'MATERIAL_DELAY', purchaseOrderLineId: 'L1', delay: ' 1080 ', delayUnit: 'MINUTES', jiraIssueKey: 'qor-12' }), ZONE)).toEqual({
       ok: true,
       value: { plantId: 'P1', type: 'MATERIAL_DELAY', purchaseOrderLineId: 'L1', deltaMinutes: 1080, jiraIssueKey: 'QOR-12' },
     });
   });
 
-  it('refuses a delay of zero or with a fraction', () => {
-    for (const deltaMinutes of ['0', '10.5', '', 'soon']) {
-      expect(disruptionRequest('P1', form({ type: 'MATERIAL_DELAY', purchaseOrderLineId: 'L1', deltaMinutes }), ZONE).ok).toBe(false);
+  it('sends a delay entered in hours as minutes, the hours being the default', () => {
+    expect(EMPTY_DISRUPTION_FORM.delayUnit).toBe('HOURS');
+    const sent = (delay: string) => {
+      const r = disruptionRequest('P1', form({ type: 'MATERIAL_DELAY', purchaseOrderLineId: 'L1', delay }), ZONE);
+      return r.ok && r.value.type === 'MATERIAL_DELAY' ? r.value.deltaMinutes : r;
+    };
+    expect(sent('18')).toBe(1080);
+    expect(sent('1.5')).toBe(90);
+    expect(sent('-2')).toBe(-120);
+  });
+
+  it('refuses a delay of zero, one that is not whole minutes, or not a number', () => {
+    for (const delay of ['0', '', 'soon', '1.001']) {
+      expect(disruptionRequest('P1', form({ type: 'MATERIAL_DELAY', purchaseOrderLineId: 'L1', delay }), ZONE).ok, `${delay} hours`).toBe(false);
     }
+    for (const delay of ['0', '10.5', '']) {
+      expect(disruptionRequest('P1', form({ type: 'MATERIAL_DELAY', purchaseOrderLineId: 'L1', delay, delayUnit: 'MINUTES' }), ZONE).ok, `${delay} minutes`).toBe(false);
+    }
+    expect(delayMinutes('0.01', 'HOURS')).toBeUndefined();
+    expect(delayMinutes('0.05', 'HOURS')).toBe(3);
+  });
+
+  it("fills the delay from the agent's draft in hours when they are whole, otherwise in minutes", () => {
+    expect(formFromDraft({ plantId: 'P1', type: 'MATERIAL_DELAY', deltaMinutes: '1080' })).toMatchObject({ delay: '18', delayUnit: 'HOURS' });
+    expect(formFromDraft({ plantId: 'P1', type: 'MATERIAL_DELAY', deltaMinutes: '90' })).toMatchObject({ delay: '90', delayUnit: 'MINUTES' });
+    expect(formFromDraft(null)).toEqual(EMPTY_DISRUPTION_FORM);
   });
 
   it('sends a machine failure window in UTC, entered in plant time', () => {

@@ -47,7 +47,7 @@ export type SetupResolvers = {
   getPlantOverview: () => PlantOverview;
 };
 
-/** Resolver functions behind the global page: the plant overview and the Disruptions tab. */
+/** Resolver functions behind the global page: the plant overview and the Disruptions page. */
 export type GlobalPageResolvers = SetupResolvers & PlanningResolvers;
 
 /** Resolver functions behind the admin page. */

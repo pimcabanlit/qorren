@@ -20,6 +20,14 @@ describe('scenario names', () => {
     expect(currentScenarioName('What-if 9 · MO-1002 op 10 (ASM) on CNC-01')).toBe('What-if 9 · MO-1002 op 10 (ASM) on CNC-01');
   });
 
+  it('says how many feasible options the set has now, when a later what-if added one', () => {
+    const stored = 'Option B · x is the best feasible option: 0 late orders. It ranks first of 4 feasible options. The original plan has 0 late orders.';
+    expect(currentRecommendationText(stored, 5)).toBe('Option B · x is the best feasible option: 0 late orders. It ranks first of 5 feasible options. The original plan has 0 late orders.');
+    expect(currentRecommendationText(stored, 1)).toBe('Option B · x is the best feasible option: 0 late orders. It is the only feasible option. The original plan has 0 late orders.');
+    expect(currentRecommendationText('Option B · x is the best feasible option: y. It is the only feasible option. z', 2)).toBe('Option B · x is the best feasible option: y. It ranks first of 2 feasible options. z');
+    expect(currentRecommendationText(stored)).toBe(stored);
+  });
+
   it('brings an older recommendation up to date, and leaves a current one alone', () => {
     const older = 'B · Earliest due date first is the best feasible option: 0 late orders. It ranks first of 4 feasible options. The disrupted plan cannot run as it is: 1 error, 1 warning.';
     const current =

@@ -1,7 +1,8 @@
-// The Disruptions tab's screens, rendered with UI Kit replaced by plain stand-ins and the resolvers by
-// fixtures, so the flow is tested without Jira: record the worked example's late delivery, wait while
-// it computes, see B recommended and the KPIs side by side, try a change, and compute a stalled set
-// again; and the admin page's agent test set. What each screen sends is checked against the shared contract (src/shared/planning.ts).
+// The global page's screens, rendered with UI Kit replaced by plain stand-ins and the resolvers by
+// fixtures, so the flow is tested without Jira: the Overview, the Disruptions list and its filters, record
+// the worked example's late delivery in the dialog, wait while it computes, see B recommended and the
+// KPIs side by side, try a change, compute a stalled set again, approve; the plant pages, the issue panel,
+// and the admin page's Get started steps and agent test set. What each screen sends is checked against the shared contract (src/shared/planning.ts).
 
 // @vitest-environment node
 import React from 'react';
@@ -10,14 +11,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AgentTestCaseResult, AgentTestState } from '../src/shared/agent-test';
 import type { ActionProposals, DecisionView, IssuePanelData } from '../src/shared/integrations';
 import type { FigureWorking, OrderImpact } from '../src/shared/working';
-import type { AgentActivity, DisruptionDetail, DisruptionFormOptions, DisruptionList, ScenarioCard, SimilarDecision, WhatIfOptions } from '../src/shared/planning';
+import type { AgentActivity, DisruptionDetail, DisruptionFormOptions, DisruptionList, HomeView, ScenarioCard, SimilarDecision, WhatIfOptions } from '../src/shared/planning';
+import type { PlantOverview } from '../src/shared/data';
 
 // Every UI Kit component becomes an element of the same name, with its props, so the tests can find
 // a Button by its text and call its onClick. DynamicTable and SectionMessage also render what they
 // were given in props, so their text is searchable.
 const UI_KIT = [
-  'Bleed', 'Box', 'Button', 'Pressable', 'ButtonGroup', 'Checkbox', 'DatePicker', 'EmptyState', 'ErrorMessage', 'Heading', 'HelperMessage', 'Inline', 'Label', 'List',
-  'Link', 'ListItem', 'LoadingButton', 'Lozenge', 'Modal', 'ModalBody', 'ModalFooter', 'ModalHeader', 'ModalTitle', 'ModalTransition', 'Select',
+  'Badge', 'Bleed', 'Box', 'Breadcrumbs', 'BreadcrumbsItem', 'Button', 'Pressable', 'ButtonGroup', 'Checkbox', 'DatePicker', 'ErrorMessage', 'Heading', 'HelperMessage', 'Inline', 'Label', 'List',
+  'Link', 'ListItem', 'LoadingButton', 'Lozenge', 'Modal', 'ModalBody', 'ModalFooter', 'ModalHeader', 'ModalTitle', 'ModalTransition', 'ProgressBar', 'ProgressTracker', 'Radio', 'RadioGroup', 'Select',
   'Spinner', 'Stack', 'Tab', 'TabList', 'TabPanel', 'Tabs', 'Text', 'TextArea', 'Textfield', 'TimePicker', 'Tooltip', 'Icon', 'User', 'UserPicker',
 ];
 vi.mock('@forge/react', () => {
@@ -28,15 +30,17 @@ vi.mock('@forge/react', () => {
   };
   const components = Object.fromEntries(UI_KIT.map((name) => [name, stub(name)]));
   type Cell = { key: string; content: React.ReactNode };
-  const DynamicTable = (props: { head: { cells: Cell[] }; rows: Array<{ key: string; cells: Cell[] }> }) =>
+  const DynamicTable = (props: { head: { cells: Cell[] }; rows: Array<{ key: string; cells: Cell[] }>; emptyView?: React.ReactNode }) =>
     React.createElement(
       'DynamicTable',
       props,
       React.createElement('head', null, ...props.head.cells.map((c) => React.createElement('cell', { key: c.key }, c.content))),
       ...props.rows.map((r) => React.createElement('row', { key: r.key }, ...r.cells.map((c) => React.createElement('cell', { key: c.key }, c.content)))),
+      props.rows.length === 0 ? (props.emptyView ?? null) : null,
     );
   const SectionMessage = (props: { title?: string; children?: React.ReactNode }) => React.createElement('SectionMessage', props, props.title, props.children);
-  return { ...components, DynamicTable, SectionMessage, xcss: (style: unknown) => style, default: { render: () => {} } };
+  const EmptyState = (props: { header?: string; description?: string; primaryAction?: React.ReactNode }) => React.createElement('EmptyState', props, props.header, props.description, props.primaryAction);
+  return { ...components, DynamicTable, SectionMessage, EmptyState, xcss: (style: unknown) => style, useProductContext: () => undefined, default: { render: () => {} } };
 });
 
 const calls: Array<{ name: string; payload: unknown }> = [];
@@ -48,21 +52,57 @@ vi.mock('@forge/bridge', () => ({
     if (!handler) throw new Error(`no fixture for ${name}`);
     return handler(payload as never);
   },
-  router: { navigate: async () => {} },
+  router: { navigate: async (to: unknown) => void navigated.push(to) },
+  // No view.createHistory here, so the router keeps routes in memory.
+  view: {},
+  showFlag: (options: { title: string }) => void flags.push(options.title),
   rovo: { isEnabled: async () => rovoEnabled, open: async (payload: unknown) => void rovoOpened.push(payload) },
 }));
 let rovoEnabled = false;
 const rovoOpened: unknown[] = [];
+const navigated: unknown[] = [];
+const flags: string[] = [];
 
-const { Disruptions } = await import('../src/frontend/components/disruptions/Disruptions');
+const { RouterProvider } = await import('../src/frontend/router');
+const { Pages } = await import('../src/frontend/components/Pages');
+const { filterDisruptions, NO_FILTERS } = await import('../src/frontend/components/disruptions/Disruptions');
 const { Panel } = await import('../src/frontend/issue-panel');
 const { AgentTestSet } = await import('../src/frontend/components/admin/AgentTestSet');
+const { GetStarted } = await import('../src/frontend/components/admin/GetStarted');
+const { Routed } = await import('../src/frontend/global-page');
+const { useNavigation } = await import('../src/frontend/router');
+type Route = import('../src/frontend/routing').Route;
+type DisruptionDraft = import('../src/shared/planning').DisruptionDraft;
+
+/** The global page on a route, as Jira's sidebar or a link opens it. */
+const page = (route: Route, draft?: DisruptionDraft) => (
+  <RouterProvider initial={route}>
+    <Pages draft={draft ?? null} />
+  </RouterProvider>
+);
 
 const PLANT = 'plant-1';
 const LIST: DisruptionList = {
-  plants: [{ plantId: PLANT, name: 'Sample plant' }],
-  disruptions: [{ disruptionId: 'd-old', type: 'EQUIPMENT_FAILURE', title: 'CNC-02 down from Dec 9, 2026, 06:00 UTC', status: 'OPEN', jiraIssueKey: null, createdAt: '2026-11-14 08:00:00', state: 'COMPUTED' }],
+  plants: [{ plantId: PLANT, name: 'Sample plant', timezone: 'Asia/Manila' }],
+  disruptions: [
+    {
+      disruptionId: 'd-old', type: 'EQUIPMENT_FAILURE', title: 'CNC-02 down from Dec 9, 2026, 06:00 UTC', status: 'OPEN', jiraIssueKey: null, createdAt: '2026-11-14 08:00:00', state: 'COMPUTED',
+      approved: null, recommended: 'Option B · Earliest due date first', affectedOrders: 1,
+    },
+  ],
   truncated: false,
+  ordersAtRisk: 1,
+};
+const HOME: HomeView = {
+  plant: { name: 'Sample plant', timezone: 'Asia/Manila' },
+  openActions: [
+    { actionId: 'a-9', type: 'CONTACT_SUPPLIER', summary: 'Confirm the new arrival of POL-3001', description: '', ownerId: null, dueDate: '2026-12-08', jiraIssueKey: 'QRN-2', status: 'IN_PROGRESS', disruptionId: 'd-old', disruptionTitle: 'CNC-02 down from Dec 9, 2026, 06:00 UTC' },
+  ],
+  openActionCount: 3,
+  recentDecisions: [
+    { decisionId: 'dec-9', disruptionId: 'd-old', disruptionTitle: 'CNC-02 down from Dec 9, 2026, 06:00 UTC', scenarioName: 'Option A · Keep the sequence', status: 'MODIFIED', decidedBy: 'planner-1', decidedAt: '2026-11-14 09:00:00' },
+  ],
+  dataQuality: { errors: 2, warnings: 1, lastImport: '2026-11-13 01:00:00' },
 };
 const FORM: DisruptionFormOptions = {
   plant: { plantId: PLANT, name: 'Sample plant', timezone: 'Asia/Manila', planningStart: '2026-12-07 22:00:00', planningEnd: '2026-12-12 10:00:00' },
@@ -128,20 +168,33 @@ function textOf(node: ReactTestInstance | string): string {
   return node.children.map(textOf).join(' ');
 }
 const all = (r: ReactTestRenderer) => textOf(r.root);
+const buttons = (r: ReactTestRenderer, text: string) => r.root.findAll((n) => (is(n, 'Button') || is(n, 'LoadingButton')) && textOf(n).trim() === text);
 const button = (r: ReactTestRenderer, text: string) => {
-  const found = r.root.findAll((n) => (is(n, 'Button') || is(n, 'LoadingButton')) && textOf(n).trim() === text);
+  const found = buttons(r, text);
   expect(found, `button "${text}"`).toHaveLength(1);
   return found[0];
 };
+/** The dialog's own button, where the page has a button of the same name. */
+const modalButton = (r: ReactTestRenderer, text: string) => r.root.find((n) => is(n, 'Modal')).find((n) => (is(n, 'Button') || is(n, 'LoadingButton')) && textOf(n).trim() === text);
+/** A link to another Qorren page (a RouteLink), by its text. */
+const routeLink = (r: ReactTestRenderer, text: string) => {
+  const found = r.root.findAll((n) => is(n, 'Pressable') && n.props.testId === undefined && textOf(n).trim() === text);
+  expect(found.length, `link "${text}"`).toBeGreaterThan(0);
+  return found[0];
+};
+const pickType = (r: ReactTestRenderer, type: string) => act(() => r.root.find((n) => is(n, 'Pressable') && n.props.testId === `qorren-type-${type}`).props.onClick());
 const select = (r: ReactTestRenderer, inputId: string) => r.root.find((n) => is(n, 'Select') && n.props.inputId === inputId);
 const choose = (r: ReactTestRenderer, inputId: string, value: string) =>
   act(() => select(r, inputId).props.onChange((select(r, inputId).props.options as Array<{ value: string }>).find((o) => o.value === value)));
 const flush = () => act(async () => {});
+const rowsOf = (label: string) => renderer.root.find((n) => is(n, 'DynamicTable') && n.props.label === label).findAll((n) => is(n, 'row')).map((r) => textOf(r).replace(/\s+/g, ' ').trim());
 
 let renderer: ReactTestRenderer;
 beforeEach(() => {
   vi.useFakeTimers();
   calls.length = 0;
+  navigated.length = 0;
+  flags.length = 0;
   handlers = {
     listDisruptions: () => LIST,
     getDisruptionFormOptions: () => FORM,
@@ -153,6 +206,7 @@ beforeEach(() => {
     getSimilarDecisions: () => [],
     getRelatedWork: () => ({ source: 'STORED', message: "Teamwork Graph isn't set up for Qorren yet, so these are only the links Qorren keeps itself.", items: [] }),
     getAgentActivity: () => ({ summary: null, steps: [] }),
+    getHome: () => HOME,
   };
   rovoEnabled = false;
   rovoOpened.length = 0;
@@ -163,7 +217,7 @@ afterEach(() => {
 });
 
 /** The rows of a disruption's side menu, their labels, and the one open. */
-const menuRows = () => renderer.root.findAll((n) => is(n, 'Pressable'));
+const menuRows = () => renderer.root.findAll((n) => is(n, 'Pressable') && n.props.testId === 'qorren-section-row');
 const menuLabels = () => menuRows().map((n) => textOf(n).trim());
 const openSection = async (label: string) => {
   const row = menuRows().find((n) => textOf(n).trim().startsWith(label));
@@ -179,57 +233,101 @@ async function visitAll() {
   for (const label of [...labels.slice(1), labels[0]]) await openSection(label);
 }
 
-/** Opens the listed disruption (d-old), with every section drawn; the fixture answers for it. */
+/** Opens the listed disruption (d-old) from the list, with every section drawn; the fixture answers for it. */
 async function open(detail: DisruptionDetail) {
   handlers.getDisruption = () => detail;
   await act(async () => {
-    renderer = TestRenderer.create(<Disruptions />);
+    renderer = TestRenderer.create(page({ page: 'disruptions' }));
   });
-  await act(async () => button(renderer, 'Open').props.onClick());
+  await act(async () => routeLink(renderer, LIST.disruptions[0].title).props.onClick());
   await flush();
   await visitAll();
 }
 
-describe('the Disruptions tab', () => {
-  it('lists the disruptions with the state of their options', async () => {
+describe('the Disruptions page', () => {
+  it('lists the disruptions with one status, the affected orders and the recommended option', async () => {
     await act(async () => {
-      renderer = TestRenderer.create(<Disruptions />);
+      renderer = TestRenderer.create(page({ page: 'disruptions' }));
     });
-    expect(all(renderer)).toContain('CNC-02 down from Dec 9, 2026, 06:00 UTC');
-    expect(all(renderer)).toContain('A machine is down');
-    expect(all(renderer)).toContain('Computed');
+    const row = textOf(renderer.root.find((n) => is(n, 'row'))).replace(/\s+/g, ' ').trim();
+    expect(row).toBe('– CNC-02 down from Dec 9, 2026, 06:00 UTC Machine down Needs decision 1 Option B · Earliest due date first Nov 14, 2026, 16:00');
+    expect(renderer.root.find((n) => is(n, 'Lozenge') && textOf(n).trim() === 'Needs decision').props.appearance).toBe('warning');
+    expect(all(renderer)).toContain('Newest first · 1 of 1');
+    expect(renderer.root.findAll((n) => is(n, 'BreadcrumbsItem')).map((n) => n.props.text)).toEqual(['Qorren']);
   });
 
-  it('records the late delivery, shows Computing, then B recommended with its KPIs', async () => {
+  it('filters the list by search, type, status and open, and clears the filters from the empty view', async () => {
+    await act(async () => {
+      renderer = TestRenderer.create(page({ page: 'disruptions' }));
+    });
+    const rows = () => renderer.root.findAll((n) => is(n, 'row')).length;
+    const search = renderer.root.find((n) => is(n, 'Textfield') && n.props.id === 'qorren-disruption-search');
+    act(() => search.props.onChange({ target: { value: 'cnc-02' } }));
+    expect(rows()).toBe(1);
+    act(() => search.props.onChange({ target: { value: 'pump' } }));
+    expect(rows()).toBe(0);
+    expect(all(renderer)).toContain('0 of 1, filtered');
+    await act(async () => button(renderer, 'Clear filters').props.onClick());
+    expect(rows()).toBe(1);
+    await choose(renderer, 'qorren-filter-type', 'MATERIAL_DELAY');
+    expect(rows()).toBe(0);
+    await act(async () => button(renderer, 'Clear filters').props.onClick());
+    await choose(renderer, 'qorren-filter-status', 'Needs decision');
+    expect(rows()).toBe(1);
+  });
+
+  it('keeps only undecided disruptions under Open, and matches a status by its words', () => {
+    const decided = { ...LIST.disruptions[0], disruptionId: 'd-2', approved: 'Option A · Keep the sequence', jiraIssueKey: 'QRN-4' };
+    const items = [LIST.disruptions[0], decided];
+    expect(filterDisruptions(items, { ...NO_FILTERS, show: 'OPEN' }).map((d) => d.disruptionId)).toEqual(['d-old']);
+    expect(filterDisruptions(items, { ...NO_FILTERS, status: 'Approved' }).map((d) => d.disruptionId)).toEqual(['d-2']);
+    expect(filterDisruptions(items, { ...NO_FILTERS, search: ' qrn-4 ' }).map((d) => d.disruptionId)).toEqual(['d-2']);
+  });
+
+  it('records the late delivery in the dialog, in hours, opens it, shows Computing, then B recommended with its KPIs', async () => {
     let computed = false;
     handlers.getDisruption = () => (computed ? COMPUTED : COMPUTING);
     await act(async () => {
-      renderer = TestRenderer.create(<Disruptions />);
+      renderer = TestRenderer.create(page({ page: 'disruptions' }));
     });
-    await act(async () => button(renderer, 'Record a disruption').props.onClick());
+    const reads = calls.filter((c) => c.name === 'listDisruptions').length;
+    await act(async () => button(renderer, 'Record disruption').props.onClick());
     await flush();
+    expect(renderer.root.find((n) => is(n, 'ModalTitle')).children.join('')).toBe('Record disruption');
+    // The dialog uses the plants the page already read.
+    expect(calls.filter((c) => c.name === 'listDisruptions')).toHaveLength(reads);
     expect(all(renderer)).toContain('times in Asia/Manila');
 
-    await choose(renderer, 'qorren-type', 'MATERIAL_DELAY');
+    await pickType(renderer, 'MATERIAL_DELAY');
     await choose(renderer, 'qorren-line', 'pol-3001');
+    expect(select(renderer, 'qorren-delay-unit').props.value).toMatchObject({ value: 'HOURS' });
     const delay = renderer.root.find((n) => is(n, 'Textfield') && n.props.id === 'qorren-delay');
-    act(() => delay.props.onChange({ target: { value: '1080' } }));
+    act(() => delay.props.onChange({ target: { value: '18' } }));
     const jira = renderer.root.find((n) => is(n, 'Textfield') && n.props.id === 'qorren-jira');
     act(() => jira.props.onChange({ target: { value: 'qor-7' } }));
-    await act(async () => button(renderer, 'Record and work out options').props.onClick());
+    await act(async () => modalButton(renderer, 'Record disruption').props.onClick());
     await flush();
 
     expect(calls.find((c) => c.name === 'recordDisruption')?.payload).toEqual({ plantId: PLANT, type: 'MATERIAL_DELAY', purchaseOrderLineId: 'pol-3001', deltaMinutes: 1080, jiraIssueKey: 'QOR-7' });
+    // The new disruption opens on its own page.
+    expect(renderer.root.findAll((n) => is(n, 'Modal'))).toHaveLength(0);
+    expect(calls.find((c) => c.name === 'getDisruption')?.payload).toEqual({ disruptionId: 'd-new' });
     expect(all(renderer)).toContain('Working out the options');
+    expect(renderer.root.find((n) => is(n, 'Lozenge') && textOf(n).trim() === 'Computing').props.appearance).toBe('information');
 
     computed = true;
     await act(async () => {
       vi.advanceTimersByTime(5_000);
     });
     await flush();
+    const headline = renderer.root.find((n) => n.props.testId === 'qorren-headline' && is(n, 'Box'));
+    expect(textOf(headline)).toContain('Recommended');
+    expect(textOf(headline)).toContain('Option B · Earliest due date first');
+    expect(textOf(headline)).toContain('Ranked 1 of 2 feasible options');
+    expect(textOf(headline).replace(/\s+/g, ' ')).toContain('Late orders 0 Original plan: 1');
+    expect(button(renderer, 'Review and approve').props.appearance).toBe('primary');
     await openSection('Options');
     const text = all(renderer);
-    expect(text).toContain('Recommended option: Option B · Earliest due date first');
     expect(text).not.toContain('Working out the options');
     // B's row: rank 1, feasible, 100% on time, 0 lateness, 2 moved, 1,920 minutes shifted.
     const rowB = renderer.root.find((n) => is(n, 'row') && textOf(n).includes('B · Earliest due date first'));
@@ -248,12 +346,12 @@ describe('the Disruptions tab', () => {
 
   it('refuses the form without sending it when a field is missing', async () => {
     await act(async () => {
-      renderer = TestRenderer.create(<Disruptions />);
+      renderer = TestRenderer.create(page({ page: 'disruptions' }));
     });
-    await act(async () => button(renderer, 'Record a disruption').props.onClick());
+    await act(async () => button(renderer, 'Record disruption').props.onClick());
     await flush();
-    await choose(renderer, 'qorren-type', 'PRIORITY_CHANGE');
-    await act(async () => button(renderer, 'Record and work out options').props.onClick());
+    await pickType(renderer, 'PRIORITY_CHANGE');
+    await act(async () => modalButton(renderer, 'Record disruption').props.onClick());
     expect(all(renderer)).toContain('Choose the order.');
     expect(calls.some((c) => c.name === 'recordDisruption')).toBe(false);
   });
@@ -261,20 +359,22 @@ describe('the Disruptions tab', () => {
   it('shows the message the resolver refuses with', async () => {
     handlers.recordDisruption = () => ({ ok: false, message: 'That purchase order line is not open.' });
     await act(async () => {
-      renderer = TestRenderer.create(<Disruptions />);
+      renderer = TestRenderer.create(page({ page: 'disruptions' }));
     });
-    await act(async () => button(renderer, 'Record a disruption').props.onClick());
+    await act(async () => button(renderer, 'Record disruption').props.onClick());
     await flush();
-    await choose(renderer, 'qorren-type', 'QUALITY_HOLD');
+    await pickType(renderer, 'QUALITY_HOLD');
     await choose(renderer, 'qorren-item', 'hsg-200');
     act(() => renderer.root.find((n) => is(n, 'Textfield') && n.props.id === 'qorren-qty').props.onChange({ target: { value: '5' } }));
-    await act(async () => button(renderer, 'Record and work out options').props.onClick());
+    await act(async () => modalButton(renderer, 'Record disruption').props.onClick());
     expect(all(renderer)).toContain('That purchase order line is not open.');
   });
 
   it('tries a change and reads the disruption again', async () => {
     await open(COMPUTED);
-    await act(async () => button(renderer, 'Try a change').props.onClick());
+    // Offered in the page header and under Scenario analysis.
+    expect(buttons(renderer, 'Try a change')).toHaveLength(2);
+    await act(async () => buttons(renderer, 'Try a change')[0].props.onClick());
     await flush();
     await choose(renderer, 'qorren-change-0-type', 'ASSIGN_EQUIPMENT');
     await choose(renderer, 'qorren-change-0-op', 'op-1');
@@ -291,7 +391,7 @@ describe('the Disruptions tab', () => {
 
   it('offers at most three changes in one what-if', async () => {
     await open(COMPUTED);
-    await act(async () => button(renderer, 'Try a change').props.onClick());
+    await act(async () => buttons(renderer, 'Try a change')[0].props.onClick());
     await flush();
     await act(async () => button(renderer, 'Add another change').props.onClick());
     await act(async () => button(renderer, 'Add another change').props.onClick());
@@ -300,11 +400,11 @@ describe('the Disruptions tab', () => {
 
   it('turns "Try a change" off once 20 what-ifs are used, or while computing', async () => {
     await open({ ...COMPUTED, whatIfsUsed: 20 });
-    expect(button(renderer, 'Try a change').props.isDisabled).toBe(true);
+    expect(buttons(renderer, 'Try a change').map((b) => b.props.isDisabled)).toEqual([true, true]);
     expect(all(renderer)).toContain('20 of 20 what-ifs used');
     act(() => renderer.unmount());
     await open(COMPUTING);
-    expect(button(renderer, 'Try a change').props.isDisabled).toBe(true);
+    expect(buttons(renderer, 'Try a change').every((b) => b.props.isDisabled === true)).toBe(true);
   });
 
   it('computes a stalled set again', async () => {
@@ -315,9 +415,26 @@ describe('the Disruptions tab', () => {
     expect(calls.find((c) => c.name === 'recomputeDisruption')?.payload).toEqual({ disruptionId: 'd-old' });
   });
 
+  it('heads the page with the option recommended now, by its own rank, and highlights its row', async () => {
+    // B was rejected, so A, ranked 2, is recommended.
+    await open({
+      ...COMPUTED,
+      scenarios: COMPUTED.scenarios.map((s) => (s.scenarioId === 'sB' ? { ...s, decision: 'REJECTED' as const } : s)),
+      recommendation: { scenarioId: 'sA', description: 'Option A · Keep the sequence is the best feasible option left.' },
+      decisions: [{ ...DECISION, status: 'REJECTED', rationale: 'Customer said no.' }],
+    });
+    const headline = renderer.root.find((n) => n.props.testId === 'qorren-headline' && is(n, 'Box'));
+    expect(textOf(headline)).toContain('Option A · Keep the sequence');
+    expect(textOf(headline)).toContain('Ranked 2 of 2 feasible options');
+    const table = renderer.root.find((n) => is(n, 'DynamicTable') && n.props.label === 'Options side by side');
+    expect(table.props.highlightedRowIndex).toBe(2);
+  });
+
   it('says so when no option is feasible', async () => {
     await open({ ...COMPUTED, recommendation: null, scenarios: COMPUTED.scenarios.map((s) => ({ ...s, feasible: false, rank: null })) });
-    expect(all(renderer)).toContain('No feasible option');
+    expect(all(renderer)).toContain('None of the options keeps to every rule');
+    expect(renderer.root.find((n) => is(n, 'Lozenge') && textOf(n).trim() === 'No feasible option').props.appearance).toBe('danger');
+    expect(buttons(renderer, 'Review and approve')).toHaveLength(0);
   });
 
   it('labels what happened and the state of the options, and splits the rest into a grouped side menu', async () => {
@@ -325,24 +442,27 @@ describe('the Disruptions tab', () => {
     const text = all(renderer);
     expect(text).toMatch(/What happened\s+POL-3001 \(HSG-200\) 1,080 minutes late/);
     expect(text).not.toContain('Options:');
-    expect(menuLabels()).toEqual(['Affected orders (1)', 'Options', 'Scenario analysis (0)', 'Similar decisions', 'Related work', "Agent's work", 'Final approval']);
+    // Counts are badges beside the label.
+    expect(menuLabels()).toEqual(['Affected orders 1', 'Options 3', 'Scenario analysis 0', 'Similar decisions', 'Related work', "Agent's work", 'Final approval']);
+    expect(menuRows().flatMap((r) => r.findAll((n) => is(n, 'Badge'))).map((n) => n.props.appearance)).toEqual(['primary', 'default', 'default']);
     for (const heading of ['What happened', 'Compare', 'Context', 'Decide']) {
-      expect(renderer.root.findAll((n) => is(n, 'Text') && n.props.size === 'large' && n.props.weight === 'bold' && textOf(n).trim() === heading)).toHaveLength(1);
+      expect(renderer.root.findAll((n) => is(n, 'Text') && n.props.size === 'small' && n.props.weight === 'bold' && textOf(n).trim() === heading)).toHaveLength(1);
     }
-    expect(openedSection()).toBe('Affected orders (1)');
+    expect(openedSection()).toBe('Affected orders 1');
+    expect(renderer.root.findAll((n) => is(n, 'BreadcrumbsItem')).map((n) => n.props.text)).toEqual(['Qorren', 'Disruptions']);
+    expect(renderer.root.find((n) => is(n, 'Heading') && n.props.as === 'h1').children.join('')).toBe(COMPUTED.title);
   });
 
   it('draws a section only once it is opened, keeps it drawn but hidden after, and hides and shows the menu', async () => {
     handlers.getDisruption = () => COMPUTED;
     await act(async () => {
-      renderer = TestRenderer.create(<Disruptions />);
+      renderer = TestRenderer.create(page({ page: 'disruption', disruptionId: 'd-old' }));
     });
-    await act(async () => button(renderer, 'Open').props.onClick());
     await flush();
     const hasOptionsTable = () => renderer.root.findAll((n) => is(n, 'DynamicTable') && n.props.label === 'Options side by side').length > 0;
     expect(hasOptionsTable()).toBe(false);
     await openSection('Options');
-    expect(openedSection()).toBe('Options');
+    expect(openedSection()).toBe('Options 3');
     expect(hasOptionsTable()).toBe(true);
     await openSection('Affected orders');
     expect(hasOptionsTable()).toBe(true);
@@ -356,7 +476,7 @@ describe('the Disruptions tab', () => {
   it('explains a risk level on hover from its three checks and the reason, and what risk means on its column', async () => {
     await open(COMPUTED);
     const tips = renderer.root.findAll((n) => is(n, 'Tooltip'));
-    const onLabel = tips.find((t) => textOf(t).trim() === 'high');
+    const onLabel = tips.find((t) => textOf(t).trim() === 'High');
     expect(onLabel?.props.content).toBe('High risk, the worst of material (high), capacity (none) and delivery (high). Short 7 of HSG-200; 1,080 minutes late.');
     expect(tips.find((t) => textOf(t).trim() === 'Risk')?.props.content).toMatch(/^Risk is the worst of three checks on the original plan\. Material: high when the order runs short/);
   });
@@ -384,7 +504,6 @@ describe('the Disruptions tab', () => {
     violations: [{ severity: 'ERROR', constraintType: 'EQUIPMENT', description: 'CNC-01 cannot run MO-1002 op 10: it is not in work center ASM.' }],
   });
   const WITH_WHAT_IFS: DisruptionDetail = { ...COMPUTED, scenarios: [...COMPUTED.scenarios, WHAT_IF_1, WHAT_IF_2], whatIfsUsed: 2 };
-  const rowsOf = (label: string) => renderer.root.find((n) => is(n, 'DynamicTable') && n.props.label === label).findAll((n) => is(n, 'row')).map((r) => textOf(r).replace(/\s+/g, ' ').trim());
 
   it('keeps what-ifs off the options table and lists them newest first under Scenario analysis, each change written once', async () => {
     await open(WITH_WHAT_IFS);
@@ -393,7 +512,7 @@ describe('the Disruptions tab', () => {
     expect(whatIfs).toHaveLength(2);
     expect(whatIfs[0]).toBe('What-if 2 MO-1002 op 10 (ASM) on CNC-01 Nov 15, 2026, 19:00 Infeasible 1 error');
     expect(whatIfs[1]).toMatch(/^What-if 1 MO-1001 op 10 \(ASM\) on ASM-02 Nov 15, 2026, 18:00 3 Feasible 2 4,780 min 0 57 None$/);
-    expect(menuLabels()).toContain('Scenario analysis (2)');
+    expect(menuLabels()).toContain('Scenario analysis 2');
     // Nothing is new until the planner makes a what-if on this screen.
     expect(renderer.root.findAll((n) => is(n, 'Lozenge') && textOf(n).trim() === 'New')).toHaveLength(0);
     expect(all(renderer)).toContain('2 of 20 what-ifs used');
@@ -404,7 +523,7 @@ describe('the Disruptions tab', () => {
     handlers.createWhatIf = () => ({ ok: true, id: 's-w2' });
     let computed = false;
     handlers.getDisruption = () => ({ ...WITH_WHAT_IFS, scenarios: [...COMPUTED.scenarios, WHAT_IF_1, computed ? WHAT_IF_2 : { ...WHAT_IF_2, state: 'COMPUTING', feasible: null, errorCount: 0, violations: [] }] });
-    await act(async () => button(renderer, 'Try a change').props.onClick());
+    await act(async () => buttons(renderer, 'Try a change')[0].props.onClick());
     await flush();
     await choose(renderer, 'qorren-change-0-type', 'ASSIGN_EQUIPMENT');
     await choose(renderer, 'qorren-change-0-op', 'op-2');
@@ -431,7 +550,7 @@ describe('the Disruptions tab', () => {
     await open(COMPUTED);
     handlers.createWhatIf = () => ({ ok: true, id: 's-w1' });
     handlers.getDisruption = () => ({ ...COMPUTED, scenarios: [...COMPUTED.scenarios, { ...WHAT_IF_1, rank: 1 }], recommendation: { scenarioId: 's-w1', description: 'What-if 1 is the best feasible option.' } });
-    await act(async () => button(renderer, 'Try a change').props.onClick());
+    await act(async () => buttons(renderer, 'Try a change')[0].props.onClick());
     await flush();
     await choose(renderer, 'qorren-change-0-type', 'ASSIGN_EQUIPMENT');
     await choose(renderer, 'qorren-change-0-op', 'op-1');
@@ -497,9 +616,11 @@ describe('show the working', () => {
     }],
     source: { calculationRunId: 'run-1', tables: ['fact_material_requirement'] },
   };
+  /** A figure or an order in a table row, which opens its working. */
+  const clickable = (b: ReactTestInstance, text: string) => (is(b, 'Button') || is(b, 'Pressable')) && textOf(b).trim() === text;
   const inRow = (r: ReactTestRenderer, rowText: string, text: string) => {
-    const row = r.root.find((n) => is(n, 'row') && textOf(n).includes(rowText) && n.findAll((b) => is(b, 'Button') && textOf(b).trim() === text).length > 0);
-    return row.find((n) => is(n, 'Button') && textOf(n).trim() === text);
+    const row = r.root.find((n) => is(n, 'row') && textOf(n).includes(rowText) && n.findAll((b) => clickable(b, text)).length > 0);
+    return row.find((n) => clickable(n, text));
   };
 
   it("lists the rows behind a figure, and says they add up to the figure shown", async () => {
@@ -657,12 +778,14 @@ describe('what surrounds a disruption: similar decisions, related work and Rovo'
 
   it("opens the form filled in from the agent's draft, says it came from a link, and records only when the planner saves", async () => {
     await act(async () => {
-      renderer = TestRenderer.create(<Disruptions draft={{ plantId: PLANT, type: 'MATERIAL_DELAY', purchaseOrderLineId: 'pol-3001', deltaMinutes: '1080', jiraIssueKey: 'QRN-9' }} />);
+      renderer = TestRenderer.create(page({ page: 'disruptions' }, { plantId: PLANT, type: 'MATERIAL_DELAY', purchaseOrderLineId: 'pol-3001', deltaMinutes: '1080', jiraIssueKey: 'QRN-9' }));
     });
     await flush();
     expect(all(renderer)).toContain('Filled in from a link');
+    // 1,080 minutes is a whole 18 hours, so the form shows it in hours.
+    expect(renderer.root.find((n) => is(n, 'Textfield') && n.props.id === 'qorren-delay').props.value).toBe('18');
     expect(calls.some((c) => c.name === 'recordDisruption')).toBe(false);
-    await act(async () => button(renderer, 'Record and work out options').props.onClick());
+    await act(async () => modalButton(renderer, 'Record disruption').props.onClick());
     expect(calls.find((c) => c.name === 'recordDisruption')?.payload).toMatchObject({ plantId: PLANT, type: 'MATERIAL_DELAY', purchaseOrderLineId: 'pol-3001', deltaMinutes: 1_080, jiraIssueKey: 'QRN-9' });
   });
 });
@@ -672,10 +795,18 @@ describe('the decision and its Jira actions', () => {
     handlers.decide = () => ({ ok: true, id: 'dec-1' });
     await open(COMPUTED);
     expect(all(renderer)).toContain('Approving records the decision in Qorren only');
-    expect(select(renderer, 'qorren-decide-option').props.value).toMatchObject({ value: 'sB' });
-    await act(async () => button(renderer, 'Approve').props.onClick());
+    const radios = renderer.root.find((n) => is(n, 'RadioGroup') && n.props.name === 'qorren-decide-option');
+    expect(radios.props.value).toBe('sB');
+    expect((radios.props.options as Array<{ label: string }>).map((o) => o.label)).toEqual([
+      'Option B · Earliest due date first (recommended): 0 late orders · 0 min late · 0 below safety stock · 2 operations moved',
+      'Option A · Keep the sequence (ranked 2): 1 late order · 120 min late · 2 below safety stock · 1 operation moved',
+    ]);
+    const steps = renderer.root.find((n) => is(n, 'ProgressTracker')).props.items as Array<{ label: string; status: string }>;
+    expect(steps.map((i) => `${i.label}: ${i.status}`)).toEqual(['Approve an option: current', 'Create Jira actions: unvisited']);
+    await act(async () => button(renderer, 'Approve option B').props.onClick());
     await flush();
     expect(calls.find((c) => c.name === 'decide')?.payload).toEqual({ disruptionId: 'd-new', scenarioId: 'sB', verdict: 'APPROVE', rationale: '' });
+    expect(flags).toHaveLength(1);
   });
 
   it('asks for a reason before approving another option or rejecting, and sends none without one', async () => {
@@ -683,14 +814,15 @@ describe('the decision and its Jira actions', () => {
     await open(COMPUTED);
     await act(async () => button(renderer, 'Reject the recommendation').props.onClick());
     expect(all(renderer)).toContain('Say why you are rejecting the recommendation.');
-    await choose(renderer, 'qorren-decide-option', 'sA');
+    const radios = () => renderer.root.find((n) => is(n, 'RadioGroup') && n.props.name === 'qorren-decide-option');
+    act(() => radios().props.onChange({ target: { value: 'sA' } }));
     expect(renderer.root.findAll((n) => (is(n, 'LoadingButton') || is(n, 'Button')) && textOf(n).trim() === 'Reject the recommendation')).toHaveLength(0);
-    await act(async () => button(renderer, 'Approve').props.onClick());
+    await act(async () => button(renderer, 'Approve option A').props.onClick());
     expect(all(renderer)).toContain('Say why you are choosing this option instead of the recommended one.');
     expect(calls.some((c) => c.name === 'decide')).toBe(false);
     const reason = renderer.root.find((n) => is(n, 'TextArea') && n.props.id === 'qorren-decide-reason');
     act(() => reason.props.onChange({ target: { value: 'Keep the floor stable.' } }));
-    await act(async () => button(renderer, 'Approve').props.onClick());
+    await act(async () => button(renderer, 'Approve option A').props.onClick());
     await flush();
     expect(calls.find((c) => c.name === 'decide')?.payload).toEqual({ disruptionId: 'd-new', scenarioId: 'sA', verdict: 'APPROVE', rationale: 'Keep the floor stable.' });
   });
@@ -700,8 +832,10 @@ describe('the decision and its Jira actions', () => {
     handlers.confirmActions = () => ({ ok: true, message: 'Created QRN-1, QRN-2.', created: ['QRN-1', 'QRN-2'] });
     await open(APPROVED);
     expect(all(renderer)).toContain('Approved: Option B · Earliest due date first');
-    expect(renderer.root.findAll((n) => is(n, 'Select') && n.props.inputId === 'qorren-decide-option')).toHaveLength(0);
-    expect(button(renderer, 'Try a change').props.isDisabled).toBe(true);
+    expect(renderer.root.findAll((n) => is(n, 'RadioGroup'))).toHaveLength(0);
+    expect(buttons(renderer, 'Try a change').every((b) => b.props.isDisabled === true)).toBe(true);
+    expect(buttons(renderer, 'Review and approve')).toHaveLength(0);
+    expect(renderer.root.findAll((n) => is(n, 'Lozenge') && textOf(n).trim() === 'Approved' && n.props.appearance === 'success').length).toBeGreaterThan(0);
     await act(async () => button(renderer, 'Create Jira actions').props.onClick());
     await flush();
     expect(all(renderer)).toContain('Qorren first creates the disruption');
@@ -711,9 +845,10 @@ describe('the decision and its Jira actions', () => {
     act(() => boxes[1].props.onChange({ target: { checked: false } }));
     const owner = renderer.root.find((n) => is(n, 'UserPicker'));
     act(() => owner.props.onChange({ id: 'acc-7', type: 'user', name: 'Sam' }));
-    await act(async () => button(renderer, 'Create 1 issue in QRN').props.onClick());
+    await act(async () => button(renderer, 'Create 1 work item in QRN').props.onClick());
     await flush();
     expect(calls.find((c) => c.name === 'confirmActions')?.payload).toEqual({ decisionId: 'dec-1', actions: [{ key: 'CONTACT_SUPPLIER:pol-3001', ownerId: 'acc-7', dueDate: '2026-12-08' }] });
+    expect(flags).toEqual(['Jira work items created']);
   });
 
   it('says the Jira project must be set up first, and offers no create button', async () => {
@@ -722,7 +857,7 @@ describe('the decision and its Jira actions', () => {
     await act(async () => button(renderer, 'Create Jira actions').props.onClick());
     await flush();
     expect(all(renderer)).toContain('No Jira project yet');
-    expect(renderer.root.findAll((n) => is(n, 'LoadingButton') && textOf(n).includes('Create 2 issues'))).toHaveLength(0);
+    expect(renderer.root.findAll((n) => is(n, 'LoadingButton') && textOf(n).includes('Create 2 work items'))).toHaveLength(0);
   });
 
   it('hides the Confluence decision record without Confluence, and offers it with Confluence', async () => {
@@ -760,40 +895,53 @@ describe('the Jira issue panel', () => {
     await flush();
   };
 
-  it('shows an empty state on an issue Qorren does not track', async () => {
+  it('shows an empty state on a work item Qorren does not track', async () => {
     await mount({ state: 'NOT_LINKED' });
     expect(renderer.root.find((n) => is(n, 'EmptyState')).props.header).toBe('Not linked to Qorren');
     expect(calls.find((c) => c.name === 'getIssuePanel')?.payload).toBeUndefined();
   });
 
-  it('shows the disruption, the decision, the figures and the affected orders on a linked issue', async () => {
+  it('shows the disruption, the decision, three figures against the original plan and the first affected orders on a linked work item', async () => {
     await mount({
       state: 'LINKED', role: 'ACTION', timezone: 'Asia/Manila',
       disruption: { disruptionId: 'd-new', type: 'MATERIAL_DELAY', title: 'POL-3001 (HSG-200) 1,080 minutes late', status: 'OPEN', issueKey: 'QRN-1', createdAt: '2026-11-15 09:00:00' },
       action: { actionId: 'a1', type: 'CONTACT_SUPPLIER', summary: 'Confirm POL-3001', description: 'It was expected Dec 8.', ownerId: null, dueDate: null, jiraIssueKey: 'QRN-2', status: 'OPEN' },
       decision: DECISION,
-      scenario: { name: 'Option B · Earliest due date first', feasible: true, kpis: COMPUTED.scenarios[1].kpis, recommended: false },
+      scenario: { name: 'Option B · Earliest due date first', feasible: true, kpis: COMPUTED.scenarios[1].kpis, originalKpis: COMPUTED.scenarios[0].kpis, recommended: false },
       recommendation: null,
       affectedOrders: COMPUTED.affectedOrders,
+      affectedTotal: 4,
       agent: { summary: null, steps: [] },
     });
-    const text = all(renderer);
+    const text = all(renderer).replace(/\s+/g, ' ');
+    expect(text).toContain('Follow-up action of the disruption');
     expect(text).toContain('POL-3001 (HSG-200) 1,080 minutes late');
-    expect(text).toContain('Tracked in QRN-1');
+    expect(renderer.root.findAll((n) => is(n, 'Link')).map((n) => n.props.href)).toContain('/browse/QRN-1');
+    expect(renderer.root.find((n) => is(n, 'Lozenge') && textOf(n).trim() === 'Approved').props.appearance).toBe('success');
     expect(text).toContain('Approved: Option B · Earliest due date first');
+    expect(text).toContain('Late orders 0 Original plan: 1');
+    expect(text).toContain('Total lateness 0 min Original plan: 120 min');
+    expect(text).not.toContain('Operations moved');
+    expect(text).toContain('Affected orders (4)');
     expect(text).toContain('MO-1002');
+    expect(text).toContain('and 3 more in Qorren');
     expect(text).toContain('It was expected Dec 8.');
     expect(text).toContain('The Qorren planner agent has not worked on this disruption yet.');
+    await act(async () => button(renderer, 'Open in Qorren').props.onClick());
+    expect(navigated).toEqual([{ target: 'module', moduleKey: 'qorren-global-page', path: '/disruptions/d-new' }]);
   });
 
   it("shows the agent's summary with the number no action returned marked, and its steps", async () => {
     await mount({
       state: 'LINKED', role: 'DISRUPTION', timezone: 'Asia/Manila',
       disruption: { disruptionId: 'd-new', type: 'MATERIAL_DELAY', title: 'POL-3001 (HSG-200) 1,080 minutes late', status: 'OPEN', issueKey: 'QRN-1', createdAt: '2026-11-15 09:00:00' },
-      action: null, decision: null, scenario: null, recommendation: null, affectedOrders: [],
+      action: null, decision: null, scenario: null, recommendation: null, affectedOrders: [], affectedTotal: 0,
       agent: AGENT_ACTIVITY,
     });
     const text = all(renderer);
+    // The agent's work is Rovo's, so it sits in the purple card.
+    const agentCard = renderer.root.find((n) => is(n, 'Box') && n.props.testId === 'qorren-agent-summary');
+    expect(textOf(agentCard)).toContain('Rovo agent');
     expect(text).toContain('1 number not checked');
     expect(text).toContain('999 (not checked)');
     const marked = renderer.root.findAll((n) => is(n, 'Text') && n.props.color === 'color.text.danger');
@@ -915,5 +1063,184 @@ describe('the agent test set on the admin page', () => {
       renderer = TestRenderer.create(<AgentTestSet />);
     });
     expect(renderer.toJSON()).toBeNull();
+  });
+});
+
+describe('the Overview', () => {
+  it('shows the five figures, what waits for a decision, the open follow-up actions and the latest decisions', async () => {
+    await act(async () => {
+      renderer = TestRenderer.create(page({ page: 'overview' }));
+    });
+    await flush();
+    const tiles = renderer.root.findAll((n) => is(n, 'Heading') && n.props.as === 'h3' && n.props.size === 'xlarge').map((n) => textOf(n).trim());
+    // Open disruptions, waiting for a decision, orders at risk, open follow-up actions, data quality.
+    expect(tiles).toEqual(['1', '1', '1', '3', '2 rejected rows']);
+    const text = all(renderer).replace(/\s+/g, ' ');
+    expect(text).toContain("Sample plant. Times are in the plant's time zone, Asia/Manila.");
+    expect(text).toContain('1 warning · last import Nov 13, 2026, 09:00');
+    expect(rowsOf('Disruptions waiting for a decision')).toEqual(['CNC-02 down from Dec 9, 2026, 06:00 UTC Machine down 1 Option B · Earliest due date first Nov 14, 2026, 16:00']);
+    expect(rowsOf('Open follow-up actions')).toEqual(['QRN-2 Confirm the new arrival of POL-3001 CNC-02 down from Dec 9, 2026, 06:00 UTC 2026-12-08 In progress']);
+    expect(text).toContain('Showing the 1 due first, of 3 open.');
+    expect(rowsOf('Recent decisions')).toEqual(['CNC-02 down from Dec 9, 2026, 06:00 UTC Option A · Keep the sequence Approved, not the recommendation Nov 14, 2026, 17:00']);
+  });
+
+  it('opens a disruption from its list, and the full list from "View all disruptions"', async () => {
+    await act(async () => {
+      renderer = TestRenderer.create(page({ page: 'overview' }));
+    });
+    await flush();
+    await act(async () => routeLink(renderer, 'View all disruptions').props.onClick());
+    await flush();
+    expect(renderer.root.find((n) => is(n, 'Heading') && n.props.as === 'h1').children.join('')).toBe('Disruptions');
+  });
+
+  it('shows times in UTC when there are several plants, as the Disruptions page does', async () => {
+    handlers.listDisruptions = () => ({ ...LIST, plants: [...LIST.plants, { plantId: 'plant-2', name: 'Second plant', timezone: 'America/Chicago' }] });
+    await act(async () => {
+      renderer = TestRenderer.create(page({ page: 'overview' }));
+    });
+    await flush();
+    expect(all(renderer)).toContain('2 plants. Times are in UTC.');
+    expect(rowsOf('Recent decisions')[0]).toContain('Nov 14, 2026, 09:00');
+  });
+
+  it('says how to load plant data before there is any', async () => {
+    handlers.listDisruptions = () => ({ plants: [], disruptions: [], truncated: false, ordersAtRisk: 0 });
+    await act(async () => {
+      renderer = TestRenderer.create(page({ page: 'overview' }));
+    });
+    await flush();
+    expect(renderer.root.find((n) => is(n, 'EmptyState')).props.header).toBe('No plant data yet');
+    expect(buttons(renderer, 'Record disruption')).toHaveLength(0);
+  });
+});
+
+describe("the agent's draft", () => {
+  it('opens the Disruptions page with the dialog, and is dropped when the planner leaves the page', async () => {
+    let go: ((route: Route) => void) | undefined;
+    const Probe = () => {
+      go = useNavigation().navigate;
+      return null;
+    };
+    await act(async () => {
+      renderer = TestRenderer.create(
+        <RouterProvider initial={{ page: 'overview' }}>
+          <Probe />
+          <Routed urlDraft={{ plantId: PLANT, type: 'PRIORITY_CHANGE', orderId: 'mo-1001', newPriority: '1' }} />
+        </RouterProvider>,
+      );
+    });
+    await flush();
+    expect(renderer.root.find((n) => is(n, 'Heading') && n.props.as === 'h1').children.join('')).toBe('Disruptions');
+    expect(renderer.root.findAll((n) => is(n, 'Modal'))).toHaveLength(1);
+    // Jira's sidebar is outside the dialog: leaving and coming back doesn't open it again.
+    await act(async () => go!({ page: 'orders' }));
+    await flush();
+    await act(async () => go!({ page: 'disruptions' }));
+    await flush();
+    expect(renderer.root.findAll((n) => is(n, 'Modal'))).toHaveLength(0);
+  });
+
+  it('is used once: closing the dialog says so, so it does not open again', async () => {
+    const done = vi.fn();
+    await act(async () => {
+      renderer = TestRenderer.create(
+        <RouterProvider initial={{ page: 'disruptions' }}>
+          <Pages draft={{ plantId: PLANT, type: 'PRIORITY_CHANGE', orderId: 'mo-1001', newPriority: '1' }} onDraftDone={done} />
+        </RouterProvider>,
+      );
+    });
+    await flush();
+    expect(renderer.root.findAll((n) => is(n, 'Modal'))).toHaveLength(1);
+    await act(async () => modalButton(renderer, 'Cancel').props.onClick());
+    expect(done).toHaveBeenCalledTimes(1);
+    expect(renderer.root.findAll((n) => is(n, 'Modal'))).toHaveLength(0);
+  });
+});
+
+const PLANT_OVERVIEW: PlantOverview = {
+  plant: { name: 'Sample plant', timezone: 'Asia/Manila', plantCount: 1 },
+  counts: { orders: 2, items: 9, machines: 6, workCenters: 3, purchaseLines: 4 },
+  orders: [
+    { orderNumber: 'MO-1001', itemCode: 'PMP-100', itemName: 'Pump', orderQty: '10.0000', remainingQty: '10.0000', dueDate: '2026-12-10 08:00:00', priority: 2, status: 'RELEASED' },
+    { orderNumber: 'MO-1002', itemCode: 'PMP-200', itemName: 'Big pump', orderQty: '15.0000', remainingQty: '5.0000', dueDate: '2026-12-09 08:00:00', priority: 1, status: 'IN_PROGRESS', parentOrderNumber: 'MO-1001' },
+  ],
+  batches: [{ batchId: 'b1', table: 'raw_production_order', fileName: 'production_orders.csv', sourceType: 'SAMPLE', status: 'COMPLETED', received: 3, accepted: 2, rejected: 1, completedAt: '2026-11-13 01:00:00' }],
+  issues: [{ issueId: 'i1', table: 'raw_production_order', fileName: 'production_orders.csv', sourceRecordId: 'MO-1003', issueType: 'MISSING_REFERENCE', severity: 'ERROR', description: 'Item XYZ is not in the item master.', createdAt: '2026-11-13 01:00:00' }],
+  issueCounts: { errors: 1, warnings: 0 },
+  truncated: { orders: false, batches: false, issues: false },
+  job: { state: 'FINISHED', results: [] },
+};
+
+describe('the plant pages', () => {
+  it('lists the production orders with a search and a status filter', async () => {
+    handlers.getPlantOverview = () => PLANT_OVERVIEW;
+    await act(async () => {
+      renderer = TestRenderer.create(page({ page: 'orders' }));
+    });
+    await flush();
+    expect(rowsOf('Production orders')).toEqual([
+      'MO-1001 PMP-100 Pump 10 of 10 Dec 10, 2026, 16:00 2 Released',
+      'MO-1002 PMP-200 Big pump 5 of 15 Dec 9, 2026, 16:00 1 In progress MO-1001',
+    ]);
+    const search = renderer.root.find((n) => is(n, 'Textfield') && n.props.id === 'qorren-order-search');
+    act(() => search.props.onChange({ target: { value: 'big' } }));
+    expect(rowsOf('Production orders').map((r) => r.split(' ')[0])).toEqual(['MO-1002']);
+    act(() => search.props.onChange({ target: { value: '' } }));
+    await choose(renderer, 'qorren-order-status', 'RELEASED');
+    expect(rowsOf('Production orders').map((r) => r.split(' ')[0])).toEqual(['MO-1001']);
+    expect(all(renderer)).toContain('· 1 of 2');
+  });
+
+  it('lists the imports, then the rows they rejected', async () => {
+    handlers.getPlantOverview = () => PLANT_OVERVIEW;
+    await act(async () => {
+      renderer = TestRenderer.create(page({ page: 'imports' }));
+    });
+    await flush();
+    expect(rowsOf('Import batches')).toEqual(['production_orders.csv Production orders Sample plant Completed 2 of 3 1 Nov 13, 2026, 09:00']);
+    expect(rowsOf('Data quality issues')).toEqual(['Rejected production_orders.csv MO-1003 Missing reference Item XYZ is not in the item master.']);
+    expect(renderer.root.find((n) => is(n, 'Lozenge') && textOf(n).trim() === 'Rejected').props.appearance).toBe('danger');
+  });
+
+  it('says how to load plant data before there is any', async () => {
+    handlers.getPlantOverview = () => ({ ...PLANT_OVERVIEW, plant: undefined, counts: { orders: 0, items: 0, machines: 0, workCenters: 0, purchaseLines: 0 }, orders: [], batches: [], issues: [] });
+    await act(async () => {
+      renderer = TestRenderer.create(page({ page: 'orders' }));
+    });
+    await flush();
+    expect(renderer.root.find((n) => is(n, 'EmptyState')).props.header).toBe('No plant data yet');
+  });
+});
+
+describe("the admin page's Get started steps", () => {
+  it('checks each step on its own and opens the tab that does it', async () => {
+    rovoEnabled = true;
+    handlers = {
+      getPlantOverview: () => PLANT_OVERVIEW,
+      getJiraSetup: () => ({ scopesGranted: true, project: null }),
+      getConfluenceSetup: () => ({ connected: false, scopesGranted: true, space: null, policies: [] }),
+    };
+    const openTab = vi.fn();
+    await act(async () => {
+      renderer = TestRenderer.create(<GetStarted openTab={openTab} />);
+    });
+    await flush();
+    const steps = renderer.root.findAll((n) => is(n, 'Box') && n.props.testId === 'qorren-start-step').map((n) => n.findAll((l) => is(l, 'Lozenge')).map((l) => textOf(l).trim())[0]);
+    expect(steps).toEqual(['Done', 'To do', 'Optional', 'Done', 'To do']);
+    expect(all(renderer)).toContain('Sample plant: 2 production orders, 6 machines, 4 purchase order lines.');
+    await act(async () => button(renderer, 'Jira project').props.onClick());
+    expect(openTab).toHaveBeenCalledWith(2);
+    await act(async () => button(renderer, 'Open Qorren').props.onClick());
+    expect(navigated).toEqual([{ target: 'module', moduleKey: 'qorren-global-page', path: '/disruptions' }]);
+  });
+
+  it('says a step could not be checked rather than guessing', async () => {
+    handlers = { getPlantOverview: () => PLANT_OVERVIEW, getConfluenceSetup: () => ({ connected: true, scopesGranted: true, space: null, policies: [] }) };
+    await act(async () => {
+      renderer = TestRenderer.create(<GetStarted openTab={() => {}} />);
+    });
+    await flush();
+    expect(all(renderer)).toContain('Could not check');
   });
 });

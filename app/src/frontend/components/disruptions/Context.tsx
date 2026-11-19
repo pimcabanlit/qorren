@@ -9,7 +9,7 @@ import { rovo } from '@forge/bridge';
 import { QORREN_AGENT as AGENT, type RelatedWork, type SimilarDecision } from '../../../shared/planning';
 import { formatKpi, formatPlantTime, kpiLabel } from '../../../shared/format';
 import { failed, invoke } from '../../invoke';
-import { ACTION_STATUS } from './Decision';
+import { actionStatus, StatusLozenge } from '../status';
 import { tableHead } from '../table-head';
 
 /** KPIs shown for a past decision: the ones a planner compares first. */
@@ -38,7 +38,7 @@ export const SimilarDecisions = ({ disruptionId, timeZone }: { disruptionId: str
 
   return (
     <Stack space="space.100">
-      <Heading as="h3" size="small">
+      <Heading as="h2" size="small">
         Similar past decisions
       </Heading>
       {error ? <Text>{error}</Text> : null}
@@ -69,7 +69,7 @@ export const SimilarDecisions = ({ disruptionId, timeZone }: { disruptionId: str
                     <Text weight="medium">{s.title}</Text>
                     {/* Stacked, not inline: in a narrow column an inline lozenge is cut to "Closest ...". */}
                     <Box>
-                      <Lozenge appearance={s.score === 3 ? 'success' : s.score === 2 ? 'inprogress' : 'default'}>{SCORE_WORDS[s.score]}</Lozenge>
+                      <Lozenge appearance={s.score === 3 ? 'success' : s.score === 2 ? 'information' : 'neutral'}>{SCORE_WORDS[s.score]}</Lozenge>
                     </Box>
                     <Text size="small">{s.match}</Text>
                     {s.jiraIssueKey ? <Link href={`/browse/${s.jiraIssueKey}`}>{s.jiraIssueKey}</Link> : null}
@@ -107,12 +107,12 @@ export const SimilarDecisions = ({ disruptionId, timeZone }: { disruptionId: str
                 key: 'actions',
                 content:
                   s.decision.actions.length === 0 ? (
-                    'No Jira actions'
+                    'No Jira work items'
                   ) : (
                     <Stack space="space.050">
                       {s.decision.actions.map((a) => (
                         <Inline key={a.actionId} space="space.050" alignBlock="center">
-                          <Lozenge appearance={ACTION_STATUS[a.status]?.appearance ?? 'default'}>{ACTION_STATUS[a.status]?.text ?? a.status}</Lozenge>
+                          <StatusLozenge status={actionStatus(a.status)} />
                           {a.jiraIssueKey ? <Link href={`/browse/${a.jiraIssueKey}`}>{a.jiraIssueKey}</Link> : <Text size="small">Not created</Text>}
                         </Inline>
                       ))}
@@ -150,10 +150,10 @@ export const RelatedWorkSection = ({ disruptionId }: { disruptionId: string }) =
   return (
     <Stack space="space.100">
       <Inline space="space.100" alignBlock="center">
-        <Heading as="h3" size="small">
+        <Heading as="h2" size="small">
           Related work
         </Heading>
-        {work ? <Lozenge appearance={work.source === 'GRAPH' ? 'new' : 'default'}>{work.source === 'GRAPH' ? 'From Teamwork Graph' : "Qorren's own links"}</Lozenge> : null}
+        {work ? <Lozenge appearance={work.source === 'GRAPH' ? 'information' : 'neutral'}>{work.source === 'GRAPH' ? 'From Teamwork Graph' : "Qorren's own links"}</Lozenge> : null}
       </Inline>
       {error ? <Text>{error}</Text> : null}
       {!error && work === undefined ? <Spinner label="Looking up related work" /> : null}
@@ -167,13 +167,13 @@ export const RelatedWorkSection = ({ disruptionId }: { disruptionId: string }) =
           label="Related work"
           head={tableHead([
               { key: 'kind', content: 'Type' },
-              { key: 'item', content: 'Issue or page' },
+              { key: 'item', content: 'Work item or page' },
               { key: 'via', content: 'Found through' },
             ])}
           rows={work.items.map((i) => ({
             key: `${i.kind}:${i.id}`,
             cells: [
-              { key: 'kind', content: i.kind === 'ISSUE' ? 'Jira issue' : 'Confluence page' },
+              { key: 'kind', content: i.kind === 'ISSUE' ? 'Jira work item' : 'Confluence page' },
               {
                 key: 'item',
                 content: i.href ? (

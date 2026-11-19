@@ -345,7 +345,7 @@ async function readOrders(execute: Execute, runId: string): Promise<OrderInput[]
   );
 }
 
-/** `MO-1002 op 10 (ASM)`, as the rest of the Disruptions tab names an operation. */
+/** `MO-1002 op 10 (ASM)`, as the rest of the Disruptions page names an operation. */
 export function operationName(r: Row): string {
   const order = optText(r.order_number) ?? text(r.production_order_id);
   return `${order}${r.op_seq === null || r.op_seq === undefined ? '' : ` op ${text(r.op_seq)}`}${r.operation_code ? ` (${text(r.operation_code)})` : ''}`;

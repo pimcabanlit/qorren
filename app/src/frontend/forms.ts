@@ -1,4 +1,4 @@
-// The Disruptions tab's forms as plain values, turned into resolver requests here so the rules are unit
+// The disruption screens' forms as plain values, turned into resolver requests here so the rules are unit
 // tested (test/frontend-forms.test.ts). The resolvers check everything again: these checks only give
 // the planner a clear message before anything is sent. Times are entered in the plant's time zone.
 
@@ -13,10 +13,16 @@ import {
   type WhatIfChangeInput,
 } from '../shared/planning';
 
+const WHOLE = /^-?\d+$/;
+
+export type DelayUnit = 'HOURS' | 'MINUTES';
+
 export interface DisruptionForm {
   type?: DisruptionType;
   purchaseOrderLineId?: string;
-  deltaMinutes: string;
+  /** The delay as typed, in `delayUnit`; the engine always gets minutes. */
+  delay: string;
+  delayUnit: DelayUnit;
   equipmentId?: string;
   fromDate: string;
   fromTime: string;
@@ -31,7 +37,8 @@ export interface DisruptionForm {
 }
 
 export const EMPTY_DISRUPTION_FORM: DisruptionForm = {
-  deltaMinutes: '',
+  delay: '',
+  delayUnit: 'HOURS',
   fromDate: '',
   fromTime: '',
   toDate: '',
@@ -42,18 +49,35 @@ export const EMPTY_DISRUPTION_FORM: DisruptionForm = {
   description: '',
 };
 
-/** The form with the Rovo agent's draft filled in; the plant is chosen separately, and the resolver
- * checks every value again on save. */
+/**
+ * The form with the Rovo agent's draft filled in; the plant is chosen separately, and the resolver checks
+ * every value again on save. The draft's delay is in minutes: whole hours are shown as hours.
+ */
 export function formFromDraft(draft: DisruptionDraft | null | undefined): DisruptionForm {
   if (!draft) return EMPTY_DISRUPTION_FORM;
   const fields: Partial<DisruptionDraft> = { ...draft };
   delete fields.plantId;
-  return { ...EMPTY_DISRUPTION_FORM, ...fields };
+  delete fields.deltaMinutes;
+  const minutes = draft.deltaMinutes?.trim() ?? '';
+  const hours = WHOLE.test(minutes) && Number(minutes) !== 0 && Number(minutes) % 60 === 0;
+  return { ...EMPTY_DISRUPTION_FORM, ...fields, delay: hours ? String(Number(minutes) / 60) : minutes, delayUnit: hours || minutes === '' ? 'HOURS' : 'MINUTES' };
+}
+
+/** A delay as typed, in whole minutes; undefined when it is not a number, is zero, or is not a whole number of minutes. */
+export function delayMinutes(delay: string, unit: DelayUnit): number | undefined {
+  const value = delay.trim();
+  if (unit === 'MINUTES') return WHOLE.test(value) && Number(value) !== 0 ? Number(value) : undefined;
+  if (!/^-?\d+(\.\d{1,2})?$/.test(value)) return undefined;
+  // Hundredths of an hour, so 1.5 hours is exactly 90 minutes with no float rounding.
+  const [whole, fraction = ''] = value.replace('-', '').split('.');
+  const hundredths = Number(whole) * 100 + Number(fraction.padEnd(2, '0'));
+  const minutes = (hundredths * 60) / 100;
+  if (!Number.isInteger(minutes) || minutes === 0) return undefined;
+  return value.startsWith('-') ? -minutes : minutes;
 }
 
 export type Checked<T> = { ok: true; value: T } | { ok: false; message: string };
 
-const WHOLE = /^-?\d+$/;
 
 /** The form as a `recordDisruption` request, or the first thing to fix. */
 export function disruptionRequest(plantId: string | undefined, form: DisruptionForm, timeZone: string): Checked<RecordDisruptionRequest> {
@@ -68,9 +92,17 @@ export function disruptionRequest(plantId: string | undefined, form: DisruptionF
   switch (form.type) {
     case 'MATERIAL_DELAY': {
       if (!form.purchaseOrderLineId) return { ok: false, message: 'Choose the late purchase order line.' };
-      const delta = form.deltaMinutes.trim();
-      if (!WHOLE.test(delta) || Number(delta) === 0) return { ok: false, message: 'Enter the delay in whole minutes, such as 1080. Use a negative number for an early delivery.' };
-      return { ok: true, value: { ...request, purchaseOrderLineId: form.purchaseOrderLineId, deltaMinutes: Number(delta) } };
+      const minutes = delayMinutes(form.delay, form.delayUnit);
+      if (minutes === undefined) {
+        return {
+          ok: false,
+          message:
+            form.delayUnit === 'HOURS'
+              ? 'Enter the delay in hours, such as 18 or 1.5, that comes to whole minutes. Use a negative number for an early delivery.'
+              : 'Enter the delay in whole minutes, such as 1080. Use a negative number for an early delivery.',
+        };
+      }
+      return { ok: true, value: { ...request, purchaseOrderLineId: form.purchaseOrderLineId, deltaMinutes: minutes } };
     }
     case 'EQUIPMENT_FAILURE': {
       if (!form.equipmentId) return { ok: false, message: 'Choose the machine that is down.' };

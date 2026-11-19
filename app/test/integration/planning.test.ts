@@ -1,5 +1,5 @@
 // The Phase 3 background-job tests, against a real TiDB (see test/support/tidb.ts): the worked example
-// recorded as a disruption, computed by the job code, and read back the way the Disruptions tab reads
+// recorded as a disruption, computed by the job code, and read back the way the Disruptions page reads
 // it; a run killed halfway shows nothing and the retry finishes it cleanly; what-ifs and their caps.
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -136,6 +136,11 @@ describe.skipIf(!TIDB_URL)('scenario runs against TiDB', () => {
     expect(disrupted.violations[0]).toMatchObject({ severity: 'ERROR', constraintType: 'MATERIAL' });
     expect(disrupted.violations[0].description).toContain('MO-1002 is short 7 EA of HSG-200');
     expect(d.affectedOrders.map((o) => [o.orderNumber, o.risk])).toEqual([['MO-1002', 'HIGH']]);
+    // The list says the same in one row: the recommended option, how many orders are affected, and in total.
+    const list = await listDisruptions(db.execute, now);
+    expect(list.disruptions.map((x) => [x.state, x.recommended, x.approved, x.affectedOrders])).toEqual([['COMPUTED', 'Option B · Earliest due date first', null, d.affectedOrders.length]]);
+    expect(list.ordersAtRisk).toBe(d.affectedOrders.length);
+    expect(list.plants.map((p) => p.timezone)).toEqual([d.timezone]);
     expect(kpi(d, 'Option A · Keep the sequence', 'TOTAL_LATENESS')).toBe('120');
     expect(kpi(d, 'Option B · Earliest due date first', 'LATE_ORDERS')).toBe('0');
     expect(d.recommendation?.scenarioId).toBe(d.scenarios[1].scenarioId);

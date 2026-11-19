@@ -1,25 +1,49 @@
-// The Qorren panel on a Jira issue (Phase 4, task 3). On a disruption's or an action's issue it shows
-// the disruption, the decision, the chosen (or recommended) option's figures and the affected orders;
-// on any other issue, an empty state. The resolver reads the issue from the panel's own context.
+// The Qorren panel on a Jira work item (Phase 4, task 3). Jira's issue panels are narrow, so it is
+// compact: which disruption the work item tracks (or which follow-up action it is) with "Open in Qorren",
+// the decision, three figures of the chosen (or recommended) option against the original plan, the first
+// few affected orders, the follow-up actions, and the Rovo agent's checked summary in its purple card.
+// On any other work item, an empty state. The resolver reads the work item from the panel's own context.
 
 import React, { useEffect, useState } from 'react';
-import ForgeReconciler, { Button, DynamicTable, EmptyState, Heading, Inline, Lozenge, SectionMessage, Spinner, Stack, Text, User } from '@forge/react';
+import ForgeReconciler, { Box, Button, EmptyState, Heading, Inline, Link, Lozenge, SectionMessage, Spinner, Stack, Text, User, xcss } from '@forge/react';
 import { makeInvoke, router } from '@forge/bridge';
 import type { IssuePanelData } from '../shared/integrations';
-import { DISRUPTION_TYPE_LABELS } from '../shared/planning';
+import { DISRUPTION_TYPE_LABELS, type KpiValue } from '../shared/planning';
 import { formatKpi, formatPlantTime, kpiLabel } from '../shared/format';
 import type { IssuePanelResolvers } from '../shared/setup';
 import { AgentActivityView } from './components/disruptions/Agent';
-import { ActionsTable } from './components/disruptions/Decision';
-import { tableHead } from './components/table-head';
+import { Card, StatTile, Tiles } from './components/page';
+import { actionStatus, StatusLozenge, words, type Status } from './components/status';
+import { routePath } from './routing';
 
 const invoke = makeInvoke<IssuePanelResolvers>();
-const KPIS_SHOWN = ['LATE_ORDERS', 'TOTAL_LATENESS', 'SAFETY_BREACH_QTY', 'OPS_MOVED', 'ON_TIME_RATE'];
+
+/** The figures a planner compares first; the rest are one click away in Qorren. */
+export const PANEL_KPIS = ['LATE_ORDERS', 'TOTAL_LATENESS', 'SAFETY_BREACH_QTY'];
+
 const DECISION_WORDS = { APPROVED: 'Approved', MODIFIED: 'Approved instead of the recommendation', REJECTED: 'Recommendation rejected' } as const;
 
-const openQorren = () => {
-  void router.navigate({ target: 'module', moduleKey: 'qorren-global-page' }).catch((error: unknown) => console.error('Could not open Qorren', error));
+type Linked = Extract<IssuePanelData, { state: 'LINKED' }>;
+
+/** The disruption's status as the panel shows it: approved, waiting for a decision, or as recorded. */
+export function panelStatus(data: Linked): Status {
+  if (data.decision && data.decision.status !== 'REJECTED') return { text: 'Approved', appearance: 'success' };
+  if (data.scenario?.recommended) return { text: 'Needs decision', appearance: 'warning' };
+  return { text: words(data.disruption.status), appearance: 'neutral' };
+}
+
+const figure = (kpis: KpiValue[], name: string) => {
+  const k = kpis.find((x) => x.name === name);
+  return k ? formatKpi(k.value, k.unit) : '–';
 };
+
+const openInQorren = (disruptionId: string) => {
+  router
+    .navigate({ target: 'module', moduleKey: 'qorren-global-page', path: routePath({ page: 'disruption', disruptionId }) })
+    .catch((error: unknown) => console.error('Could not open Qorren', error));
+};
+
+const row = xcss({ paddingBlock: 'space.050' });
 
 export const Panel = () => {
   const [data, setData] = useState<IssuePanelData>();
@@ -30,7 +54,7 @@ export const Panel = () => {
       .then(setData)
       .catch((error: unknown) => {
         console.error('Could not load the Qorren panel', error);
-        setLoadError('Qorren could not load its details for this issue. Reload the page to try again.');
+        setLoadError('Qorren could not load its details for this work item. Reload the page to try again.');
       });
   }, []);
 
@@ -44,94 +68,121 @@ export const Panel = () => {
   if (!data) return <Spinner label="Loading Qorren" />;
   if (data.state === 'SETTING_UP') return <EmptyState width="narrow" header="Qorren is setting up" description="Its tables are still being created on this site. Open this panel again in a minute." />;
   if (data.state === 'NOT_LINKED') {
-    return <EmptyState width="narrow" header="Not linked to Qorren" description="This issue doesn't track a Qorren disruption or action. Qorren links the issues it creates when a planner confirms a decision's actions." />;
+    return (
+      <EmptyState
+        width="narrow"
+        header="Not linked to Qorren"
+        description="This work item doesn't track a Qorren disruption or follow-up action. Qorren links the work items it creates when a planner confirms a decision's actions."
+      />
+    );
   }
 
   const zone = data.timezone;
-  const kpis = new Map((data.scenario?.kpis ?? []).map((k) => [k.name, k]));
+  const { disruption, decision, scenario, action } = data;
+  const actions = data.role === 'DISRUPTION' ? (decision?.actions ?? []) : [];
+  const more = data.affectedTotal - data.affectedOrders.length;
+
   return (
     <Stack space="space.200">
-      <Stack space="space.050">
-        <Text size="small" weight="semibold" color="color.text.subtle">
-          What happened
-        </Text>
-        <Inline space="space.100" alignBlock="center">
-          <Heading as="h3" size="small">
-            {data.disruption.title}
-          </Heading>
-          <Lozenge>{data.disruption.status.toLowerCase()}</Lozenge>
-        </Inline>
-        <Text>{`${DISRUPTION_TYPE_LABELS[data.disruption.type]}, recorded ${formatPlantTime(data.disruption.createdAt, zone)}.${data.role === 'ACTION' && data.disruption.issueKey ? ` Tracked in ${data.disruption.issueKey}.` : ''}`}</Text>
-      </Stack>
-
-      {data.action ? (
+      <Inline space="space.100" alignBlock="start" spread="space-between">
         <Stack space="space.050">
-          <Heading as="h4" size="xsmall">
-            This action
+          <Text size="small" weight="medium" color="color.text.subtle">
+            {data.role === 'ACTION' ? 'Follow-up action of the disruption' : 'Tracks the disruption'}
+          </Text>
+          <Heading as="h3" size="small">
+            {disruption.title}
           </Heading>
-          <Text>{data.action.description}</Text>
+          <Inline space="space.100" alignBlock="center" shouldWrap>
+            <StatusLozenge status={panelStatus(data)} />
+            <Text size="small" color="color.text.subtle">
+              {`${DISRUPTION_TYPE_LABELS[disruption.type]} · recorded ${formatPlantTime(disruption.createdAt, zone)}`}
+            </Text>
+            {data.role === 'ACTION' && disruption.issueKey ? <Link href={`/browse/${disruption.issueKey}`}>{disruption.issueKey}</Link> : null}
+          </Inline>
+        </Stack>
+        <Button appearance="primary" onClick={() => openInQorren(disruption.disruptionId)}>
+          Open in Qorren
+        </Button>
+      </Inline>
+
+      {action ? (
+        <Stack space="space.050">
+          <Text size="small" weight="medium" color="color.text.subtle">
+            This action
+          </Text>
+          <Text>{action.description || action.summary}</Text>
         </Stack>
       ) : null}
 
-      {data.decision ? (
-        <SectionMessage appearance={data.decision.status === 'REJECTED' ? 'warning' : 'success'} title={`${DECISION_WORDS[data.decision.status]}: ${data.decision.scenarioName}`}>
+      {decision ? (
+        <Card tone={decision.status === 'REJECTED' ? 'warning' : 'success'}>
           <Stack space="space.050">
-            <Inline space="space.050" alignBlock="center">
-              <Text>By</Text>
-              <User accountId={data.decision.decidedBy} />
-              <Text>{`on ${formatPlantTime(data.decision.decidedAt, zone)}.`}</Text>
+            <Text weight="bold">{`${DECISION_WORDS[decision.status]}: ${decision.scenarioName}`}</Text>
+            <Inline space="space.050" alignBlock="center" shouldWrap>
+              <Text size="small">By</Text>
+              <User accountId={decision.decidedBy} />
+              <Text size="small">{`on ${formatPlantTime(decision.decidedAt, zone)}.`}</Text>
             </Inline>
-            {data.decision.rationale ? <Text>{`Reason: ${data.decision.rationale}`}</Text> : null}
+            {decision.rationale ? <Text size="small">{`Reason: ${decision.rationale}`}</Text> : null}
           </Stack>
-        </SectionMessage>
+        </Card>
       ) : (
-        <Text>No decision yet.</Text>
+        <Text color="color.text.subtle">No decision yet. The planner reviews and approves an option in Qorren.</Text>
       )}
 
-      {data.scenario ? (
-        <Stack space="space.050">
-          <Heading as="h4" size="xsmall">
-            {data.scenario.recommended ? `Recommended option: ${data.scenario.name}` : data.scenario.name}
-          </Heading>
-          {data.scenario.recommended && data.recommendation ? <Text>{data.recommendation}</Text> : null}
-          <DynamicTable
-            label="Figures"
-            head={tableHead(KPIS_SHOWN.map((k) => ({ key: k, content: kpiLabel(k) })))}
-            rows={[{ key: 'kpis', cells: KPIS_SHOWN.map((k) => ({ key: k, content: kpis.get(k) ? formatKpi(kpis.get(k)!.value, kpis.get(k)!.unit) : '' })) }]}
-          />
+      {scenario ? (
+        <Stack space="space.100">
+          <Inline space="space.100" alignBlock="center" shouldWrap>
+            <Heading as="h4" size="xsmall">
+              {scenario.name}
+            </Heading>
+            {scenario.recommended ? <Lozenge appearance="success">Recommended</Lozenge> : null}
+          </Inline>
+          {scenario.recommended && data.recommendation ? <Text size="small">{data.recommendation}</Text> : null}
+          <Tiles>
+            {PANEL_KPIS.map((k) => (
+              <StatTile key={k} label={kpiLabel(k)} value={figure(scenario.kpis, k)} hint={`Original plan: ${figure(scenario.originalKpis, k)}`} />
+            ))}
+          </Tiles>
         </Stack>
       ) : null}
 
       <Stack space="space.050">
         <Heading as="h4" size="xsmall">
-          Affected orders
+          {`Affected orders (${data.affectedTotal})`}
         </Heading>
         {data.affectedOrders.length === 0 ? (
-          <Text>None in the original plan.</Text>
+          <Text color="color.text.subtle">None in the original plan.</Text>
         ) : (
-          <DynamicTable
-            label="Affected orders"
-            rowsPerPage={10}
-            head={tableHead([{ key: 'order', content: 'Order' }, { key: 'item', content: 'Item' }, { key: 'due', content: 'Due' }, { key: 'problem', content: 'What breaks' }])}
-            rows={data.affectedOrders.map((o) => ({
-              key: o.orderNumber,
-              cells: [
-                { key: 'order', content: o.orderNumber },
-                { key: 'item', content: o.itemCode },
-                { key: 'due', content: formatPlantTime(o.due, zone) },
-                { key: 'problem', content: o.problem },
-              ],
-            }))}
-          />
+          <Stack space="space.0">
+            {data.affectedOrders.map((o) => (
+              <Box key={o.orderNumber} xcss={row}>
+                <Stack space="space.025">
+                  <Inline space="space.100" alignBlock="center" shouldWrap>
+                    <Text weight="bold">{o.orderNumber}</Text>
+                    <Text size="small" color="color.text.subtle">{`${o.itemCode} · due ${formatPlantTime(o.due, zone)}`}</Text>
+                  </Inline>
+                  <Text size="small">{o.problem}</Text>
+                </Stack>
+              </Box>
+            ))}
+            {more > 0 ? <Text size="small" color="color.text.subtlest">{`and ${more} more in Qorren`}</Text> : null}
+          </Stack>
         )}
       </Stack>
 
-      {data.role === 'DISRUPTION' && data.decision && data.decision.actions.length > 0 ? (
+      {actions.length > 0 ? (
         <Stack space="space.050">
           <Heading as="h4" size="xsmall">
             Follow-up actions
           </Heading>
-          <ActionsTable actions={data.decision.actions} />
+          {actions.map((a) => (
+            <Inline key={a.actionId} space="space.100" alignBlock="center" shouldWrap>
+              <StatusLozenge status={actionStatus(a.status)} />
+              {a.jiraIssueKey ? <Link href={`/browse/${a.jiraIssueKey}`}>{a.jiraIssueKey}</Link> : <Text size="small">Not created</Text>}
+              <Text size="small">{a.summary}</Text>
+            </Inline>
+          ))}
         </Stack>
       ) : null}
 
@@ -141,10 +192,6 @@ export const Panel = () => {
         </Heading>
         <AgentActivityView activity={data.agent} timeZone={zone} />
       </Stack>
-
-      <Inline>
-        <Button onClick={openQorren}>Open Qorren</Button>
-      </Inline>
     </Stack>
   );
 };
