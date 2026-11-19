@@ -1,7 +1,7 @@
 // One status vocabulary for every Qorren screen, so a colour means the same thing everywhere, as in Jira:
-// green for feasible, approved and done; red for infeasible, failed, high risk and rejected rows; amber for
-// what needs a decision, medium risk and warnings; blue for work in progress; grey for the rest. Purple
-// (discovery) is kept for Rovo's work only.
+// green for feasible, approved and done; red for infeasible, failed and rejected rows; amber for what needs
+// a decision and warnings; blue for work in progress; grey for the rest. Purple (discovery) is kept for
+// Rovo's work only.
 
 import React from 'react';
 import { Lozenge } from '@forge/react';
@@ -41,14 +41,6 @@ export function disruptionStatus(d: Pick<DisruptionListItem, 'state' | 'approved
 
 /** The filter on the disruptions list: every status a disruption can have. */
 export const DISRUPTION_STATUSES = ['Needs decision', 'Computing', 'Approved', 'No feasible option', 'Failed', 'Stalled', 'Not computed'] as const;
-
-/** An order's risk in the original plan. */
-export const RISK: Record<string, Status> = {
-  HIGH: { text: 'High', appearance: 'danger' },
-  MEDIUM: { text: 'Medium', appearance: 'warning' },
-  LOW: { text: 'Low', appearance: 'neutral' },
-  NONE: { text: 'None', appearance: 'success' },
-};
 
 /** A follow-up action, by its last known Jira status category. */
 export const ACTION_STATUS: Record<string, Status> = {

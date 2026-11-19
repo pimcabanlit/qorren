@@ -130,14 +130,14 @@ forge lint          # after every manifest change; needs the signed-in CLI, so C
   (the route switch), `components/Overview.tsx` (the home: five figures, what needs a decision, open follow-up actions,
   recent decisions; `planning/home.ts` reads them) and `components/PlantPages.tsx` (Production orders, Imports and
   data quality). Shared building blocks: `components/page.tsx` (page header with breadcrumbs, sections, cards, figure
-  tiles, fields, `RouteLink`), `components/status.tsx` (the one lozenge vocabulary; purple only for Rovo), `flags.ts`
+  tiles, summary boxes, `RouteLink`), `components/status.tsx` (the one lozenge vocabulary; purple only for Rovo), `flags.ts`
   (Jira's flags), and `components/table-head.tsx`, which gives every table head the same neutral band (`End` right-aligns
   a number, `WideTable` lets a table with many columns scroll sideways rather than squeeze its column names);
   `components/disruptions/` is the Disruptions page (`Disruptions.tsx` the list with its filters and the record dialog
   hook, `RecordDisruption.tsx` the "Record disruption" dialog, `DisruptionDetail.tsx` one disruption: breadcrumbs, then
-  a side menu in the style of Jira's sidebar (`SectionNav.tsx`: groups that fold under a chevron, an icon per section, count badges; it, the title and the actions stay put while the section scrolls) from the top left, with the title and actions beside it, for the case overview
-  (what happened), affected orders, options (with the recommended option's "Initial Insight" card below the table), scenario
-  analysis, similar decisions, related work, the agent's work and, last, final approval, with tooltips on the basis of risk, feasibility and ranking; `Decision.tsx`, `ActionsModal.tsx`, and `Context.tsx` for
+  a side menu in the style of Jira's sidebar (`SectionNav.tsx`: groups that fold under a chevron, an icon per section, count badges; it, the title and the actions stay put while the section scrolls) from the top left, with the title and actions beside it, for the Disruption Issue section
+  (what happened, its type, when recorded, its Jira work item: boxes like Jira's summary page, `SummaryBoxes` in `page.tsx`), affected orders, options (with the recommended option's "Initial Insight" card above the table), scenario
+  analysis, similar decisions, related work, the agent's work and, last, final approval, with tooltips on the basis of feasibility and ranking; `Decision.tsx`, `ActionsModal.tsx`, and `Context.tsx` for
   similar decisions, related work and "Ask Rovo", `Agent.tsx` for the agent's checked summary and steps, also
   on the issue panel, and `Working.tsx` with `working-text.ts` for "show the working": every figure and affected
   order opens the rows behind it, and `Timeline.tsx`: an option's name opens its schedule before and after), `components/admin/` the admin page's Get started steps (`GetStarted.tsx`), Jira and

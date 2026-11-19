@@ -93,17 +93,20 @@ The worked example in the data dictionary, step by step: purchase order line `PO
    Jira's sidebar: groups that fold under a chevron, an icon for each section and count badges. The menu, the title and the
    actions stay put while the open section scrolls (UI Kit has no sticky position and drops vh and calc(), so the menu and the
    section each get a height in pixels worked out from the screen's, and scroll on their own). Beside it sit the title, "Ask Rovo" (the primary button) and "Review and approve", and
-   below them the open section. It opens on Case overview: what happened, its type, when it was recorded and
-   its Jira work item, each under a bold label. The menu splits the rest so the planner reads one thing at a
-   time: Affected orders, Options (the original plan, unranked, and the four options in plain words with their KPIs, the best ranked first and the best
-   figure in bold; selecting an option's name draws its schedule before and after, machine by machine, one working day per tab, with
-the jobs that move, pause for a repair or go late; below the table, the recommended option as the "Initial Insight" green card with
-   four figures against the original plan; then the violations), Scenario analysis (the
+   below them the open section. It opens on Disruption Issue, under the menu group Overview: what happened,
+   its type, when it was recorded, its Jira work item and any notes, each a box with an icon on a tile, the
+   fact in bold and what it is under it, like the boxes on Jira's summary page. The menu splits the rest so
+   the planner reads one thing at a time: Affected orders (order, item, due, priority and what breaks; the
+   order number, in the link colour, opens its working), Options (first the recommended option as the
+   "Initial Insight" green card with four figures against the original plan; then the original plan,
+   unranked, and the four options in plain words with their KPIs, the best ranked first and the best figure
+   in bold; selecting an option's name draws its schedule before and after, machine by machine, one working
+   day per tab, with the jobs that move, pause for a repair or go late; then the violations), Scenario analysis (the
    what-ifs, newest first), Similar decisions (such as an earlier delay from the same supplier, with what
    was chosen and whether its follow-up actions were done), Related work (issues and pages from Teamwork
    Graph and the stored links), Agent's work (Rovo's summary in a purple card), and Final approval (a
    progress tracker: approve an option, create the Jira actions, write the decision record). Tooltips give
-   the basis of each risk label, of feasibility and of the ranking. Every figure and every affected
+   the basis of feasibility and of the ranking; an order's risk (material, capacity and delivery) is in its working. Every figure and every affected
    order can be selected to **show the working**: the stored rows it comes from, with the figure added up
    again in code and checked against the one shown ([data-dictionary.md](data-dictionary.md), Show the
    working), so a planner or a judge can check a number by hand. The planner can ask the Rovo agent
