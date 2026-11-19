@@ -1,15 +1,16 @@
-// One disruption, laid out like a Jira work item: a page header (breadcrumbs, the title, its status, kind
-// and Jira key, and the actions: Ask Rovo, Try a change, Review and approve), the details as label and
-// value, a message while the options are not ready, and the engine's answer first: the recommended (or
-// approved) option with what it changes against the original plan. Below it, a side menu keeps the rest
-// to one part at a time: Affected orders · Options · Scenario analysis · Similar decisions · Related work ·
-// Agent's work · Final approval. "Options" compares the original plan (the plan as scheduled, checked
-// against the disruption) with options A to D; "Scenario analysis" holds "Try a change" and the planner's
-// own what-ifs, newest first. The engine's validator decides feasibility; this screen only shows what it
-// found. While anything is computing the screen reads the disruption again every few seconds; a set that
-// failed or stalled can be computed again. Tooltips explain the risk levels, feasibility and the ranking;
-// the same facts are in the visible text, so nothing depends on hovering. Every figure and every affected
-// order can be selected to show the working: the stored rows it comes from (Working.tsx).
+// One disruption, laid out like a Jira work item: breadcrumbs, then a side menu from the top left with the
+// title and the actions beside it (Ask Rovo, the primary one, and Review and approve), and below them the
+// open section. The menu keeps the page to one part at a time: Case overview (what happened, its type, when it
+// was recorded and its Jira work item, each under a bold label) · Affected orders · Options · Scenario
+// analysis · Similar decisions · Related work · Agent's work · Final approval. "Options" compares the
+// original plan (the plan as scheduled, checked against the disruption) with options A to D, and below the
+// table gives the engine's answer as the "Initial Insight" card: the recommended (or approved) option with
+// what it changes against the original plan. "Scenario analysis" holds "Try a change" and the planner's own
+// what-ifs, newest first. The engine's validator decides feasibility; this screen only shows what it found.
+// While anything is computing the screen reads the disruption again every few seconds; a set that failed
+// or stalled can be computed again. Tooltips explain the risk levels, feasibility and the ranking; the same
+// facts are in the visible text, so nothing depends on hovering. Every figure and every affected order can
+// be selected to show the working: the stored rows it comes from (Working.tsx).
 
 import React, { useCallback, useEffect, useState } from 'react';
 import {
@@ -39,13 +40,12 @@ import {
 import { DISRUPTION_TYPE_LABELS, WHAT_IF_LIMITS, type AffectedOrder, type DisruptionDetail, type ScenarioCard } from '../../../shared/planning';
 import { formatKpi, formatPlantTime, kpiLabel } from '../../../shared/format';
 import { failed, invoke } from '../../invoke';
-import { Card, Fields, PageHeader } from '../page';
-import { disruptionStatus, RISK, severityStatus, StatusLozenge } from '../status';
+import { Card, Fields, PageCrumbs, PageHeader } from '../page';
+import { RISK, severityStatus, StatusLozenge } from '../status';
 import { POLL_MS, selected, StateLozenge, type Option } from './common';
 import { AgentActivitySection } from './Agent';
 import { AskRovo, RelatedWorkSection, SimilarDecisions } from './Context';
 import { DecisionSection } from './Decision';
-import { TYPE_CARDS } from './RecordDisruption';
 import { WhatIfModal } from './WhatIfModal';
 import { SectionNav, type NavGroup } from './SectionNav';
 import { FigureWorkingModal, OrderImpactModal } from './Working';
@@ -83,7 +83,7 @@ export const RISK_HINT =
   'when the order is late, medium or low when it has under 4 hours or under a day to spare.';
 
 /** The sections of one disruption, in the side menu. */
-type Section = 'AFFECTED' | 'OPTIONS' | 'SCENARIOS' | 'SIMILAR' | 'RELATED' | 'AGENT' | 'APPROVAL';
+type Section = 'OVERVIEW' | 'AFFECTED' | 'OPTIONS' | 'SCENARIOS' | 'SIMILAR' | 'RELATED' | 'AGENT' | 'APPROVAL';
 
 const isWhatIf = (s: ScenarioCard) => s.strategy === 'MANUAL';
 
@@ -109,7 +109,7 @@ export const DisruptionDetailView = ({ disruptionId }: Props) => {
   const [notice, setNotice] = useState<string>();
   const [recomputing, setRecomputing] = useState(false);
   const [whatIfOpen, setWhatIfOpen] = useState(false);
-  const [section, setSection] = useState<Section>('AFFECTED');
+  const [section, setSection] = useState<Section>('OVERVIEW');
   /** The what-if made on this screen since it opened, marked "New" until the planner leaves. */
   const [newWhatIf, setNewWhatIf] = useState<string>();
   const [working, setWorking] = useState<WorkingOpen>();
@@ -188,13 +188,42 @@ export const DisruptionDetailView = ({ disruptionId }: Props) => {
   const approved = detail.scenarios.find((s) => s.decision === 'APPROVED');
   const recommended = detail.recommendation ? detail.scenarios.find((s) => s.scenarioId === detail.recommendation!.scenarioId) : undefined;
   const original = detail.scenarios.find((s) => s.type === 'DISRUPTION');
-  const status = disruptionStatus({ state: detail.state, approved: approved?.name ?? null, recommended: recommended?.name ?? null });
   const canDecide = detail.state === 'COMPUTED' && !detail.decided && feasibleCount > 0;
 
   const sections: Array<NavGroup<Section>> = [
     {
       heading: 'What happened',
       sections: [
+        {
+          key: 'OVERVIEW',
+          label: 'Case overview',
+          content: (
+            <Panel>
+              <Stack space="space.300">
+                <Card>
+                  <Fields
+                    items={[
+                      {
+                        label: 'What happened',
+                        value: detail.effects.length > 1 ? <List type="unordered">{detail.effects.map((e) => <ListItem key={e}>{e}</ListItem>)}</List> : (detail.effects[0] ?? detail.title),
+                        wide: true,
+                      },
+                      { label: 'Type', value: DISRUPTION_TYPE_LABELS[detail.type] },
+                      { label: 'Recorded', value: formatPlantTime(detail.createdAt, zone) },
+                      { label: 'Jira work item', value: detail.jiraIssueKey ? <Text><Link href={`/browse/${detail.jiraIssueKey}`}>{detail.jiraIssueKey}</Link></Text> : 'None yet' },
+                      ...(detail.description ? [{ label: 'Notes', value: detail.description, wide: true }] : []),
+                    ]}
+                  />
+                </Card>
+                {detail.state === 'COMPUTED' && !detail.recommendation && !detail.decided ? (
+                  <SectionMessage appearance="warning" title="No feasible option">
+                    <Text>None of the options keeps to every rule. See their problems under Options, or try a change of your own under Scenario analysis.</Text>
+                  </SectionMessage>
+                ) : null}
+              </Stack>
+            </Panel>
+          ),
+        },
         {
           key: 'AFFECTED',
           label: 'Affected orders',
@@ -231,6 +260,18 @@ export const DisruptionDetailView = ({ disruptionId }: Props) => {
                   <Text size="small" color="color.text.subtle">{`${RANKING_HINT} Your what-ifs are ranked with them, under Scenario analysis. The best figure among the feasible options is in bold.`}</Text>
                   <Text size="small" color="color.text.subtle">{SHOW_FIGURE_HINT}</Text>
                 </Stack>
+                {approved ? (
+                  <Headline label="Approved" scenario={approved} original={original} note="The option the planner approved. Its follow-up actions are under Final approval." onShow={showFigure} />
+                ) : recommended && detail.recommendation ? (
+                  <Headline
+                    label="Initial Insight"
+                    scenario={recommended}
+                    original={original}
+                    note={`Ranked ${recommended.rank ?? 1} of ${feasibleCount} feasible option${feasibleCount === 1 ? '' : 's'} by Qorren's engine, and checked by its validator.`}
+                    description={detail.recommendation.description}
+                    onShow={showFigure}
+                  />
+                ) : null}
                 <Violations scenarios={options} />
               </Stack>
             </Panel>
@@ -305,50 +346,17 @@ export const DisruptionDetailView = ({ disruptionId }: Props) => {
     },
   ];
 
-  return (
-    <Stack space="space.300">
+  const header = (
+    <Stack space="space.200">
       <PageHeader
-        breadcrumbs={crumbs}
         title={detail.title}
-        meta={
-          <>
-            <StatusLozenge status={status} />
-            <Lozenge>{TYPE_CARDS[detail.type].name}</Lozenge>
-            {detail.jiraIssueKey ? <Link href={`/browse/${detail.jiraIssueKey}`}>{detail.jiraIssueKey}</Link> : null}
-            <Text size="small" color="color.text.subtle">{`Recorded ${formatPlantTime(detail.createdAt, zone)}`}</Text>
-          </>
-        }
         actions={
           <>
             <AskRovo disruptionId={detail.disruptionId} title={detail.title} />
-            <Button isDisabled={!canTry} onClick={() => setWhatIfOpen(true)}>
-              Try a change
-            </Button>
-            {canDecide ? (
-              <Button appearance="primary" onClick={() => setSection('APPROVAL')}>
-                Review and approve
-              </Button>
-            ) : null}
+            {canDecide ? <Button onClick={() => setSection('APPROVAL')}>Review and approve</Button> : null}
           </>
         }
       />
-
-      <Card>
-        <Fields
-          items={[
-            {
-              label: 'What happened',
-              value: detail.effects.length > 1 ? <List type="unordered">{detail.effects.map((e) => <ListItem key={e}>{e}</ListItem>)}</List> : (detail.effects[0] ?? detail.title),
-              wide: true,
-            },
-            { label: 'Type', value: DISRUPTION_TYPE_LABELS[detail.type] },
-            { label: 'Recorded', value: formatPlantTime(detail.createdAt, zone) },
-            { label: 'Jira work item', value: detail.jiraIssueKey ? <Link href={`/browse/${detail.jiraIssueKey}`}>{detail.jiraIssueKey}</Link> : 'None yet' },
-            ...(detail.description ? [{ label: 'Notes', value: detail.description, wide: true }] : []),
-          ]}
-        />
-      </Card>
-
       {detail.state === 'COMPUTING' ? (
         <SectionMessage appearance="information" title="Working out the options">
           <Text>Qorren is checking the original plan against the disruption and scheduling four ways to recover, then checking each one. This page updates by itself.</Text>
@@ -371,26 +379,13 @@ export const DisruptionDetailView = ({ disruptionId }: Props) => {
         </SectionMessage>
       ) : null}
       {notice ? <Text>{notice}</Text> : null}
+    </Stack>
+  );
 
-      {approved ? (
-        <Headline label="Approved" scenario={approved} original={original} note="The option the planner approved. Its follow-up actions are under Final approval." onShow={showFigure} />
-      ) : recommended && detail.recommendation ? (
-        <Headline
-          label="Recommended"
-          scenario={recommended}
-          original={original}
-          note={`Ranked ${recommended.rank ?? 1} of ${feasibleCount} feasible option${feasibleCount === 1 ? '' : 's'} by Qorren's engine, and checked by its validator.`}
-          description={detail.recommendation.description}
-          onShow={showFigure}
-        />
-      ) : null}
-      {detail.state === 'COMPUTED' && !detail.recommendation && !detail.decided ? (
-        <SectionMessage appearance="warning" title="No feasible option">
-          <Text>None of the options keeps to every rule. See their problems under Options, or try a change of your own under Scenario analysis.</Text>
-        </SectionMessage>
-      ) : null}
-
-      <SectionNav groups={sections} selected={section} onSelect={setSection} />
+  return (
+    <Stack space="space.300">
+      <PageCrumbs items={crumbs} />
+      <SectionNav groups={sections} selected={section} onSelect={setSection} header={header} />
 
       <ModalTransition>
         {whatIfOpen ? (
@@ -428,7 +423,7 @@ const figureTile = xcss({
 const tileBox = xcss({ flexGrow: 1, minWidth: '150px' });
 
 interface HeadlineProps {
-  label: 'Recommended' | 'Approved';
+  label: 'Initial Insight' | 'Approved';
   scenario: ScenarioCard;
   original: ScenarioCard | undefined;
   note: string;

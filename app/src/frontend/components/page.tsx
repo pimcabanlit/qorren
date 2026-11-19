@@ -43,7 +43,8 @@ interface PageHeaderProps {
   description?: string;
 }
 
-const Crumbs = ({ items }: { items: Crumb[] }) => {
+/** The breadcrumbs alone, for a page that puts its header somewhere other than the top (a disruption). */
+export const PageCrumbs = ({ items }: { items: Crumb[] }) => {
   const href = useHref();
   return (
     <Breadcrumbs>
@@ -56,7 +57,7 @@ const Crumbs = ({ items }: { items: Crumb[] }) => {
 
 export const PageHeader = ({ title, breadcrumbs, meta, actions, description }: PageHeaderProps) => (
   <Stack space="space.150">
-    {breadcrumbs ? <Crumbs items={breadcrumbs} /> : null}
+    {breadcrumbs ? <PageCrumbs items={breadcrumbs} /> : null}
     <Inline space="space.200" rowSpace="space.150" alignBlock="start" spread="space-between" shouldWrap>
       <Stack space="space.100">
         <Heading as="h1" size="large">
@@ -150,17 +151,21 @@ const wideField = xcss({ width: '100%' });
 
 /**
  * Label and value pairs, like a Jira work item's fields: short ones side by side in even columns, a wide
- * one (a sentence or a list) on a row of its own.
+ * one (a sentence or a list) on a row of its own. Each label sits close above its value, in bold and a size
+ * larger, and the pairs keep more space between them than within, so each reads as one group.
  */
 export const Fields = ({ items }: { items: Array<{ label: string; value: React.ReactNode; wide?: boolean }> }) => (
-  <Inline space="space.300" rowSpace="space.200" shouldWrap>
+  <Inline space="space.400" rowSpace="space.300" shouldWrap>
     {items.map((f) => (
       <Box key={f.label} xcss={f.wide ? wideField : field}>
         <Stack space="space.050">
-          <Text size="small" weight="medium" color="color.text.subtle">
-            {f.label}
-          </Text>
-          {typeof f.value === 'string' ? <Text>{f.value}</Text> : f.value}
+          {/* Each in its own Box: Jira's page styles put a 12px margin on a paragraph that follows another. */}
+          <Box>
+            <Text size="large" weight="bold">
+              {f.label}
+            </Text>
+          </Box>
+          <Box>{typeof f.value === 'string' ? <Text>{f.value}</Text> : f.value}</Box>
         </Stack>
       </Box>
     ))}

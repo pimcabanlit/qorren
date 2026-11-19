@@ -218,5 +218,9 @@ export const AskRovo = ({ disruptionId, title }: { disruptionId: string; title: 
     rovo
       .open({ type: 'forge', agentKey: AGENT.key, agentName: AGENT.name, prompt: `Investigate the disruption "${title}" (Qorren disruption ${disruptionId}): which orders are affected and what are our options?` })
       .catch((e: unknown) => console.error('Could not open Rovo', e));
-  return <Button onClick={open}>Ask Rovo</Button>;
+  return (
+    <Button appearance="primary" onClick={open}>
+      Ask Rovo
+    </Button>
+  );
 };
