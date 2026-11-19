@@ -539,6 +539,11 @@ describe('the Disruptions page', () => {
     expect(button(renderer, 'Review and approve')).toBeDefined();
     await openSection('Affected orders');
     expect(hasOptionsTable()).toBe(true);
+    // Each drawn section is its own scroll area, so one opens at its top whatever was scrolled before;
+    // the hidden ones keep their place.
+    const nav = renderer.root.find((n) => n.props.groups !== undefined && n.props.onSelect !== undefined);
+    const areas = nav.findAll((n) => is(n, 'Box') && n.props.xcss && (n.props.xcss.overflowY === 'auto' || n.props.xcss.display === 'none') && n.props.xcss.width === undefined && n.props.xcss.flexGrow === undefined);
+    expect(areas.map((n) => (n.props.xcss.display === 'none' ? 'hidden' : 'scrolls'))).toEqual(['hidden', 'scrolls', 'hidden']);
 
     await act(async () => button(renderer, 'Hide menu').props.onClick());
     expect(menuRows()).toHaveLength(0);

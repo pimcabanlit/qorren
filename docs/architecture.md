@@ -91,8 +91,8 @@ The worked example in the data dictionary, step by step: purchase order line `PO
    alternatives ranked. Rows are written in multi-row inserts; the run is marked `COMPLETED` last.
 6. **Compared.** The disruption page has its side menu at the top left, under the breadcrumbs, styled like
    Jira's sidebar: groups that fold under a chevron, an icon for each section and count badges. The menu, the title and the
-   actions stay put while the open section scrolls (UI Kit has no sticky position and drops vh and calc(), so the menu and the
-   section each get a height in pixels worked out from the screen's, and scroll on their own). Beside it sit the title, "Ask Rovo" (the primary button) and "Review and approve", and
+   actions stay put while the open section scrolls (UI Kit has no sticky position and drops vh and calc(), so the menu and each
+   section get a height in pixels worked out from the screen's, and scroll on their own: a section opens at its top). Beside it sit the title, "Ask Rovo" (the primary button) and "Review and approve", and
    below them the open section. The menu has four groups: Overview (Disruption Issue, Affected orders),
    Analyze (Scenario Analysis, Custom Scenario), Knowledge (Similar Cases, Related work, Agent's work) and
    Decide (Final approval). It opens on Disruption Issue: what happened, its type, when it was recorded,

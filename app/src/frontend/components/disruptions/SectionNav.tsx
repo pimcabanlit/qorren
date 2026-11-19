@@ -7,7 +7,8 @@
 // for an app's routed pages, so this is built from Pressable rows. A section is drawn once it has been
 // opened and is then only hidden, so it keeps its state and doesn't load again, as it did under Tabs.
 // The menu, the title and the actions stay put while the section scrolls: UI Kit allows no sticky
-// position, so the menu and the section each get a height (pinnedHeight) and scroll on their own.
+// position, so the menu and each section get a height (pinnedHeight) and scroll on their own. A section
+// opens at its top, and keeps where it was scrolled to when the planner comes back to it.
 
 import React, { useState } from 'react';
 import { Badge, Box, Button, Icon, Inline, Pressable, Stack, Text, xcss } from '@forge/react';
@@ -112,15 +113,14 @@ export function SectionNav<K extends string>({ groups, selected, onSelect, heade
     <Box xcss={open ? pinnedBody(height) : body}>
       <Stack space="space.200">
         {header ?? null}
-        <Box xcss={open && header ? pinned(height - HEADER) : undefined}>
-          {sections
-            .filter((s) => s.key === selected || visited.has(s.key))
-            .map((s) => (
-              <Box key={s.key} xcss={s.key === selected ? undefined : hidden}>
-                {s.content}
-              </Box>
-            ))}
-        </Box>
+        {/* Each section scrolls on its own, so one opens at its top and keeps its place when the planner comes back. */}
+        {sections
+          .filter((s) => s.key === selected || visited.has(s.key))
+          .map((s) => (
+            <Box key={s.key} xcss={s.key !== selected ? hidden : open && header ? pinned(height - HEADER) : undefined}>
+              {s.content}
+            </Box>
+          ))}
       </Stack>
     </Box>
   );
