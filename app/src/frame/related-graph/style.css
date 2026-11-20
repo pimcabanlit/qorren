@@ -1,0 +1,216 @@
+/*
+ * The Related work diagram (build plan, Phase 4.1). Colours are Atlassian design tokens, which
+ * view.theme.enable() fills in for the user's light or dark theme; the value after each token is the
+ * light theme's, used only if the tokens didn't load. No fonts or images are fetched.
+ */
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--ds-text, #292a2e);
+  font-family: var(--ds-font-family-body, ui-sans-serif, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif);
+  font-size: 14px;
+}
+
+.graph {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Wide enough to read; a narrow window scrolls sideways instead of shrinking the text. */
+.scroller {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 4px;
+}
+
+.diagram {
+  display: block;
+  width: 100%;
+  /* Never below about four fifths of its own size, so the text stays readable. */
+  min-width: 880px;
+  height: auto;
+}
+
+/* Lines. Solid: Teamwork Graph returned the link. Dashed: Qorren's own records and Jira. */
+.edge {
+  fill: none;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.edge.source-graph {
+  stroke: var(--ds-border-brand, #1868db);
+}
+
+.edge.source-qorren {
+  stroke: var(--ds-border-bold, #7d818a);
+  stroke-dasharray: 5 4;
+}
+
+.arrow {
+  fill: var(--ds-border-bold, #7d818a);
+}
+
+.edge-label rect {
+  fill: var(--ds-surface, #ffffff);
+  stroke: var(--ds-border, #0b120e24);
+}
+
+.edge-label text {
+  fill: var(--ds-text-subtle, #505258);
+  font-size: 11px;
+}
+
+/* Boxes. */
+.node .box {
+  fill: var(--ds-surface-raised, #ffffff);
+  stroke: var(--ds-border, #0b120e24);
+  stroke-width: 1;
+}
+
+.node .title {
+  fill: var(--ds-text, #292a2e);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.node .detail {
+  fill: var(--ds-text-subtle, #505258);
+  font-size: 12px;
+}
+
+.node .icon-bg {
+  fill: var(--ds-background-neutral, #0515240f);
+}
+
+.node .icon-glyph {
+  fill: none;
+  stroke: var(--ds-icon, #292a2e);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* One colour per kind of box, on its icon only, so the text keeps its contrast. */
+.kind-purchase-order-line .icon-bg { fill: var(--ds-background-accent-orange-subtlest, #fff5db); }
+.kind-purchase-order-line .icon-glyph { stroke: var(--ds-icon-accent-orange, #e06c00); }
+.kind-item .icon-bg { fill: var(--ds-background-accent-teal-subtlest, #e7f9ff); }
+.kind-item .icon-glyph { stroke: var(--ds-icon-accent-teal, #2898bd); }
+.kind-machine .icon-bg { fill: var(--ds-background-accent-red-subtlest, #ffeceb); }
+.kind-machine .icon-glyph { stroke: var(--ds-icon-accent-red, #e2483d); }
+.kind-order .icon-bg { fill: var(--ds-background-accent-green-subtlest, #dcfff1); }
+.kind-order .icon-glyph { stroke: var(--ds-icon-accent-green, #22a06b); }
+.kind-policy .icon-bg,
+.kind-page .icon-bg { fill: var(--ds-background-accent-blue-subtlest, #e9f2fe); }
+.kind-policy .icon-glyph,
+.kind-page .icon-glyph { stroke: var(--ds-icon-accent-blue, #357de8); }
+.kind-issue .icon-bg { fill: var(--ds-background-accent-blue-subtlest, #e9f2fe); }
+.kind-issue .icon-glyph { stroke: var(--ds-icon-brand, #1868db); }
+.kind-decision .icon-bg { fill: var(--ds-background-accent-green-subtlest, #dcfff1); }
+.kind-decision .icon-glyph { stroke: var(--ds-icon-success, #6a9a23); }
+
+/* The disruption: the one bold box. */
+.kind-disruption .box {
+  fill: var(--ds-background-brand-bold, #1868db);
+  stroke: none;
+}
+.kind-disruption .title,
+.kind-disruption .detail {
+  fill: var(--ds-text-inverse, #ffffff);
+}
+.kind-disruption .icon-bg {
+  fill: var(--ds-background-inverse-subtle, #00000029);
+}
+.kind-disruption .icon-glyph {
+  stroke: var(--ds-icon-inverse, #ffffff);
+}
+
+/* A warning such as "At risk", in the corner of a box. */
+.badge rect {
+  fill: var(--ds-background-danger, #ffeceb);
+}
+.badge text {
+  fill: var(--ds-text-danger, #ae2e24);
+  font-size: 10.5px;
+  font-weight: 650;
+}
+
+/* People: a pill with their initials. */
+.kind-person .box {
+  fill: var(--ds-surface-raised, #ffffff);
+}
+.kind-person .avatar {
+  fill: var(--ds-background-accent-purple-subtler, #d8a0f7);
+}
+.kind-person .avatar-text {
+  fill: var(--ds-text-accent-purple-bolder, #48245d);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.kind-more .box {
+  fill: var(--ds-background-neutral-subtle, transparent);
+  stroke-dasharray: 3 3;
+}
+
+/* A step that hasn't happened yet. */
+.state-pending .box {
+  fill: var(--ds-background-neutral-subtle, transparent);
+  stroke-dasharray: 4 3;
+}
+.state-pending .title,
+.state-pending .detail {
+  fill: var(--ds-text-subtlest, #6b6e76);
+}
+.state-pending .icon {
+  opacity: 0.6;
+}
+
+/* A box that opens something: a hand, a hover shade and a visible focus ring. */
+.is-link {
+  cursor: pointer;
+  outline: none;
+}
+.is-link:hover .box {
+  stroke: var(--ds-border-bold, #7d818a);
+}
+.kind-disruption.is-link:hover .box {
+  fill: var(--ds-background-brand-bold-hovered, #1558bc);
+}
+.focus-ring {
+  fill: none;
+  stroke: var(--ds-border-focused, #4688ec);
+  stroke-width: 2;
+  opacity: 0;
+}
+.is-link:focus-visible .focus-ring {
+  opacity: 1;
+}
+
+/* The legend, under the diagram. */
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  color: var(--ds-text-subtle, #505258);
+  font-size: 12px;
+}
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.legend-hint {
+  color: var(--ds-text-subtlest, #6b6e76);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .is-link .box {
+    transition: stroke 120ms ease;
+  }
+}

@@ -11,7 +11,7 @@ const confirmActions = vi.fn();
 const runJiraSetup = vi.fn();
 const hasScopes = vi.fn();
 const isJiraAdmin = vi.fn();
-const readRelatedWork = vi.fn();
+const readRelatedGraph = vi.fn();
 const startRun = vi.fn();
 const askCase = vi.fn();
 const scoreAnswer = vi.fn();
@@ -20,7 +20,7 @@ vi.mock('../src/setup/record', () => ({ readSetupRecord }));
 vi.mock('../src/db/migrate', () => ({ LATEST_MIGRATION: 'v069', listExistingTables: vi.fn() }));
 vi.mock('../src/planning/issue-panel', () => ({ readIssuePanel }));
 vi.mock('../src/rovo/test-runs', () => ({ startRun, askCase, scoreAnswer, readTestState, kvsRuns: {} }));
-vi.mock('../src/graph/related', async (original) => ({ ...(await original<typeof import('../src/graph/related')>()), readRelatedWork }));
+vi.mock('../src/graph/related-graph', async (original) => ({ ...(await original<typeof import('../src/graph/related-graph')>()), readRelatedGraph }));
 vi.mock('../src/planning/decisions', async (original) => ({ ...(await original<typeof import('../src/planning/decisions')>()), decide }));
 vi.mock('../src/planning/confirm-actions', async (original) => ({ ...(await original<typeof import('../src/planning/confirm-actions')>()), confirmActions }));
 vi.mock('../src/jira/setup', async (original) => ({ ...(await original<typeof import('../src/jira/setup')>()), runJiraSetup }));
@@ -36,7 +36,7 @@ describe('Phase 4 resolvers', () => {
     readSetupRecord.mockResolvedValue({ schemaVersion: 'v069' });
     hasScopes.mockReturnValue(true);
     isJiraAdmin.mockResolvedValue(true);
-    for (const f of [readIssuePanel, decide, confirmActions, runJiraSetup, readRelatedWork, startRun, askCase, scoreAnswer, readTestState]) f.mockReset();
+    for (const f of [readIssuePanel, decide, confirmActions, runJiraSetup, readRelatedGraph, startRun, askCase, scoreAnswer, readTestState]) f.mockReset();
   });
 
   it('reads the issue from the panel context, not the payload', async () => {
@@ -86,15 +86,18 @@ describe('Phase 4 resolvers', () => {
     expect(runJiraSetup).toHaveBeenCalledWith(expect.anything(), expect.anything(), { projectKey: 'QRN', projectName: 'Qorren' }, 'acc-1', expect.any(Date));
   });
 
-  it('reads related work with the cloud ID from the context, not the payload, and not before Jira access is granted', async () => {
-    readRelatedWork.mockResolvedValue({ source: 'STORED', message: null, items: [] });
-    await globalPageHandler({ call: { functionKey: 'getRelatedWork', payload: { disruptionId: 'd-1', cloudId: 'evil' } }, context: { cloudId: 'cloud-1' } }, runtime);
-    expect(readRelatedWork).toHaveBeenCalledWith(expect.any(Function), expect.anything(), expect.any(Function), 'd-1', expect.objectContaining({ cloudId: 'cloud-1' }));
-    readRelatedWork.mockClear();
+  it('reads related work with the cloud ID and account from the context, not the payload, and not before Jira access is granted', async () => {
+    readRelatedGraph.mockResolvedValue({ work: { source: 'STORED', message: null, items: [] }, graph: { nodes: [], edges: [], graphRead: false } });
+    await globalPageHandler(
+      { call: { functionKey: 'getRelatedWork', payload: { disruptionId: 'd-1', cloudId: 'evil', viewerAccountId: 'spoofed' } }, context: { cloudId: 'cloud-1', accountId: 'acc-1' } },
+      runtime,
+    );
+    expect(readRelatedGraph).toHaveBeenCalledWith(expect.any(Function), expect.anything(), expect.any(Function), 'd-1', expect.objectContaining({ cloudId: 'cloud-1', viewerAccountId: 'acc-1' }));
+    readRelatedGraph.mockClear();
     hasScopes.mockReturnValue(false);
     const out = await globalPageHandler({ call: { functionKey: 'getRelatedWork', payload: { disruptionId: 'd-1' } }, context: {} }, runtime);
-    expect(out).toMatchObject({ source: 'STORED', items: [] });
-    expect(readRelatedWork).not.toHaveBeenCalled();
+    expect(out).toMatchObject({ work: { source: 'STORED', items: [] }, graph: { nodes: [], edges: [] } });
+    expect(readRelatedGraph).not.toHaveBeenCalled();
   });
 
   it("keeps the agent test set to Jira admins, reads included, and asks as the account in the context", async () => {

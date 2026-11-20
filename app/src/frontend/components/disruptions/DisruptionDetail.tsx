@@ -46,6 +46,7 @@ import { severityStatus, StatusLozenge } from '../status';
 import { POLL_MS, selected, StateLozenge, type Option } from './common';
 import { AgentActivitySection } from './Agent';
 import { AskRovo, RelatedWorkSection, SimilarDecisions } from './Context';
+import type { InsideTarget } from './RelatedGraph';
 import { DecisionSection } from './Decision';
 import { WhatIfModal } from './WhatIfModal';
 import { DecisionSteps } from './Steps';
@@ -95,6 +96,13 @@ export const DisruptionDetailView = ({ disruptionId }: Props) => {
   const [working, setWorking] = useState<WorkingOpen>();
   const showFigure: ShowFigure = (scenarioId, kpi) => setWorking({ kind: 'FIGURE', scenarioId, kpi });
   const showTimeline: ShowTimeline = (scenarioId) => setWorking({ kind: 'TIMELINE', scenarioId });
+  // A box of the Related work diagram that leads inside this disruption: an order's working, an option's
+  // schedule before and after, or one of the disruption's sections.
+  const openInside = (target: InsideTarget) => {
+    if (target.type === 'ORDER') setWorking({ kind: 'ORDER', orderId: target.orderId, orderNumber: target.orderNumber });
+    else if (target.type === 'TIMELINE') setWorking({ kind: 'TIMELINE', scenarioId: target.scenarioId });
+    else setSection(target.section);
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -332,7 +340,7 @@ export const DisruptionDetailView = ({ disruptionId }: Props) => {
           label: 'Related work',
           content: (
             <Panel>
-              <RelatedWorkSection disruptionId={disruptionId} />
+              <RelatedWorkSection disruptionId={disruptionId} onInside={openInside} />
             </Panel>
           ),
         },

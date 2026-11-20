@@ -36,6 +36,9 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+      # The Related work diagram's Frame is committed built (static/related-graph): rebuild it and fail
+      # if the committed files differ from the source.
+      - run: npm run build:frame:check
 
   integration:
     # The import and scenario-run tests against a real TiDB, the engine behind Forge SQL. A throwaway

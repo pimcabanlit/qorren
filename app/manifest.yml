@@ -319,6 +319,11 @@ resources:
     path: src/frontend/issue-panel.tsx
   - key: agent-prompt
     path: src/rovo/prompt
+  # The Related work diagram (build plan, Phase 4.1): a static page shown in a UI Kit Frame on the
+  # disruption's Related work section. Built from src/frame/related-graph by `npm run build:frame`; the
+  # built files are committed. It loads nothing from outside the app, so no permission is added.
+  - key: related-graph
+    path: static/related-graph
 permissions:
   scopes:
     # Forge KVS, for the setup record (src/setup/record.ts) and, later, app settings.

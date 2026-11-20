@@ -24,7 +24,7 @@ import stepApprove from '../src/frontend/assets/step-approve.svg';
 const UI_KIT = [
   'Badge', 'Bleed', 'Box', 'Breadcrumbs', 'Image', 'BreadcrumbsItem', 'Button', 'Pressable', 'ButtonGroup', 'Checkbox', 'DatePicker', 'ErrorMessage', 'Heading', 'HelperMessage', 'Inline', 'Label', 'List',
   'Link', 'ListItem', 'LoadingButton', 'Lozenge', 'Modal', 'ModalBody', 'ModalFooter', 'ModalHeader', 'ModalTitle', 'ModalTransition', 'ProgressBar', 'ProgressTracker', 'Radio', 'RadioGroup', 'Select',
-  'Spinner', 'Stack', 'Tab', 'TabList', 'TabPanel', 'Tabs', 'Text', 'TextArea', 'Textfield', 'TimePicker', 'Tooltip', 'Icon', 'User', 'UserPicker',
+  'Spinner', 'Stack', 'Tab', 'TabList', 'TabPanel', 'Tabs', 'Text', 'TextArea', 'Textfield', 'TimePicker', 'Tooltip', 'Icon', 'User', 'UserPicker', 'Frame',
 ];
 vi.mock('@forge/react', () => {
   const stub = (name: string) => {
@@ -56,7 +56,15 @@ vi.mock('@forge/bridge', () => ({
     if (!handler) throw new Error(`no fixture for ${name}`);
     return handler(payload as never);
   },
-  router: { navigate: async (to: unknown) => void navigated.push(to) },
+  router: { navigate: async (to: unknown) => void navigated.push(to), open: async (to: unknown) => void openedTabs.push(to) },
+  // The Events API between the Related work section and its Frame: what the section emits, and its listeners.
+  events: {
+    emit: async (name: string, payload: unknown) => void emitted.push({ name, payload }),
+    on: async (name: string, callback: (payload: unknown) => void) => {
+      listeners.set(name, callback);
+      return { unsubscribe: () => listeners.delete(name) };
+    },
+  },
   // No view.createHistory here, so the router keeps routes in memory.
   view: {},
   showFlag: (options: { title: string; description?: string }) => {
@@ -68,6 +76,9 @@ vi.mock('@forge/bridge', () => ({
 let rovoEnabled = false;
 const rovoOpened: unknown[] = [];
 const navigated: unknown[] = [];
+const openedTabs: unknown[] = [];
+const emitted: Array<{ name: string; payload: unknown }> = [];
+const listeners = new Map<string, (payload: unknown) => void>();
 const flags: string[] = [];
 const flagDescriptions: string[] = [];
 
@@ -219,12 +230,18 @@ beforeEach(() => {
     createWhatIf: () => ({ ok: true, id: 's-w1' }),
     recomputeDisruption: () => ({ ok: true, id: 'd-new' }),
     getSimilarDecisions: () => [],
-    getRelatedWork: () => ({ source: 'STORED', message: "Teamwork Graph isn't set up for Qorren yet, so these are only the links Qorren keeps itself.", items: [] }),
+    getRelatedWork: () => ({
+      work: { source: 'STORED', message: "Teamwork Graph isn't set up for Qorren yet, so these are only the links Qorren keeps itself.", items: [] },
+      graph: { nodes: [], edges: [], graphRead: false },
+    }),
     getAgentActivity: () => ({ summary: null, steps: [] }),
     getHome: () => HOME,
   };
   rovoEnabled = false;
   rovoOpened.length = 0;
+  emitted.length = 0;
+  listeners.clear();
+  openedTabs.length = 0;
 });
 afterEach(() => {
   act(() => renderer?.unmount());
@@ -1021,12 +1038,15 @@ describe('what surrounds a disruption: similar decisions, related work and Rovo'
 
   it('lists related issues and pages from Teamwork Graph', async () => {
     handlers.getRelatedWork = () => ({
-      source: 'GRAPH',
-      message: null,
-      items: [
-        { kind: 'ISSUE', id: 'QRN-1', title: 'POL-3001 late', href: '/browse/QRN-1', via: 'Qorren disruption issue' },
-        { kind: 'PAGE', id: '777', title: 'Supplier SUP-CAST', href: 'https://x.atlassian.net/wiki/p/777', via: 'Teamwork Graph, linked to QRN-1' },
-      ],
+      work: {
+        source: 'GRAPH',
+        message: null,
+        items: [
+          { kind: 'ISSUE', id: 'QRN-1', title: 'POL-3001 late', href: '/browse/QRN-1', via: 'Qorren disruption issue' },
+          { kind: 'PAGE', id: '777', title: 'Supplier SUP-CAST', href: 'https://x.atlassian.net/wiki/p/777', via: 'Teamwork Graph, linked to QRN-1' },
+        ],
+      },
+      graph: { nodes: [], edges: [], graphRead: true },
     });
     await open(COMPUTED);
     const text = all(renderer);
@@ -1034,6 +1054,63 @@ describe('what surrounds a disruption: similar decisions, related work and Rovo'
     expect(text).toContain('QRN-1: POL-3001 late');
     expect(text).toContain('Supplier SUP-CAST');
     expect(text).toContain('Teamwork Graph, linked to QRN-1');
+  });
+
+  it('draws related work as a diagram in a Frame, answers only its Frame, and opens what a box leads to', async () => {
+    const node = (id: string, kind: string, lane: string, title: string, target: unknown, group = 0, row = 0) => ({ id, kind, lane, title, detail: '', state: 'DONE', target, group, row });
+    const graph = {
+      nodes: [
+        node('disruption', 'DISRUPTION', 'CENTER', 'QRN-1', { type: 'ISSUE', key: 'QRN-1', href: '/browse/QRN-1' }),
+        node('decision', 'DECISION', 'CENTER', 'Decision', { type: 'SECTION', section: 'APPROVAL' }, 0, 1),
+        node('order:mo-1002', 'ORDER', 'ORDERS', 'MO-1002', { type: 'ORDER', orderId: 'mo-1002', orderNumber: 'MO-1002' }),
+        node('g0:machine:eq-2', 'MACHINE', 'PLANT', 'ASM-02', { type: 'TIMELINE', scenarioId: 's0' }, 0, 2),
+        node('g0:policy:9002', 'POLICY', 'PLANT', 'Changeover rules', { type: 'PAGE', pageId: '9002', href: '/wiki/pages/viewpage.action?pageId=9002' }),
+      ],
+      edges: [{ from: 'disruption', to: 'decision', label: 'Decided', source: 'QORREN' }],
+      graphRead: false,
+    };
+    handlers.getRelatedWork = () => ({ work: { source: 'STORED', message: null, items: [{ kind: 'ISSUE', id: 'QRN-1', title: 'ASM-02 down', href: '/browse/QRN-1', via: 'Qorren disruption issue' }] }, graph });
+    handlers.getOrderImpact = () => null;
+    handlers.getOptionTimeline = () => null;
+    await open(COMPUTED);
+    await openSection('Related work');
+    expect(renderer.root.find((n) => is(n, 'Frame')).props.resource).toBe('related-graph');
+    // The list stays, as the text alternative and the fallback.
+    expect(all(renderer)).toContain('QRN-1: ASM-02 down');
+    // Nothing is sent until the Frame says it is ready, and then only to that Frame.
+    expect(emitted).toEqual([]);
+    const nonce = 'f0e1d2c3-b4a5-4697-8879-6a5b4c3d2e1f';
+    await act(async () => listeners.get('qorren.related-graph.ready')!({ nonce }));
+    await act(async () => listeners.get('qorren.related-graph.ready')!({ nonce: '<not a nonce>' }));
+    expect(emitted).toHaveLength(1);
+    const sent = emitted[0].payload as { nonce: string; token: string; graph: unknown };
+    expect(emitted[0].name).toBe('qorren.related-graph.graph');
+    expect(sent.nonce).toBe(nonce);
+    expect(sent.graph).toEqual(graph);
+    const select = (target: unknown, token = sent.token) => act(async () => listeners.get('qorren.related-graph.open')!({ token, target }));
+
+    // Another token, or a link off the site: nothing opens.
+    await select({ type: 'ISSUE', key: 'QRN-1', href: '/browse/QRN-1' }, 'someone-elses-token');
+    await select({ type: 'PAGE', pageId: '1', href: 'https://evil.example/x' });
+    expect([navigated.length, openedTabs.length]).toEqual([0, 0]);
+
+    await select({ type: 'ISSUE', key: 'QRN-1', href: '/browse/QRN-1' });
+    expect(navigated).toEqual(['/browse/QRN-1']);
+    await select({ type: 'PAGE', pageId: '9002', href: '/wiki/pages/viewpage.action?pageId=9002' });
+    expect(openedTabs).toEqual(['/wiki/pages/viewpage.action?pageId=9002']);
+    await select({ type: 'ORDER', orderId: 'mo-1002', orderNumber: 'MO-1002' });
+    expect(calls.find((c) => c.name === 'getOrderImpact')?.payload).toEqual({ disruptionId: 'd-old', orderId: 'mo-1002' });
+    await select({ type: 'TIMELINE', scenarioId: 's0' });
+    expect(calls.find((c) => c.name === 'getOptionTimeline')?.payload).toEqual({ scenarioId: 's0' });
+    await select({ type: 'SECTION', section: 'APPROVAL' });
+    await flush();
+    expect(openedSection()).toBe('Final approval');
+  });
+
+  it('shows no diagram when there is nothing to draw', async () => {
+    await open(COMPUTED);
+    expect(renderer.root.findAll((n) => is(n, 'Frame'))).toHaveLength(0);
+    expect(all(renderer)).toContain("Teamwork Graph isn't set up for Qorren yet");
   });
 
   it('offers "Ask Rovo" only when Rovo is on, and opens the Qorren planner without sending a question', async () => {

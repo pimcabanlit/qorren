@@ -265,6 +265,13 @@ not its unrelated sections). Choices made while building:
 
 ### Phase 4.1: Related work as a graph (from Fri Nov 20, before the Dec 14 feature freeze)
 
+**Tasks 1 to 3 (Nov 20): built and tested, not yet deployed.** The graph's data, layout and drawing have
+unit tests for every effect type, and an integration test on TiDB reads the diagram for a late delivery,
+two machines down, a quality hold and a priority change on the sample plant, then after a decision with
+action issues and an assignee. The Frame passes `forge lint` with the scopes and permissions unchanged,
+and CI rebuilds it. Still to do on the demo site: the deploy, the clicks, both themes, and the 1280px
+screenshots of task 2.
+
 Pim's request (Nov 20): show Related work as a diagram, in the style of the Teamwork Graph sketch, with
 every box clickable and leading to its source. It strengthens the Teamwork Graph bonus prize and shows it
 in a few seconds of video. It is a sub-phase of Phase 4 task 6, and it changes how Related work looks,
@@ -292,12 +299,15 @@ Decisions made before building:
 - **Fixed lanes:** plant data on the left, the disruption in the centre, Jira on the right, the decision
   below. Each lane shows at most three boxes and "+N more". Before a decision, the decision record and
   action boxes show faded as "not yet".
-- **People, not teams.** Qorren stores an account for each action, so assignees show a name and photo
-  read from the Jira data Qorren already reads; anything an existing scope can't give gets a plain label
-  ("Planner").
+- **People, not teams.** Assignees show their name and initials, read with the issues Qorren already
+  reads (the `assignee` field, under `read:jira-work`). No photo: avatar images come from another
+  origin, which would need an images permission and a major version. The person who decided shows as
+  "You" to themselves and "Planner" to others, because their name would need `read:jira-user`.
 - **Plain icons, not product logos,** so nothing third party is drawn by Qorren (submission rules).
-- **Every box is a link:** a Jira issue or Confluence page opens it; a part, machine or production order
-  goes to Qorren's own page for it; a person opens their profile. Links are keyboard reachable.
+- **Every box is a link:** a Jira issue opens it, a Confluence page or a person's profile opens in a new
+  tab. Plant boxes stay inside the disruption (Pim's choice, Nov 20): a production order opens its
+  working, a machine the recommended option's schedule before and after, a part or purchase order line
+  Affected orders, and a "+N more" box the section that lists the rest. Links are keyboard reachable.
 - **The current list stays** under the diagram, for screen readers and as the fallback if the Frame
   fails.
 

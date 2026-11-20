@@ -81,12 +81,13 @@ Run from `app/`. Keep this list current.
 ```
 npm ci              # install exact versions from package-lock.json
 npm run lint        # ESLint, including the UI Kit rules (no HTML elements, no @forge/ui) and engine purity (no clock, randomness or I/O)
-npm run typecheck   # tsc, strict
+npm run typecheck   # tsc, strict: the app, then the Frame with the DOM types (tsconfig.frame.json)
 npm test            # Vitest: schema and import specs against the data dictionary, every validation rule, sample plant, jobs,
                     #   the engine (worked example, the demo breakdown, validator, 200 seeded disruptions, what-ifs), forms and screens,
                     #   Jira setup, decisions and actions, the issue panel and Confluence pages against a fake Jira,
                     #   the Rovo actions, related work and similar decisions, the number check, the agent test set and show the working
-npm run check       # all three; what CI runs (.github/workflows/ci.yml), which also runs test/integration on a TiDB service
+npm run check       # all three and the diagram's build; what CI runs (.github/workflows/ci.yml), which also runs test/integration on a TiDB service
+npm run build:frame # after changing app/src/frame/related-graph: rebuilds static/related-graph (committed; CI's build:frame:check fails if stale)
 npm run sample:embed  # after changing app/sample-plant/*.csv: regenerates src/sample/files.generated.ts
 QORREN_TIDB_URL=mysql://root@127.0.0.1:4000 npm test  # also the import and scenario-run integration tests, on a local TiDB:
                     #   docker run -d --name tidb -p 4000:4000 pingcap/tidb:v8.5.0
@@ -153,6 +154,13 @@ forge lint          # after every manifest change; needs the signed-in CLI, so C
   set's questions and scoring, and its runs in KVS), and `prompt/qorren-planner.txt` (the agent's prompt, a
   manifest resource).
 - `app/src/graph/related.ts`: related Jira issues and Confluence pages through Teamwork Graph, after Qorren's own links.
+  `app/src/graph/related-graph.ts`: the Related work diagram's boxes and lines, from the disruption's effects, plant
+  rows, decision, Jira issues and the graph's answer (`buildRelatedGraph` is pure). `app/src/shared/related-graph.ts`
+  is its contract and the checks on every message across the Frame. `app/src/frame/related-graph/`: the Frame (a
+  Custom UI resource, the only non-UI Kit frontend): `layout.ts` and `view.ts` (pure: positions, then an element
+  tree), `main.ts` (DOM and the Events API handshake), `style.css` (design tokens), built by `vite.frame.config.mts`
+  into `app/static/related-graph` (committed). `frontend/components/disruptions/RelatedGraph.tsx` is the UI Kit side:
+  the `Frame`, the handshake, and opening what a box leads to.
   `app/src/planning/similar.ts`: similar past decisions, scored in code.
 - `app/test/`: Vitest. `test/support/data-dictionary.ts` reads `docs/data-dictionary.md` for the schema test.
   `test/engine/` tests the engine; `test/support/worked-example.ts` and `sample-model.ts` build its plants.
@@ -161,7 +169,7 @@ forge lint          # after every manifest change; needs the signed-in CLI, so C
   panel and the admin page's agent test set with UI Kit stand-ins. `test/support/fake-atlassian.ts` is an in-memory Jira and Confluence for
   `test/jira-setup.test.ts`, `test/phase4-resolvers.test.ts` and `test/integration/decisions.test.ts`. The agent:
   `test/rovo-unit.test.ts`, `test/rovo-handlers.test.ts`, `test/numbers.test.ts` (the number check), `test/trace.test.ts` (where each number came from),
-  `test/agent-test-set.test.ts` (scoring and runs), `test/timeline.test.ts` (before and after, laid out from the engine's breakdown result),
+  `test/agent-test-set.test.ts` (scoring and runs), `test/related-graph.test.ts` (the diagram's graph for each effect type, layout, drawing and message checks; `test/integration/related-graph.test.ts` reads it on the sample plant), `test/timeline.test.ts` (before and after, laid out from the engine's breakdown result),
   `test/working.test.ts` (show the working: the figure rules against
   the engine for 40 random disruptions, and the order working's parts), `test/integration/working.test.ts` (every
   figure of every option and what-if adds up to the stored one on TiDB, and MO-1002's working), `test/integration/agent.test.ts` (its actions on the sample

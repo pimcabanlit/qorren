@@ -44,6 +44,9 @@ export class FakeAtlassian implements Atlassian {
   linkTypes = [{ id: '10003', name: 'Relates', inward: 'relates to', outward: 'relates to' }];
   /** Fields on the create screen. */
   createScreen = ['summary', 'description', 'duedate', 'assignee', 'issuetype', 'project'];
+  /** Display names of the site's people, by account ID; anyone else is "Person <id>". */
+  people = new Map<string, string>();
+  displayName = (accountId: string) => this.people.get(accountId) ?? `Person ${accountId}`;
   /** When false, JQL doesn't see issues (Jira's index lag). */
   indexed = true;
   /** Throw this status on the nth create of an issue (1-based), once. */
@@ -161,7 +164,19 @@ export class FakeAtlassian implements Atlassian {
       const keys = (body!.issueIdsOrKeys as string[]) ?? [];
       const issues = this.issues.filter((i) => keys.includes(i.key));
       return respond(200, {
-        issues: issues.map((i) => ({ id: i.id, key: i.key, fields: { summary: i.fields.summary, status: { statusCategory: { key: i.status.category } }, resolution: i.status.resolution ? { name: i.status.resolution } : null } })),
+        issues: issues.map((i) => ({
+          id: i.id,
+          key: i.key,
+          fields: {
+            summary: i.fields.summary,
+            status: { statusCategory: { key: i.status.category } },
+            resolution: i.status.resolution ? { name: i.status.resolution } : null,
+            // As Jira answers: the assignee's account ID and display name, or null.
+            assignee: (i.fields.assignee as { accountId?: string } | undefined)?.accountId
+              ? { accountId: (i.fields.assignee as { accountId: string }).accountId, displayName: this.displayName((i.fields.assignee as { accountId: string }).accountId) }
+              : null,
+          },
+        })),
         issueErrors: [],
       });
     }
