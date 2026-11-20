@@ -156,7 +156,7 @@ export function graphView(graph: RelatedGraph): { root: ViewElement; nodes: Grap
       width: layout.width,
       height: layout.height,
       role: 'group',
-      'aria-label': `Related work diagram: ${layout.nodes.length} boxes and ${lines} links, ${confirmed} confirmed by Teamwork Graph. The list below has the same items.`,
+      'aria-label': `Related work diagram: ${layout.nodes.length} boxes and ${lines} links, ${confirmed} from Teamwork Graph. The list below has the same items.`,
     },
     [
       svg('defs', {}, [
@@ -172,7 +172,7 @@ export function graphView(graph: RelatedGraph): { root: ViewElement; nodes: Grap
   const sample = (source: 'graph' | 'qorren') =>
     svg('svg', { class: 'legend-sample', width: 28, height: 8, viewBox: '0 0 28 8', 'aria-hidden': 'true' }, [svg('path', { class: `edge source-${source}`, d: 'M1 4H27' })]);
   const legend = html('div', { class: 'legend' }, [
-    html('span', { class: 'legend-item' }, [sample('graph'), 'Confirmed by Teamwork Graph']),
+    html('span', { class: 'legend-item' }, [sample('graph'), 'From Teamwork Graph']),
     html('span', { class: 'legend-item' }, [sample('qorren'), "From Qorren's records and Jira"]),
     html('span', { class: 'legend-item legend-hint' }, ['Select a box to open it']),
   ]);

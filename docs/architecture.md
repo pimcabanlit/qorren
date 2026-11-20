@@ -512,15 +512,28 @@ resource only (a minor version).
   page, the changeover rules page of a machine's work center. Orders the original plan breaks come first,
   marked "At risk". Each lane shows at most three boxes and a "+N more"; before a decision, the decision
   record and follow-up actions show faded, as "Not yet".
-- **Honest lines.** A line is solid only when Teamwork Graph returned that link (today, Jira-to-Jira
-  links from the persisted query); every other line is one of Qorren's own links, dashed. The legend says
-  which is which.
+- **What Teamwork Graph adds.** Four persisted Cypher queries, each registered once in TWG Labs and called
+  as the user (`app/src/graph/related.ts`): from each of the disruption's issues, the work items it links to
+  (`qorren-related-work`) and the work items that link to it (`qorren-linked-in`), and who it is assigned to
+  (`qorren-assignee`); from each policy page shown, who wrote or edited it (`qorren-policy-contributors`).
+  So the graph supplies the people and the connected work around the plant data: who owns the
+  disruption (above it), who owns each action, who keeps each rule (above the policy), and work items
+  people linked to the disruption by hand, which the diagram shows first. TWG Labs runs one relationship in
+  one direction per query, and errors on `content_entity_links_entity` (Confluence page links) on the demo
+  site (Nov 20), so pages reach the graph through their writers, not their links.
+- **Honest lines.** A line is solid only when Teamwork Graph returned that link or that person; every
+  other line is one of Qorren's own links or read from Jira, dashed. An assignee comes from Jira's field,
+  which is current, and its line is solid when the graph returned the same person. The legend says which is
+  which ("From Teamwork Graph", "From Qorren's records and Jira").
 - **Where a box leads.** A Jira work item opens in the same tab; a Confluence page or a person's profile
   (`/jira/people/<accountId>`) opens in a new tab; plant boxes stay inside the disruption: an order opens
   its working, a machine the chosen or recommended option's schedule before and after, a part or purchase
   order line Affected orders. Every box with a target is a keyboard link with a spoken name.
-- **People.** Assignees are read with the issues (`assignee`, under `read:jira-work`) and drawn with their
-  initials; a photo would need an images permission. The person who decided shows as "You" to themselves
+- **People.** Assignees are read with the issues (`assignee`, under `read:jira-work`) and from the graph,
+  policy writers from the graph only (account ID and display name, under `read:graph:user:atlassian`, which
+  the app already had); all are drawn with their initials, as a photo would need an images permission.
+  The agent's brief names the same people: who each issue is assigned to, and who wrote or edited each
+  policy it quotes. The person who decided shows as "You" to themselves
   and "Planner" to others.
 - **The Frame and the section talk over Forge's Events API**, which is broadcast, so each side checks the
   other: the Frame says READY with a random nonce, the section answers with that nonce, a random token of

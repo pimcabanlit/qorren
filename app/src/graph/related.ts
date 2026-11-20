@@ -4,10 +4,13 @@
 // - Where the graph starts: the disruption's Jira issue and the issues of its follow-up actions, at
 //   most START_ISSUES of them. Their numeric IDs come from Jira, read as the user, so an issue the user
 //   can't see is never a starting point.
-// - What it asks: one persisted Cypher query (RELATED_WORK_QUERY_TEXT), registered once for the app in
-//   TWG Labs by a signed-in app contributor (docs/forge-setup.md, lesson 17); new apps can't send raw
-//   Cypher, and no curated query returns the issues and pages linked to a work item. Until its key is
-//   in RELATED_WORK_QUERY_KEY, the graph is not asked and the screen says so.
+// - What it asks: persisted Cypher queries, each registered once for the app in TWG Labs by a signed-in
+//   app contributor (docs/forge-setup.md, lesson 17); new apps can't send raw Cypher, and no curated
+//   query covers these. Per starting issue: the work items it links to (RELATED_WORK_QUERY_TEXT), the
+//   work items that link to it (LINKED_IN_QUERY_TEXT) and its assignee (ASSIGNEE_QUERY_TEXT). Per policy
+//   page, the people who wrote or edited it (CONTRIBUTORS_QUERY_TEXT, lookUpContributors). TWG Labs runs
+//   one relationship in one direction per query, and errors on content_entity_links_entity (Nov 20), so
+//   each is its own query. A query whose key isn't set is not asked; without the first, the screen says so.
 // - What comes back is filtered by the graph for the user, may repeat an item (one row per
 //   relationship), and is untrusted text: shown as titles and links, never followed.
 // - Every failure ends in a plain sentence and the stored links, never an error page. Forge's consent
@@ -28,12 +31,24 @@ export const RELATED_WORK_QUERY_KEY: string | null = 'f6974a4f-2984-400d-9847-bb
 
 /**
  * The Cypher registered under RELATED_WORK_QUERY_KEY, kept here so the code says what it asks: the
- * Jira work items the issue links to. `$id` is declared as a required ARI. TWG Labs refused a broader
- * query (several relationship types, either direction, linked pages) with a generic error on Nov 16,
- * so pages linked through the graph are a follow-up (docs/forge-setup.md).
+ * Jira work items the issue links to. `$id` is declared as a required ARI, as in every query below.
  */
 export const RELATED_WORK_QUERY_TEXT =
   'MATCH (item:JiraWorkItem {ari: $id})-[:jira_work_item_links_jira_work_item]->(item_1:JiraWorkItem) RETURN item_1';
+
+/** "qorren-linked-in": the Jira work items that link to the issue, the other direction of the query above. */
+export const LINKED_IN_QUERY_TEXT = 'MATCH (other:JiraWorkItem)-[:jira_work_item_links_jira_work_item]->(item:JiraWorkItem {ari: $id}) RETURN other';
+/** "qorren-assignee": who the issue is assigned to. */
+export const ASSIGNEE_QUERY_TEXT = 'MATCH (user:AtlassianUser)-[:atlassian_user_assigned_jira_work_item]->(item:JiraWorkItem {ari: $id}) RETURN user';
+/** "qorren-policy-contributors": who wrote or edited a Confluence page. */
+export const CONTRIBUTORS_QUERY_TEXT = 'MATCH (user:AtlassianUser)-[:atlassian_user_contributed_to_confluence_page]->(page:ConfluencePage {ari: $id}) RETURN user';
+
+/** The keys TWG Labs gave the queries above (registered by Pim on Nov 20, for the qorren app); null leaves one out. */
+export const QUERY_KEYS: { linkedIn: string | null; assignee: string | null; contributors: string | null } = {
+  linkedIn: 'b63e4ab2-53df-46e9-9e55-33433540aac6',
+  assignee: '4645913f-f32e-4b04-9191-2c6e59acf2b1',
+  contributors: '99c160df-df63-41b1-b574-ce82e13e4545',
+};
 
 /** How the persisted query is called. Only Jira work items and Confluence pages are selected (the read:graph scopes). */
 export const RELATED_WORK_GRAPHQL = `query qorren_relatedWork($queryKey: String!, $queryParams: CypherRequestParams) {
@@ -50,6 +65,29 @@ export const RELATED_WORK_GRAPHQL = `query qorren_relatedWork($queryKey: String!
                 __typename
                 ... on JiraWorkItem { key summary }
                 ... on ConfluencePage { title webUrl }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}`;
+
+/** How the people queries are called: only the account ID and display name are selected (read:graph:user:atlassian). */
+export const PEOPLE_GRAPHQL = `query qorren_people($queryKey: String!, $queryParams: CypherRequestParams) {
+  customQuery(queryKey: $queryKey, queryParams: $queryParams, first: 10) {
+    edges {
+      node {
+        columns {
+          key
+          value {
+            __typename
+            ... on CypherQueryResultNode {
+              id
+              data {
+                __typename
+                ... on AtlassianUser { accountId name }
               }
             }
           }
@@ -80,6 +118,7 @@ const PAGE_ARI = /^ari:cloud:confluence:[^:]*:page\/(\d+)$/;
 const ISSUE_ARI = /^ari:cloud:jira:[^:]*:issue\/(\d+)$/;
 
 export const issueAri = (cloudId: string, issueId: string) => `ari:cloud:jira:${cloudId}:issue/${issueId}`;
+export const pageAri = (cloudId: string, pageId: string) => `ari:cloud:confluence:${cloudId}:page/${pageId}`;
 
 /** A site-relative link to an issue. */
 export const issueHref = (key: string) => `/browse/${encodeURIComponent(key)}`;
@@ -182,6 +221,37 @@ export function parseRelated(data: Record<string, unknown> | null | undefined, v
   return out;
 }
 
+/** A person the graph returned: an Atlassian account and its display name. */
+export interface GraphPerson {
+  accountId: string;
+  name: string;
+}
+
+const USER_ARI = /^ari:cloud:identity::user\/([A-Za-z0-9:_-]{1,128})$/;
+/** People in a customQuery answer, each once, in the graph's order; anything that isn't a named account is left out. */
+export function parsePeople(data: Record<string, unknown> | null | undefined): GraphPerson[] {
+  const edges = (data?.customQuery as { edges?: Array<{ node?: { columns?: Array<{ value?: PersonNode | null } | null> } | null } | null> } | null | undefined)?.edges ?? [];
+  const out: GraphPerson[] = [];
+  for (const edge of edges) {
+    for (const column of edge?.node?.columns ?? []) {
+      const node = column?.value;
+      if (!node || node.__typename !== 'CypherQueryResultNode' || node.data?.__typename !== 'AtlassianUser') continue;
+      const fromData = typeof node.data.accountId === 'string' && ACCOUNT_ID.test(node.data.accountId) ? node.data.accountId : null;
+      const accountId = fromData ?? (typeof node.id === 'string' ? USER_ARI.exec(node.id)?.[1] : undefined);
+      const name = typeof node.data.name === 'string' ? node.data.name.trim().slice(0, 100) : '';
+      if (!accountId || !name || out.some((p) => p.accountId === accountId)) continue;
+      out.push({ accountId, name });
+    }
+  }
+  return out;
+}
+
+interface PersonNode {
+  __typename?: string;
+  id?: string;
+  data?: { __typename?: string; accountId?: string | null; name?: string | null } | null;
+}
+
 /** The graph's error types (such as QUERY_NOT_FOUND or FEATURE_UNAVAILABLE), for the log only. */
 function errorTypes(errors: Array<Record<string, unknown>> | undefined): string[] {
   return (errors ?? []).map((e) => {
@@ -200,7 +270,10 @@ const MESSAGES = {
 export interface RelatedOptions {
   /** The site's cloud ID, from the Forge context. */
   cloudId: unknown;
+  /** The key of the outward links query; RELATED_WORK_QUERY_KEY when left out. */
   queryKey?: string | null;
+  /** The other queries' keys, over QUERY_KEYS: null leaves a query out. */
+  keys?: Partial<typeof QUERY_KEYS>;
   log?: (line: string) => void;
 }
 
@@ -215,8 +288,13 @@ export interface RelatedLookup {
   /** Qorren's own links as list items: disruption issue, action issues, decision record pages. */
   stored: RelatedItem[];
   gap: GraphGap;
-  /** Each link the graph returned, from the issue it was asked about, including links Qorren also keeps. */
-  graphLinks: Array<{ from: string; item: RelatedItem }>;
+  /**
+   * Each link the graph returned, from the issue it was asked about, including links Qorren also keeps.
+   * `inward`: the item links to that issue, rather than the issue to the item.
+   */
+  graphLinks: Array<{ from: string; item: RelatedItem; inward?: boolean }>;
+  /** Who the graph says each asked-about issue is assigned to, by issue key; only issues it answered for. */
+  graphAssignees: Map<string, GraphPerson[]>;
 }
 
 export type StoredLinks = Awaited<ReturnType<typeof storedLinks>>;
@@ -246,7 +324,14 @@ export async function lookUpRelated(execute: Execute, atl: Atlassian, graph: Gra
     })),
     ...pageItems,
   ];
-  const result = (gap: GraphGap, graphLinks: RelatedLookup['graphLinks'] = []): RelatedLookup => ({ links, issues, stored, gap, graphLinks });
+  const result = (gap: GraphGap, graphLinks: RelatedLookup['graphLinks'] = [], graphAssignees: RelatedLookup['graphAssignees'] = new Map()): RelatedLookup => ({
+    links,
+    issues,
+    stored,
+    gap,
+    graphLinks,
+    graphAssignees,
+  });
 
   if (keys.length === 0) return result('NO_ISSUE');
   if (!queryKey) return result('NOT_SET_UP');
@@ -255,21 +340,67 @@ export async function lookUpRelated(execute: Execute, atl: Atlassian, graph: Gra
   if (starts.length === 0) return result('NO_ACCESS');
   if (!cloudId) return result('UNAVAILABLE');
 
+  const graphKeys = { ...QUERY_KEYS, ...opts.keys };
+  // One call per query and starting issue, all at once; a failed call is logged and left out.
+  const ask = async <T>(graphql: string, key: string, id: string, what: string, parse: (data: Record<string, unknown>) => T): Promise<T | null> => {
+    try {
+      const answer = await graph(graphql, { queryKey: key, queryParams: { id } });
+      if (answer.errors && answer.errors.length > 0) log(`Teamwork Graph errors for ${what}: ${errorTypes(answer.errors).join(', ')}`);
+      return answer.data ? parse(answer.data) : null;
+    } catch (error) {
+      rethrowAuth(error);
+      log(`Teamwork Graph call for ${what} failed: ${error instanceof Error ? error.message : String(error)}`);
+      return null;
+    }
+  };
   const answers = await Promise.all(
     starts.map(async (key) => {
+      const ari = issueAri(cloudId, issues.get(key)!.id);
+      const [out, inward, assignees] = await Promise.all([
+        ask(RELATED_WORK_GRAPHQL, queryKey, ari, key, (data) => parseRelated(data, `Teamwork Graph, linked to ${key}`).map((item) => ({ from: key, item }))),
+        graphKeys.linkedIn
+          ? ask(RELATED_WORK_GRAPHQL, graphKeys.linkedIn, ari, `${key} (links to it)`, (data) =>
+              parseRelated(data, `Teamwork Graph, links to ${key}`).map((item) => ({ from: key, item, inward: true })),
+            )
+          : Promise.resolve(null),
+        graphKeys.assignee ? ask(PEOPLE_GRAPHQL, graphKeys.assignee, ari, `${key} (assignee)`, parsePeople) : Promise.resolve(null),
+      ]);
+      return { key, out, inward, assignees };
+    }),
+  );
+  if (answers.every((a) => a.out === null && a.inward === null && a.assignees === null)) return result('UNAVAILABLE');
+  const graphAssignees = new Map(answers.filter((a) => a.assignees !== null).map((a) => [a.key, a.assignees!]));
+  return result(
+    null,
+    answers.flatMap((a) => [...(a.out ?? []), ...(a.inward ?? [])]),
+    graphAssignees,
+  );
+}
+
+/**
+ * Who wrote or edited each Confluence page, through the graph as the user, by page ID. Pages the graph
+ * didn't answer for are left out; an empty map when the query isn't registered or the site is unknown.
+ */
+export async function lookUpContributors(graph: GraphRequest, pageIds: string[], opts: RelatedOptions): Promise<Map<string, GraphPerson[]>> {
+  const log = opts.log ?? (() => {});
+  const key = { ...QUERY_KEYS, ...opts.keys }.contributors;
+  const cloudId = typeof opts.cloudId === 'string' && CLOUD_ID.test(opts.cloudId) ? opts.cloudId : null;
+  const ids = [...new Set(pageIds.filter((id) => /^\d{1,20}$/.test(id)))].slice(0, START_ISSUES);
+  const out = new Map<string, GraphPerson[]>();
+  if (!key || !cloudId || ids.length === 0) return out;
+  await Promise.all(
+    ids.map(async (id) => {
       try {
-        const answer = await graph(RELATED_WORK_GRAPHQL, { queryKey, queryParams: { id: issueAri(cloudId, issues.get(key)!.id) } });
-        if (answer.errors && answer.errors.length > 0) log(`Teamwork Graph errors for ${key}: ${errorTypes(answer.errors).join(', ')}`);
-        return answer.data ? parseRelated(answer.data, `Teamwork Graph, linked to ${key}`).map((item) => ({ from: key, item })) : null;
+        const answer = await graph(PEOPLE_GRAPHQL, { queryKey: key, queryParams: { id: pageAri(cloudId, id) } });
+        if (answer.errors && answer.errors.length > 0) log(`Teamwork Graph errors for page ${id}: ${errorTypes(answer.errors).join(', ')}`);
+        if (answer.data) out.set(id, parsePeople(answer.data));
       } catch (error) {
         rethrowAuth(error);
-        log(`Teamwork Graph call for ${key} failed: ${error instanceof Error ? error.message : String(error)}`);
-        return null;
+        log(`Teamwork Graph call for page ${id} failed: ${error instanceof Error ? error.message : String(error)}`);
       }
     }),
   );
-  if (answers.every((a) => a === null)) return result('UNAVAILABLE');
-  return result(null, answers.flatMap((a) => a ?? []));
+  return out;
 }
 
 /** Related work for one disruption, as a list: Qorren's stored links, and the graph's when it can be read. */

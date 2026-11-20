@@ -192,6 +192,61 @@ describe('the related work graph', () => {
     expect(node(other, 'decision')).toMatchObject({ title: 'Decision', target: { type: 'SECTION', section: 'APPROVAL' } });
   });
 
+  it('shows who Teamwork Graph says owns the work: solid when the graph agrees with Jira, dashed when only Jira knows', () => {
+    const lookup = DECIDED();
+    lookup.issues.set('QRN-1', { id: '10001', summary: 'POL-3001 late', assignee: { accountId: 'acc-1', displayName: 'Ephraim Cabanlit' } });
+    const g = buildRelatedGraph(facts([DELAY], { decision: DECISION }), {
+      ...lookup,
+      graphAssignees: new Map([
+        ['QRN-1', [{ accountId: 'acc-1', name: 'Ephraim Cabanlit' }]],
+        // QRN-2 in Jira is Ana; the graph hasn't caught up: Jira wins, the line stays dashed.
+        ['QRN-2', [{ accountId: 'acc-8', name: 'Ben Cruz' }]],
+        // QRN-3 has no assignee in Jira's answer, but the graph knows one.
+        ['QRN-3', [{ accountId: 'acc-9', name: 'Carla Diaz' }]],
+      ]),
+    });
+    expect(node(g, 'owner')).toMatchObject({ kind: 'PERSON', lane: 'CENTER', title: 'Ephraim Cabanlit', row: -1, target: { type: 'PROFILE', accountId: 'acc-1' } });
+    expect(edge(g, 'disruption', 'owner')).toMatchObject({ label: 'Assignee', source: 'GRAPH' });
+    expect(edge(g, 'issue:QRN-2', 'person:acc-7@issue:QRN-2')?.source).toBe('QORREN');
+    expect(node(g, 'person:acc-9@issue:QRN-3').title).toBe('Carla Diaz');
+    expect(edge(g, 'issue:QRN-3', 'person:acc-9@issue:QRN-3')?.source).toBe('GRAPH');
+    // Without the graph's answer, the owner still shows, from Jira, dashed.
+    const jiraOnly = buildRelatedGraph(facts([DELAY], { decision: DECISION }), lookup);
+    expect(edge(jiraOnly, 'disruption', 'owner')?.source).toBe('QORREN');
+    // The owner sits above the disruption, the decision below it.
+    const placed = layoutGraph(g).nodes;
+    const y = (id: string) => placed.find((p) => p.node.id === id)!.y;
+    expect(y('owner')).toBeLessThan(y('disruption'));
+    expect(y('disruption')).toBeLessThan(y('decision'));
+  });
+
+  it('points a work item that links to the disruption issue at it, and draws who keeps each policy above it', () => {
+    const lookup = DECIDED();
+    lookup.graphLinks.push({ from: 'QRN-1', inward: true, item: { kind: 'ISSUE', id: 'MNT-12', title: 'ASM-02 vibration', href: '/browse/MNT-12', via: 'Teamwork Graph, links to QRN-1' } });
+    const maintainers = new Map([
+      ['9001', [{ accountId: 'acc-5', name: 'Carla Diaz' }, { accountId: 'acc-6', name: 'Dan Uy' }]],
+      ['9002', []],
+    ]);
+    const g = buildRelatedGraph(facts([DELAY, MACHINE], { decision: DECISION }), lookup, maintainers);
+    expect(edge(g, 'issue:MNT-12', 'disruption')).toMatchObject({ source: 'GRAPH', label: 'Linked' });
+    expect(edge(g, 'disruption', 'issue:MNT-12')).toBeUndefined();
+    expect(node(g, 'g0:policy:9001:by')).toMatchObject({
+      kind: 'PERSON',
+      lane: 'PLANT',
+      title: 'Carla Diaz +1',
+      detail: '2 people wrote or edited this page',
+      row: -1,
+      target: { type: 'PROFILE', accountId: 'acc-5', href: '/jira/people/acc-5' },
+    });
+    expect(edge(g, 'g0:policy:9001', 'g0:policy:9001:by')).toMatchObject({ label: 'Maintained by', source: 'GRAPH' });
+    // The graph answered for the changeover page with nobody: no box.
+    expect(g.nodes.some((n) => n.id === 'g1:policy:9002:by')).toBe(false);
+    const placed = layoutGraph(g).nodes;
+    const y = (id: string) => placed.find((p) => p.node.id === id)!.y;
+    expect(y('g0:policy:9001:by')).toBeLessThan(y('g0:policy:9001'));
+    expect(nodeName(node(g, 'g0:policy:9001:by'))).toMatch(/^Person: Carla Diaz \+1, 2 people wrote or edited this page\./);
+  });
+
   it('opens the overview when the disruption has no Jira issue', () => {
     const g = buildRelatedGraph(facts([QUALITY], { disruption: { jiraIssueKey: null, title: 'BRG-10 on hold' } }), { ...NOT_SET_UP(), links: { disruptionKeys: [], actionKeys: [], pages: [] }, issues: new Map() });
     expect(node(g, 'disruption')).toMatchObject({ title: 'Disruption', target: { type: 'SECTION', section: 'OVERVIEW' } });
@@ -319,7 +374,7 @@ describe('the diagram drawing', () => {
     const paths = elements(root).filter((e) => e.attrs.class?.startsWith('edge '));
     expect(paths.some((p) => p.attrs.class === 'edge source-graph')).toBe(true);
     expect(paths.some((p) => p.attrs.class === 'edge source-qorren')).toBe(true);
-    expect(texts(root)).toEqual(expect.arrayContaining(['Confirmed by Teamwork Graph', "From Qorren's records and Jira"]));
+    expect(texts(root)).toEqual(expect.arrayContaining(['From Teamwork Graph', "From Qorren's records and Jira"]));
   });
 });
 

@@ -7,10 +7,11 @@
 //   outage; a quality hold shows the part and the orders that need it; a priority change shows the
 //   order and the orders it pushes back in the chosen option. Policy pages show where an admin linked
 //   them: safety stock pages to parts, changeover pages to a machine's work center.
-// - The right side and the decision below are the same for every disruption: its Jira work items with
-//   their assignees, the decision record and the person who decided. Before a decision they show as
-//   placeholders ("Not yet").
-// - A line is GRAPH only when Teamwork Graph returned that link; everything else is QORREN.
+// - The right side and the centre are the same for every disruption: who the disruption's issue is
+//   assigned to above it, the decision record and the person who decided below it, and its Jira work
+//   items with their assignees. Before a decision they show as placeholders ("Not yet"). Each policy
+//   page has the person who wrote or edited it above it, when Teamwork Graph knows.
+// - A line is GRAPH only when Teamwork Graph returned that link or that person; everything else is QORREN.
 // - Lanes are capped (LANE_CAP) with a "+N more" box, so a busy disruption stays readable.
 //
 // buildRelatedGraph is pure, so the rules are unit tested; readRelatedGraph reads the facts it needs.
@@ -24,9 +25,8 @@ import { affectedOrders } from '../planning/read';
 import { currentSetRoot, isComputed, latestRun } from '../planning/scenarios';
 import { optText, parseId, text, timeText, type Row } from '../planning/values';
 import type { DecisionView } from '../shared/integrations';
-import type { RelatedItem } from '../shared/planning';
 import { EDGE_LABELS, LANE_CAP, isSitePath, type GraphEdge, type GraphNode, type GraphTarget, type RelatedGraph, type RelatedWorkView } from '../shared/related-graph';
-import { issueHref, lookUpRelated, relatedList, type GraphRequest, type RelatedLookup, type RelatedOptions } from './related';
+import { issueHref, lookUpContributors, lookUpRelated, relatedList, type GraphPerson, type GraphRequest, type RelatedLookup, type RelatedOptions } from './related';
 
 /** A production order as a box: its number, product and due date, and whether it breaks in the original plan. */
 export interface OrderFact {
@@ -96,8 +96,14 @@ export function dueText(utc: string, timeZone: string): string {
 
 const capitalise = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 
-/** The diagram for one disruption, from its facts and the related-work look-up. Same input, same output. */
-export function buildRelatedGraph(facts: GraphFacts, found: Pick<RelatedLookup, 'links' | 'issues' | 'gap' | 'graphLinks'>): RelatedGraph {
+/** What buildRelatedGraph reads from a look-up; the graph's assignees may be left out. */
+export type GraphLookup = Pick<RelatedLookup, 'links' | 'issues' | 'gap' | 'graphLinks'> & Partial<Pick<RelatedLookup, 'graphAssignees'>>;
+
+/**
+ * The diagram for one disruption, from its facts, the related-work look-up and who Teamwork Graph says
+ * wrote or edited each policy page (by page ID). Same input, same output.
+ */
+export function buildRelatedGraph(facts: GraphFacts, found: GraphLookup, maintainers: Map<string, GraphPerson[]> = new Map()): RelatedGraph {
   const nodes: GraphNode[] = [];
   const edges: GraphEdge[] = [];
   const has = (id: string) => nodes.some((n) => n.id === id);
@@ -112,6 +118,17 @@ export function buildRelatedGraph(facts: GraphFacts, found: Pick<RelatedLookup, 
   const pageTarget = (pageId: string): GraphTarget => ({ type: 'PAGE', pageId, href: pageHref(pageId) });
   const orderTarget = (o: OrderFact): GraphTarget => ({ type: 'ORDER', orderId: o.id, orderNumber: o.number });
   const tz = facts.timezone;
+  const profile = (accountId: string): GraphTarget => ({ type: 'PROFILE', accountId, href: profileHref(accountId) });
+  /**
+   * The person an issue is assigned to: Jira's assignee field, which is current, else the graph's. The
+   * line is GRAPH when the graph returned that same person for the issue.
+   */
+  const assigneeOf = (issueKey: string): { person: { accountId: string; displayName: string }; source: GraphEdge['source'] } | null => {
+    const fromGraph = found.graphAssignees?.get(issueKey) ?? [];
+    const person = found.issues.get(issueKey)?.assignee ?? (fromGraph[0] ? { accountId: fromGraph[0].accountId, displayName: fromGraph[0].name } : null);
+    if (!person) return null;
+    return { person, source: fromGraph.some((p) => p.accountId === person.accountId) ? 'GRAPH' : 'QORREN' };
+  };
 
   // The disruption, in the centre.
   const DISRUPTION = 'disruption';
@@ -127,6 +144,12 @@ export function buildRelatedGraph(facts: GraphFacts, found: Pick<RelatedLookup, 
     group: 0,
     row: 0,
   });
+  // Who the disruption's issue is assigned to, above it.
+  const owner = key ? assigneeOf(key) : null;
+  if (owner) {
+    add({ id: 'owner', kind: 'PERSON', lane: 'CENTER', title: owner.person.displayName, detail: '', state: 'DONE', target: profile(owner.person.accountId), group: 0, row: -1 });
+    link(DISRUPTION, 'owner', EDGE_LABELS.assignee, owner.source);
+  }
 
   // The plant side: one group per effect, policy on top, then the part, then what the effect hits.
   const orderParents = new Map<string, { order: OrderFact; parents: Array<{ id: string; label: string }> }>();
@@ -144,6 +167,24 @@ export function buildRelatedGraph(facts: GraphFacts, found: Pick<RelatedLookup, 
       const id = `g${g}:policy:${p.pageId}`;
       add({ id, kind: 'POLICY', lane: 'PLANT', title: p.label, detail: 'Confluence page', state: 'DONE', target: pageTarget(p.pageId), group: g, row: 0 });
       link(governs, id, EDGE_LABELS.governedBy);
+      // Who keeps the rule, above it: only Teamwork Graph knows, so the line is always GRAPH.
+      const people = maintainers.get(p.pageId) ?? [];
+      if (people.length > 0) {
+        const by = `${id}:by`;
+        const others = people.length - 1;
+        add({
+          id: by,
+          kind: 'PERSON',
+          lane: 'PLANT',
+          title: others > 0 ? `${people[0].name} +${others}` : people[0].name,
+          detail: others > 0 ? `${people.length} people wrote or edited this page` : '',
+          state: 'DONE',
+          target: profile(people[0].accountId),
+          group: g,
+          row: -1,
+        });
+        link(id, by, EDGE_LABELS.maintainedBy, 'GRAPH');
+      }
     };
     const itemNode = (item: ItemFact, row: number, detail: string) => {
       const id = `g${g}:item:${item.id}`;
@@ -275,7 +316,7 @@ export function buildRelatedGraph(facts: GraphFacts, found: Pick<RelatedLookup, 
         title: you ? 'You' : 'Planner',
         detail: '',
         state: 'DONE',
-        target: { type: 'PROFILE', accountId: decision.decidedBy, href: profileHref(decision.decidedBy) },
+        target: profile(decision.decidedBy),
         group: 0,
         row: 2,
       });
@@ -293,21 +334,24 @@ export function buildRelatedGraph(facts: GraphFacts, found: Pick<RelatedLookup, 
   const actionSummary = new Map((decision?.actions ?? []).map((a) => [a.jiraIssueKey, a.summary]));
   const storedKeys = new Set([...found.links.disruptionKeys, ...found.links.actionKeys]);
   const storedPages = new Set(found.links.pages);
-  const graphOnly: Array<{ from: string; item: RelatedItem }> = [];
+  const graphOnly: RelatedLookup['graphLinks'] = [];
   for (const l of found.graphLinks) {
     if (l.item.kind === 'ISSUE' ? storedKeys.has(l.item.id) : storedPages.has(l.item.id)) continue;
     if (graphOnly.some((g) => g.item.kind === l.item.kind && g.item.id === l.item.id)) continue;
     graphOnly.push(l);
   }
-  const issueBoxes: Array<{ id: string; node: Omit<GraphNode, 'group' | 'row'>; from: string; source: GraphEdge['source']; assignee: { accountId: string; displayName: string } | null }> = [
+  // What the graph links to the disruption's own issue first: it says most about this disruption.
+  graphOnly.sort((a, b) => Number(a.from !== key) - Number(b.from !== key));
+  const issueBoxes: Array<{ id: string; node: Omit<GraphNode, 'group' | 'row'>; from: string; inward: boolean; source: GraphEdge['source']; assignee: ReturnType<typeof assigneeOf> }> = [
     ...actionKeys.map((k) => ({
       id: `issue:${k}`,
       node: { id: `issue:${k}`, kind: 'ISSUE' as const, lane: 'ISSUES' as const, title: k, detail: found.issues.get(k)?.summary || actionSummary.get(k) || '', state: 'DONE' as const, target: issueTarget(k) },
       from: DISRUPTION,
+      inward: false,
       source: (key && confirmed(key, k) ? 'GRAPH' : 'QORREN') as GraphEdge['source'],
-      assignee: found.issues.get(k)?.assignee ?? null,
+      assignee: assigneeOf(k),
     })),
-    ...graphOnly.map(({ from, item }) => {
+    ...graphOnly.map(({ from, item, inward }) => {
       const id = item.kind === 'ISSUE' ? `issue:${item.id}` : `page:${item.id}`;
       const target: GraphTarget | null =
         item.kind === 'ISSUE' ? issueTarget(item.id) : isSitePath(item.href) ? { type: 'PAGE', pageId: item.id, href: item.href } : pageTarget(item.id);
@@ -315,6 +359,7 @@ export function buildRelatedGraph(facts: GraphFacts, found: Pick<RelatedLookup, 
         id,
         node: { id, kind: item.kind === 'ISSUE' ? ('ISSUE' as const) : ('PAGE' as const), lane: 'ISSUES' as const, title: item.kind === 'ISSUE' ? item.id : item.title ?? `Page ${item.id}`, detail: item.kind === 'ISSUE' ? item.title ?? '' : 'Confluence page', state: 'DONE' as const, target },
         from: from === key ? DISRUPTION : `issue:${from}`,
+        inward: inward === true,
         source: 'GRAPH' as const,
         assignee: null,
       };
@@ -323,21 +368,16 @@ export function buildRelatedGraph(facts: GraphFacts, found: Pick<RelatedLookup, 
   const shownIssues = issueBoxes.slice(0, LANE_CAP.issues);
   shownIssues.forEach((box, g) => {
     add({ ...box.node, group: g, row: 0 });
-    if (has(box.from)) link(box.from, box.id, EDGE_LABELS.linked, box.source);
+    // A work item that links to the disruption's issue points at it; the rest point away from it.
+    if (has(box.from)) {
+      if (box.inward) link(box.id, box.from, EDGE_LABELS.linked, box.source);
+      else link(box.from, box.id, EDGE_LABELS.linked, box.source);
+    }
     if (box.assignee) {
-      const person = `person:${box.assignee.accountId}@${box.id}`;
-      add({
-        id: person,
-        kind: 'PERSON',
-        lane: 'ISSUES',
-        title: box.assignee.displayName,
-        detail: '',
-        state: 'DONE',
-        target: { type: 'PROFILE', accountId: box.assignee.accountId, href: profileHref(box.assignee.accountId) },
-        group: g,
-        row: 1,
-      });
-      link(box.id, person, EDGE_LABELS.assignee);
+      const { person, source } = box.assignee;
+      const id = `person:${person.accountId}@${box.id}`;
+      add({ id, kind: 'PERSON', lane: 'ISSUES', title: person.displayName, detail: '', state: 'DONE', target: profile(person.accountId), group: g, row: 1 });
+      link(box.id, id, EDGE_LABELS.assignee, source);
     }
   });
   if (issueBoxes.length > LANE_CAP.issues) {
@@ -536,8 +576,19 @@ export async function readRelatedGraph(execute: Execute, atl: Atlassian, graph: 
   const id = parseId(disruptionId);
   const facts = id ? await readGraphFacts(execute, id, opts.viewerAccountId) : null;
   if (!id || !facts) return { work: { source: 'STORED', message: 'That disruption no longer exists.', items: [] }, graph: { nodes: [], edges: [], graphRead: false } };
-  const found = await lookUpRelated(execute, atl, graph, id, opts);
-  return { work: relatedList(found), graph: buildRelatedGraph(facts, found) };
+  const [found, maintainers] = await Promise.all([lookUpRelated(execute, atl, graph, id, opts), lookUpContributors(graph, policyPages(facts), opts)]);
+  return { work: relatedList(found), graph: buildRelatedGraph(facts, found, maintainers) };
+}
+
+/** The policy pages the diagram shows, in order, each once. */
+export function policyPages(facts: GraphFacts): string[] {
+  const ids = facts.chains.slice(0, LANE_CAP.chains).flatMap((c) => {
+    if (c.type === 'DELAY_RECEIPT') return c.item?.policy ? [c.item.policy.pageId] : [];
+    if (c.type === 'EQUIPMENT_UNAVAILABLE') return c.policy ? [c.policy.pageId] : [];
+    if (c.type === 'QUALITY_BLOCK') return c.item.policy ? [c.item.policy.pageId] : [];
+    return [];
+  });
+  return [...new Set(ids)];
 }
 
 /** For tests and the brief: the order IDs a graph shows. */
