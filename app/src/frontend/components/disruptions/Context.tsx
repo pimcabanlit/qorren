@@ -6,12 +6,14 @@
 import React, { useEffect, useState } from 'react';
 import { Box, Button, DynamicTable, EmptyState, Heading, Inline, Link, Lozenge, SectionMessage, Spinner, Stack, Text, Tooltip } from '@forge/react';
 import { rovo } from '@forge/bridge';
-import { QORREN_AGENT as AGENT, type RelatedWork, type SimilarDecision } from '../../../shared/planning';
+import { QORREN_AGENT as AGENT, type SimilarDecision } from '../../../shared/planning';
+import type { RelatedWorkView } from '../../../shared/related-graph';
 import { formatKpi, formatPlantTime, kpiLabel } from '../../../shared/format';
 import { flag } from '../../flags';
 import { failed, invoke } from '../../invoke';
 import { actionStatus, StatusLozenge } from '../status';
 import { tableHead } from '../table-head';
+import { RelatedGraphFrame, type InsideTarget } from './RelatedGraph';
 
 /** KPIs shown for a past decision: the ones a planner compares first. */
 const SIMILAR_KPIS = ['LATE_ORDERS', 'TOTAL_LATENESS', 'SAFETY_BREACH_QTY'];
@@ -129,15 +131,20 @@ export const SimilarDecisions = ({ disruptionId, timeZone }: { disruptionId: str
   );
 };
 
-export const RelatedWorkSection = ({ disruptionId }: { disruptionId: string }) => {
-  const [work, setWork] = useState<RelatedWork>();
+/**
+ * Related work: the diagram (Phase 4.1), then the list, which is also the diagram's text alternative and
+ * what shows if the diagram can't load. A box that leads inside this disruption calls onInside.
+ */
+export const RelatedWorkSection = ({ disruptionId, onInside }: { disruptionId: string; onInside: (target: InsideTarget) => void }) => {
+  const [related, setRelated] = useState<RelatedWorkView>();
   const [error, setError] = useState<string>();
+  const work = related?.work;
 
   useEffect(() => {
     let cancelled = false;
     invoke('getRelatedWork', { disruptionId }).then(
       (result) => {
-        if (!cancelled) setWork(result);
+        if (!cancelled) setRelated(result);
       },
       (e: unknown) => {
         if (!cancelled) setError(failed('load the related work', e));
@@ -163,6 +170,7 @@ export const RelatedWorkSection = ({ disruptionId }: { disruptionId: string }) =
           <Text>{work.message}</Text>
         </SectionMessage>
       ) : null}
+      {related && related.graph.nodes.length > 0 ? <RelatedGraphFrame graph={related.graph} onInside={onInside} /> : null}
       {work && work.items.length > 0 ? (
         <DynamicTable
           label="Related work"

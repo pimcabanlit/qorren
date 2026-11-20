@@ -9,9 +9,11 @@
   },
   "scripts": {
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.frame.json",
     "test": "vitest run",
-    "check": "npm run lint && npm run typecheck && npm run test",
+    "build:frame": "vite build --config vite.frame.config.mts",
+    "build:frame:check": "npm run build:frame && git diff --exit-code -- static/related-graph && test -z \"$(git status --porcelain -- static/related-graph)\"",
+    "check": "npm run lint && npm run typecheck && npm run test && npm run build:frame",
     "sample:embed": "node scripts/embed-sample-plant.mjs"
   },
   "dependencies": {
@@ -34,6 +36,7 @@
     "react-test-renderer": "18.3.1",
     "typescript": "6.0.3",
     "typescript-eslint": "8.72.2",
+    "vite": "8.3.8",
     "vitest": "5.1.0"
   }
 }

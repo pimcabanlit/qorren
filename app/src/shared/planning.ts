@@ -5,6 +5,7 @@
 import type { OptionTimeline } from './timeline';
 import type { FigureWorking, OrderImpact } from './working';
 import type { ActionProposals, ActionView, ConfirmActionsRequest, ConfirmActionsResult, DecideRequest, DecisionStatus, DecisionView } from './integrations';
+import type { RelatedWorkView } from './related-graph';
 
 export const DISRUPTION_TYPES = ['MATERIAL_DELAY', 'EQUIPMENT_FAILURE', 'QUALITY_HOLD', 'PRIORITY_CHANGE'] as const;
 export type DisruptionType = (typeof DISRUPTION_TYPES)[number];
@@ -376,8 +377,11 @@ export type PlanningResolvers = {
   writeDecisionPage: (request: { decisionId: string }) => { ok: boolean; message: string; page?: { id: string; href: string } };
   /** Up to 5 past decisions like this disruption, scored in code (Phase 4, task 7). */
   getSimilarDecisions: (request: { disruptionId: string }) => SimilarDecision[];
-  /** Related Jira issues and Confluence pages, from Teamwork Graph when it can be read (Phase 4, task 6). */
-  getRelatedWork: (request: { disruptionId: string }) => RelatedWork;
+  /**
+   * Related Jira issues and Confluence pages, from Teamwork Graph when it can be read (Phase 4, task 6),
+   * as a list and as a diagram with the plant data around the disruption (Phase 4.1).
+   */
+  getRelatedWork: (request: { disruptionId: string }) => RelatedWorkView;
   /** The agent's checked summary and its steps on this disruption (Phase 4, task 8). */
   getAgentActivity: (request: { disruptionId: string }) => AgentActivity;
   /** Show the working: the rows behind one figure of a computed option or what-if, and the figure added up again. */

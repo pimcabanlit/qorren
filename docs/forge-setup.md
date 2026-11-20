@@ -107,13 +107,18 @@ forge create --template blank --developer-space-id <space id> --accept-terms -d 
 ```
 cd app
 npm ci                               # the deploy bundles from node_modules
-npm run check                        # lint, type check, unit tests
+npm run check                        # lint, type check, unit tests, and the Related work diagram's build
 forge lint
 forge deploy -e development --non-interactive
 forge install -e development --site qorren-dev.atlassian.net --product jira --non-interactive
 ```
 
 In a cloud session, put `NODE_USE_ENV_PROXY=1` in front of `forge deploy` (lesson 15).
+
+The Related work diagram is a Custom UI resource (`related-graph`, at `app/static/related-graph`) shown in a
+UI Kit `Frame`. Its built files are committed and CI checks they match the source, so a deploy needs no
+extra step; `npm run build:frame` rebuilds them after a change to `app/src/frame/related-graph`. The
+resource added no scope or permission, so the deploy is a minor version and sites need no upgrade.
 
 The first install asks the installing admin to allow the `storage:app` scope and creates the Forge SQL
 database. The migration took 34 seconds on the first install (Verified, below); Jira > Apps > Qorren
@@ -277,6 +282,9 @@ Checked in the developer console at the end of each phase from Phase 2 on.
       created and linked, the panel on a linked and an unlinked issue, policy links and the decision record page
 - [ ] The decision record's options table has 11 columns, so Confluence squeezes the headers; fewer columns or a
       transposed table before the video
+- [ ] Phase 4.1 on the demo site (needs Pim's go-ahead to deploy): the Related work diagram for POL-3001 and
+      ASM-02 in light and dark themes, every box's click, and that the Frame sizes itself again when the
+      Related work section is left and opened again
 - [ ] A second, clean site for the fresh-install test
 - [ ] Production deploy and the sharing link (needs Pim's go-ahead)
 - [x] CI workflow for lint, type check and tests (never deploys): `.github/workflows/ci.yml`

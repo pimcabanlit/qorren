@@ -1,0 +1,10 @@
+{
+  // The Related work diagram's Frame runs in the browser, so it gets the DOM types; the rest of the app
+  // (tsconfig.json) runs on Forge and in UI Kit, and doesn't.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": []
+  },
+  "include": ["src/frame", "src/shared/related-graph.ts", "vite.frame.config.mts"]
+}

@@ -122,15 +122,31 @@ export async function storedLinks(execute: Execute, disruptionId: string): Promi
   };
 }
 
-/** Summaries and numeric IDs of the issues the user can see; the rest are left out. */
-async function readIssues(atl: Atlassian, keys: string[]): Promise<Map<string, { id: string; summary: string }>> {
-  const out = new Map<string, { id: string; summary: string }>();
+/** A Jira issue as the user sees it: its numeric ID, summary and assignee. */
+export interface IssueInfo {
+  id: string;
+  summary: string;
+  /** From the issue's assignee field, which `read:jira-work` already covers. */
+  assignee: { accountId: string; displayName: string } | null;
+}
+
+const ACCOUNT_ID = /^[A-Za-z0-9:_-]{1,128}$/;
+
+/** Summaries, numeric IDs and assignees of the issues the user can see; the rest are left out. */
+async function readIssues(atl: Atlassian, keys: string[]): Promise<Map<string, IssueInfo>> {
+  const out = new Map<string, IssueInfo>();
   if (keys.length === 0) return out;
-  const body = (await jiraCall(atl, route`/rest/api/3/issue/bulkfetch`, 'POST', { issueIdsOrKeys: keys, fields: ['summary'] })) as {
-    issues?: Array<{ id?: unknown; key?: unknown; fields?: { summary?: unknown } }>;
+  const body = (await jiraCall(atl, route`/rest/api/3/issue/bulkfetch`, 'POST', { issueIdsOrKeys: keys, fields: ['summary', 'assignee'] })) as {
+    issues?: Array<{ id?: unknown; key?: unknown; fields?: { summary?: unknown; assignee?: { accountId?: unknown; displayName?: unknown } | null } }>;
   };
   for (const issue of body?.issues ?? []) {
-    if (typeof issue.key === 'string' && typeof issue.id === 'string') out.set(issue.key, { id: issue.id, summary: typeof issue.fields?.summary === 'string' ? issue.fields.summary : '' });
+    if (typeof issue.key !== 'string' || typeof issue.id !== 'string') continue;
+    const a = issue.fields?.assignee;
+    const assignee =
+      a && typeof a.accountId === 'string' && ACCOUNT_ID.test(a.accountId) && typeof a.displayName === 'string' && a.displayName.trim() !== ''
+        ? { accountId: a.accountId, displayName: a.displayName.trim().slice(0, 100) }
+        : null;
+    out.set(issue.key, { id: issue.id, summary: typeof issue.fields?.summary === 'string' ? issue.fields.summary : '', assignee });
   }
   return out;
 }
@@ -188,15 +204,32 @@ export interface RelatedOptions {
   log?: (line: string) => void;
 }
 
-/** Related work for one disruption: Qorren's stored links, and the graph's when it can be read. */
-export async function readRelatedWork(execute: Execute, atl: Atlassian, graph: GraphRequest, disruptionId: string, opts: RelatedOptions): Promise<RelatedWork> {
+/** Why the graph wasn't asked or didn't answer; null when it answered. */
+export type GraphGap = keyof typeof MESSAGES | null;
+
+/** Everything one look-up found: the list and the diagram are both made from it. */
+export interface RelatedLookup {
+  links: StoredLinks;
+  /** The disruption's and its actions' issues the user can see. */
+  issues: Map<string, IssueInfo>;
+  /** Qorren's own links as list items: disruption issue, action issues, decision record pages. */
+  stored: RelatedItem[];
+  gap: GraphGap;
+  /** Each link the graph returned, from the issue it was asked about, including links Qorren also keeps. */
+  graphLinks: Array<{ from: string; item: RelatedItem }>;
+}
+
+export type StoredLinks = Awaited<ReturnType<typeof storedLinks>>;
+
+/** Qorren's stored links for one disruption, and what Teamwork Graph links to them when it can be read. */
+export async function lookUpRelated(execute: Execute, atl: Atlassian, graph: GraphRequest, disruptionId: string, opts: RelatedOptions): Promise<RelatedLookup> {
   const log = opts.log ?? (() => {});
   const queryKey = opts.queryKey === undefined ? RELATED_WORK_QUERY_KEY : opts.queryKey;
   const links = await storedLinks(execute, disruptionId);
   const keys = [...links.disruptionKeys, ...links.actionKeys];
   const pageItems: RelatedItem[] = links.pages.map((id) => ({ kind: 'PAGE', id, title: 'Decision record', href: pageHref(id), via: 'Qorren decision record' }));
 
-  let issues = new Map<string, { id: string; summary: string }>();
+  let issues = new Map<string, IssueInfo>();
   try {
     issues = await readIssues(atl, keys);
   } catch (error) {
@@ -213,21 +246,21 @@ export async function readRelatedWork(execute: Execute, atl: Atlassian, graph: G
     })),
     ...pageItems,
   ];
-  const storedOnly = (message: string): RelatedWork => ({ source: 'STORED', message, items: stored.slice(0, RELATED_SHOWN) });
+  const result = (gap: GraphGap, graphLinks: RelatedLookup['graphLinks'] = []): RelatedLookup => ({ links, issues, stored, gap, graphLinks });
 
-  if (keys.length === 0) return storedOnly(MESSAGES.NO_ISSUE);
-  if (!queryKey) return storedOnly(MESSAGES.NOT_SET_UP);
+  if (keys.length === 0) return result('NO_ISSUE');
+  if (!queryKey) return result('NOT_SET_UP');
   const cloudId = typeof opts.cloudId === 'string' && CLOUD_ID.test(opts.cloudId) ? opts.cloudId : null;
   const starts = keys.filter((k) => issues.has(k)).slice(0, START_ISSUES);
-  if (starts.length === 0) return storedOnly(MESSAGES.NO_ACCESS);
-  if (!cloudId) return storedOnly(MESSAGES.UNAVAILABLE);
+  if (starts.length === 0) return result('NO_ACCESS');
+  if (!cloudId) return result('UNAVAILABLE');
 
   const answers = await Promise.all(
     starts.map(async (key) => {
       try {
-        const result = await graph(RELATED_WORK_GRAPHQL, { queryKey, queryParams: { id: issueAri(cloudId, issues.get(key)!.id) } });
-        if (result.errors && result.errors.length > 0) log(`Teamwork Graph errors for ${key}: ${errorTypes(result.errors).join(', ')}`);
-        return result.data ? parseRelated(result.data, `Teamwork Graph, linked to ${key}`) : null;
+        const answer = await graph(RELATED_WORK_GRAPHQL, { queryKey, queryParams: { id: issueAri(cloudId, issues.get(key)!.id) } });
+        if (answer.errors && answer.errors.length > 0) log(`Teamwork Graph errors for ${key}: ${errorTypes(answer.errors).join(', ')}`);
+        return answer.data ? parseRelated(answer.data, `Teamwork Graph, linked to ${key}`).map((item) => ({ from: key, item })) : null;
       } catch (error) {
         rethrowAuth(error);
         log(`Teamwork Graph call for ${key} failed: ${error instanceof Error ? error.message : String(error)}`);
@@ -235,12 +268,21 @@ export async function readRelatedWork(execute: Execute, atl: Atlassian, graph: G
       }
     }),
   );
-  if (answers.every((a) => a === null)) return storedOnly(MESSAGES.UNAVAILABLE);
+  if (answers.every((a) => a === null)) return result('UNAVAILABLE');
+  return result(null, answers.flatMap((a) => a ?? []));
+}
 
-  // Stored links first, then what only the graph knows, each item once.
-  const seen = new Set(stored.map((i) => `${i.kind}:${i.id}`));
+/** Related work for one disruption, as a list: Qorren's stored links, and the graph's when it can be read. */
+export async function readRelatedWork(execute: Execute, atl: Atlassian, graph: GraphRequest, disruptionId: string, opts: RelatedOptions): Promise<RelatedWork> {
+  return relatedList(await lookUpRelated(execute, atl, graph, disruptionId, opts));
+}
+
+/** The list from one look-up: stored links first, then what only the graph knows, each item once. */
+export function relatedList(found: RelatedLookup): RelatedWork {
+  if (found.gap) return { source: 'STORED', message: MESSAGES[found.gap], items: found.stored.slice(0, RELATED_SHOWN) };
+  const seen = new Set(found.stored.map((i) => `${i.kind}:${i.id}`));
   const fromGraph: RelatedItem[] = [];
-  for (const item of answers.flatMap((a) => a ?? [])) {
+  for (const { item } of found.graphLinks) {
     const id = `${item.kind}:${item.id}`;
     if (seen.has(id)) continue;
     seen.add(id);
@@ -249,6 +291,6 @@ export async function readRelatedWork(execute: Execute, atl: Atlassian, graph: G
   return {
     source: 'GRAPH',
     message: fromGraph.length === 0 ? 'Teamwork Graph has nothing else linked to these issues yet.' : null,
-    items: [...stored, ...fromGraph].slice(0, RELATED_SHOWN),
+    items: [...found.stored, ...fromGraph].slice(0, RELATED_SHOWN),
   };
 }

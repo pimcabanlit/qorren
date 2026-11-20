@@ -38,12 +38,14 @@ import { getFigureWorking } from './planning/working';
 import type { FigureWorking, OrderImpact } from './shared/working';
 import type { OptionTimeline } from './shared/timeline';
 import { createWhatIf, recomputeDisruption, type ScenarioRunBody } from './planning/scenarios';
-import { asUserGraph, readRelatedWork } from './graph/related';
+import { asUserGraph } from './graph/related';
+import { readRelatedGraph } from './graph/related-graph';
 import { findSimilarDecisions } from './planning/similar';
 import { readSetupRecord } from './setup/record';
 import { canRetryNow, computeSetupStatus, shouldRequeue } from './setup/status';
 import type { DataJobStatus, PlantOverview, StartJobResult } from './shared/data';
-import type { AgentActivity, DisruptionDetail, DisruptionFormOptions, DisruptionList, HomeView, RelatedWork, SaveResult, SimilarDecision, WhatIfOptions } from './shared/planning';
+import type { RelatedWorkView } from './shared/related-graph';
+import type { AgentActivity, DisruptionDetail, DisruptionFormOptions, DisruptionList, HomeView, SaveResult, SimilarDecision, WhatIfOptions } from './shared/planning';
 import { readAgentActivity } from './rovo/steps';
 import { askCase, kvsRuns, readTestState, scoreAnswer, startRun } from './rovo/test-runs';
 import type { AgentTestResult, AgentTestRun, AgentTestState } from './shared/agent-test';
@@ -277,13 +279,20 @@ async function getSimilarDecisionsResolver(request: Request): Promise<SimilarDec
   return findSimilarDecisions(forgeExecute, payloadOf(request).disruptionId);
 }
 
-async function getRelatedWorkResolver(request: Request): Promise<RelatedWork> {
-  const none = (message: string): RelatedWork => ({ source: 'STORED', message, items: [] });
+async function getRelatedWorkResolver(request: Request): Promise<RelatedWorkView> {
+  // No diagram without the list: when either can't be read, the section shows the sentence alone.
+  const none = (message: string): RelatedWorkView => ({ work: { source: 'STORED', message, items: [] }, graph: { nodes: [], edges: [], graphRead: false } });
   if (!(await setupReady())) return none(NOT_READY);
   const id = payloadOf(request).disruptionId;
   if (typeof id !== 'string' || id === '' || id.length > 64) return none('That disruption no longer exists.');
   if (!hasScopes(JIRA_SCOPES)) return none(JIRA_NOT_GRANTED);
-  return readRelatedWork(forgeExecute, asUserClient(), asUserGraph, id, { cloudId: request.context?.cloudId, log: (line) => console.log(`[qorren-graph] ${line}`) });
+  // The cloud ID and the account come from the Forge context, never the payload; the account only
+  // decides whether the approver's box says "You".
+  return readRelatedGraph(forgeExecute, asUserClient(), asUserGraph, id, {
+    cloudId: request.context?.cloudId,
+    log: (line) => console.log(`[qorren-graph] ${line}`),
+    viewerAccountId: accountIdOf(request),
+  });
 }
 
 /* Phase 4, task 8: the agent's checked summary and its steps on a disruption. */

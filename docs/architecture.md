@@ -116,8 +116,9 @@ The worked example in the data dictionary, step by step: purchase order line `PO
    raised cards in the same style: the what-ifs, newest first, with "Try a change" and the count used by the heading,
    when each was made beside its name rather than in a column, so the table fits without scrolling sideways;
    then their violations), Similar Cases (such as an earlier delay from the same supplier, with what
-   was chosen and whether its follow-up actions were done), Related work (issues and pages from Teamwork
-   Graph and the stored links), Agent's work (Rovo's summary in a purple card), and Final approval (one card listing
+   was chosen and whether its follow-up actions were done), Related work (a diagram of the disruption, its
+   plant data, its Jira work and its decision, every box a link, then the list of issues and pages from
+   Teamwork Graph and the stored links; see "Related work diagram" below), Agent's work (Rovo's summary in a purple card), and Final approval (one card listing
    its steps in the style of Jira's own setup lists: approve an option, create the Jira actions, write the decision
    record. Each step has a circle with its icon on a dashed line, green with a tick when done, ringed in blue when
    it is the one to do now, greyed out with a lock while it waits for an approval; then its title, what it does,
@@ -490,6 +491,47 @@ knows, each item once, at most 20. The graph is asked from up to 4 of those issu
 cannot help, the screen says so in one line and still shows the stored links: no Jira issue yet, the
 user cannot see the issues, or the graph did not answer. Pushing manufacturing objects into the graph with a `graph:connector` is a stretch
 goal.
+
+### Related work diagram
+
+Above the list, Related work draws the disruption as boxes and lines (build plan, Phase 4.1). UI Kit can't
+place boxes or draw lines, so the diagram is an SVG in a Custom UI resource, `related-graph`, embedded with
+the UI Kit `Frame` component (one per module). It is bundled with the app: no outside scripts, fonts,
+styles or images, no egress, no new scope and no content permission, so the manifest change is a new
+resource only (a minor version).
+
+- **What is drawn** (`app/src/graph/related-graph.ts`, one read with the list in the `getRelatedWork`
+  resolver). Left to right: production orders, the plant chain of each active effect, the disruption with
+  its decision and who decided below it, then its Jira work items with their assignees. The plant chain
+  follows the effect, so every kind of disruption gets one: a late delivery shows its purchase order line,
+  the part it supplies and the orders that need the part in the original plan (`fact_material_requirement`);
+  a machine down shows the machine and the open orders with an operation on it during the outage
+  (`core_production_order_operation`); a quality hold shows the part and the orders that need it; a
+  priority change shows the order and the orders that start later than planned on its machines in the
+  chosen option (`schedule_operation`). Policy pages show where an admin linked them: a part's safety stock
+  page, the changeover rules page of a machine's work center. Orders the original plan breaks come first,
+  marked "At risk". Each lane shows at most three boxes and a "+N more"; before a decision, the decision
+  record and follow-up actions show faded, as "Not yet".
+- **Honest lines.** A line is solid only when Teamwork Graph returned that link (today, Jira-to-Jira
+  links from the persisted query); every other line is one of Qorren's own links, dashed. The legend says
+  which is which.
+- **Where a box leads.** A Jira work item opens in the same tab; a Confluence page or a person's profile
+  (`/jira/people/<accountId>`) opens in a new tab; plant boxes stay inside the disruption: an order opens
+  its working, a machine the chosen or recommended option's schedule before and after, a part or purchase
+  order line Affected orders. Every box with a target is a keyboard link with a spoken name.
+- **People.** Assignees are read with the issues (`assignee`, under `read:jira-work`) and drawn with their
+  initials; a photo would need an images permission. The person who decided shows as "You" to themselves
+  and "Planner" to others.
+- **The Frame and the section talk over Forge's Events API**, which is broadcast, so each side checks the
+  other: the Frame says READY with a random nonce, the section answers with that nonce, a random token of
+  its own and the graph, and a selected box sends OPEN with the token and its target. The Frame only draws
+  and reports; the section checks the target field by field (`parseOpen`), follows only paths on the site,
+  and does the opening. Every text is set as text, never as markup.
+- **Fallback.** The list stays under the diagram, as its text alternative and in case the Frame fails.
+- **Build.** `app/src/frame/related-graph` is built with Vite (`npm run build:frame`) into
+  `app/static/related-graph`, which is committed, so a deploy never ships a stale or missing diagram; CI
+  rebuilds it and fails if the committed files differ. The layout (`layout.ts`) and the drawing as an
+  element tree (`view.ts`) are pure and unit tested; `main.ts` turns the tree into DOM.
 
 ### Background jobs
 
