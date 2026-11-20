@@ -8,6 +8,7 @@
 
 import React, { useEffect, useState } from 'react';
 import {
+  Badge,
   Box,
   Button,
   DynamicTable,
@@ -18,6 +19,7 @@ import {
   Label,
   Link,
   LoadingButton,
+  Lozenge,
   Modal,
   ModalBody,
   ModalFooter,
@@ -25,23 +27,25 @@ import {
   ModalTitle,
   ModalTransition,
   Pressable,
-  RadioGroup,
+  Radio,
   Stack,
   Text,
   TextArea,
+  Tooltip,
   User,
   xcss,
 } from '@forge/react';
 import { ACTION_TYPE_LABELS, RATIONALE_MAX, type ActionView, type DecisionView } from '../../../shared/integrations';
 import type { DisruptionDetail, ScenarioCard } from '../../../shared/planning';
-import { formatKpi, formatPlantTime } from '../../../shared/format';
+import { formatKpi, formatPlantTime, kpiLabel } from '../../../shared/format';
 import { flag } from '../../flags';
 import { failed, invoke } from '../../invoke';
 import { Card } from '../page';
 import { actionStatus, StatusLozenge } from '../status';
-import { tableHead } from '../table-head';
+import { End, HeadText, Inset, tableHead } from '../table-head';
 import { ActionsModal } from './ActionsModal';
 import { textValue } from './common';
+import { KPI_HINTS, RANK_COLUMN_HINT } from './hints';
 import approveIcon from '../../assets/final-approve.svg';
 import actionsIcon from '../../assets/final-actions.svg';
 import recordIcon from '../../assets/final-record.svg';
@@ -54,26 +58,6 @@ export function approveLabel(name: string | undefined): string {
   if (!name) return 'Approve';
   const whatIf = /^What-if (\d+)\b/.exec(name);
   return whatIf ? `Approve what-if ${whatIf[1]}` : 'Approve this option';
-}
-
-/** An option's key figures in one line, for the choice. */
-export function figuresLine(s: ScenarioCard): string {
-  const k = new Map(s.kpis.map((x) => [x.name, x]));
-  const count = (name: string, one: string, many: string) => {
-    const v = k.get(name);
-    if (!v) return null;
-    const n = formatKpi(v.value, v.unit);
-    return `${n} ${n === '1' ? one : many}`;
-  };
-  const lateness = k.get('TOTAL_LATENESS');
-  return [
-    count('LATE_ORDERS', 'late order', 'late orders'),
-    lateness ? `${formatKpi(lateness.value, lateness.unit)} late` : null,
-    count('SAFETY_BREACH_QTY', 'below safety stock', 'below safety stock'),
-    count('OPS_MOVED', 'operation moved', 'operations moved'),
-  ]
-    .filter((x): x is string => x !== null)
-    .join(' · ');
 }
 
 interface Props {
@@ -374,6 +358,82 @@ export const DecisionSection = ({ detail, onChanged }: Props) => {
   );
 };
 
+/** A what-if's changes, in line with its name beside the radio button. */
+const underRadio = xcss({ paddingInlineStart: 'space.300' });
+
+/** The figures the choice shows, the ones the ranking reads first. */
+const CHOICE_COLUMNS = ['LATE_ORDERS', 'TOTAL_LATENESS', 'SAFETY_BREACH_QTY', 'OPS_MOVED'];
+
+/** "What-if 2 · MO-1001 op 10 (ASM) before …" → "What-if 2": its changes are listed under it. */
+const choiceTitle = (s: ScenarioCard) => (s.strategy === 'MANUAL' ? s.name.split(' · ')[0] : s.name);
+
+const ColumnName = ({ name, hint }: { name: string; hint: string | undefined }) =>
+  hint ? (
+    <Tooltip content={hint}>
+      <HeadText>{name}</HeadText>
+    </Tooltip>
+  ) : (
+    <HeadText>{name}</HeadText>
+  );
+
+/**
+ * The feasible options to choose from, best ranked first, as a table: a radio button with each option's
+ * name (a what-if's changes under it), its rank, and its key figures in columns, so they line up and
+ * compare at a glance. The chosen row is highlighted.
+ */
+const ChoiceTable = ({ choices, recommendedId, chosenId, onChoose }: { choices: ScenarioCard[]; recommendedId: string | undefined; chosenId: string | undefined; onChoose: (id: string) => void }) => {
+  const chosen = choices.findIndex((s) => s.scenarioId === chosenId);
+  return (
+    <DynamicTable
+      label="Which option do you approve?"
+      highlightedRowIndex={chosen >= 0 ? chosen : undefined}
+      head={tableHead(
+        [
+          { key: 'option', content: 'Option' },
+          { key: 'rank', content: <ColumnName name="Rank" hint={RANK_COLUMN_HINT} /> },
+          ...CHOICE_COLUMNS.map((name) => ({ key: name, content: <End><ColumnName name={kpiLabel(name)} hint={KPI_HINTS[name]} /></End> })),
+        ],
+        { inset: true },
+      )}
+      rows={choices.map((s) => {
+        const kpis = new Map(s.kpis.map((k) => [k.name, k]));
+        return {
+          key: s.scenarioId,
+          cells: [
+            {
+              key: 'option',
+              content: (
+                <Inset>
+                  <Stack>
+                    <Inline space="space.100" alignBlock="center">
+                      <Radio name="qorren-decide-option" value={s.scenarioId} label={choiceTitle(s)} isChecked={s.scenarioId === chosenId} onChange={() => onChoose(s.scenarioId)} />
+                      {s.scenarioId === recommendedId ? <Lozenge appearance="information">Recommended</Lozenge> : null}
+                    </Inline>
+                    {s.strategy === 'MANUAL'
+                      ? s.changes.map((c) => (
+                          <Box key={c} xcss={underRadio}>
+                            <Text size="small" color="color.text.subtle">
+                              {c}
+                            </Text>
+                          </Box>
+                        ))
+                      : null}
+                  </Stack>
+                </Inset>
+              ),
+            },
+            { key: 'rank', content: s.rank === null ? '' : <Badge appearance={s.rank === 1 ? 'primary' : 'default'}>{s.rank}</Badge> },
+            ...CHOICE_COLUMNS.map((name) => {
+              const k = kpis.get(name);
+              return { key: name, content: <End><Text>{k ? formatKpi(k.value, k.unit) : '–'}</Text></End> };
+            }),
+          ],
+        };
+      })}
+    />
+  );
+};
+
 const Decide = ({ detail, onChanged }: Props) => {
   const choices = detail.scenarios
     .filter((s) => s.type === 'ALTERNATIVE' && s.state === 'COMPUTED' && s.feasible && s.decision !== 'REJECTED')
@@ -391,11 +451,6 @@ const Decide = ({ detail, onChanged }: Props) => {
   const chosen = choices.find((s) => s.scenarioId === scenarioId);
   const isRecommended = scenarioId !== undefined && scenarioId === recommendedId;
   const needsReason = !isRecommended;
-  const options = choices.map((s) => ({
-    name: 'qorren-decide-option',
-    value: s.scenarioId,
-    label: `${s.name}${s.scenarioId === recommendedId ? ' (recommended)' : s.rank !== null ? ` (ranked ${s.rank})` : ''}: ${figuresLine(s)}`,
-  }));
 
   const send = async (verdict: 'APPROVE' | 'REJECT') => {
     if (!scenarioId) return setNotice('Choose an option.');
@@ -429,7 +484,7 @@ const Decide = ({ detail, onChanged }: Props) => {
         <Text weight="bold" size="small">
           Which option do you approve?
         </Text>
-        <RadioGroup name="qorren-decide-option" options={options} value={scenarioId ?? ''} onChange={(e: { target: { value?: unknown } }) => setScenarioId(typeof e.target.value === 'string' ? e.target.value : undefined)} />
+        <ChoiceTable choices={choices} recommendedId={recommendedId} chosenId={scenarioId} onChoose={setScenarioId} />
       </Stack>
       <Stack space="space.050">
         <Label labelFor="qorren-decide-reason">{needsReason ? 'Why this option (required)' : 'Reason'}</Label>

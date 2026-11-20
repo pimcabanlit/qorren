@@ -1072,12 +1072,16 @@ describe('the decision and its Jira actions', () => {
     handlers.decide = () => ({ ok: true, id: 'dec-1' });
     await open(COMPUTED);
     expect(all(renderer)).toContain('Approving records the decision in Qorren only');
-    const radios = renderer.root.find((n) => is(n, 'RadioGroup') && n.props.name === 'qorren-decide-option');
-    expect(radios.props.value).toBe('sB');
-    expect((radios.props.options as Array<{ label: string }>).map((o) => o.label)).toEqual([
-      'Earliest due date first (recommended): 0 late orders · 0 min late · 0 below safety stock · 2 operations moved',
-      'Keep the sequence (ranked 2): 1 late order · 120 min late · 2 below safety stock · 1 operation moved',
-    ]);
+    // The choice is a table: a radio button with each option's name, its rank and its figures in columns,
+    // the recommended one chosen at first, tagged and highlighted.
+    const choice = renderer.root.find((n) => is(n, 'DynamicTable') && n.props.label === 'Which option do you approve?');
+    expect(choice.props.head.cells.map((c: { key: string }) => c.key)).toEqual(['option', 'rank', 'LATE_ORDERS', 'TOTAL_LATENESS', 'SAFETY_BREACH_QTY', 'OPS_MOVED']);
+    expect(choice.props.head.cells[0].content.props.inset).toBe(true);
+    const radios = choice.findAll((n) => is(n, 'Radio'));
+    expect(radios.map((r) => `${r.props.label}${r.props.isChecked ? ' (chosen)' : ''}`)).toEqual(['Earliest due date first (chosen)', 'Keep the sequence']);
+    expect(radios.every((r) => r.props.name === 'qorren-decide-option')).toBe(true);
+    expect(rowsOf('Which option do you approve?')).toEqual(['Recommended 1 0 0 min 0 2', '2 1 120 min 2 1']);
+    expect(choice.props.highlightedRowIndex).toBe(0);
     // The steps, as a list in the style of Jira's setup lists: one card, a circle per step on a dashed line,
     // the step to do now ringed in blue, a later one greyed out with a lock until an option is approved.
     expect(renderer.root.findAll((n) => is(n, 'ProgressTracker'))).toHaveLength(0);
@@ -1096,11 +1100,22 @@ describe('the decision and its Jira actions', () => {
     const dashes = (r: ReactTestInstance) => r.findAll((n) => is(n, 'Box') && n.props.xcss?.borderRightStyle === 'dashed').length;
     expect(stepRows.map(dashes)).toEqual([1, 1]);
     // The form is in the first step, and the decision buttons come straight after it.
-    expect(stepRows[0].findAll((n) => is(n, 'RadioGroup'))).toHaveLength(1);
+    expect(stepRows[0].findAll((n) => is(n, 'Radio'))).toHaveLength(2);
     await act(async () => button(renderer, 'Approve this option').props.onClick());
     await flush();
     expect(calls.find((c) => c.name === 'decide')?.payload).toEqual({ disruptionId: 'd-new', scenarioId: 'sB', verdict: 'APPROVE', rationale: '' });
     expect(flags).toHaveLength(1);
+  });
+
+  it('offers a feasible what-if by its short name, with its changes under it and its figures in the columns', async () => {
+    const whatIf = card({
+      scenarioId: 's-w1', name: 'What-if 1 · MO-1001 op 10 (ASM) on ASM-02', strategy: 'MANUAL', rank: 3, changes: ['MO-1001 op 10 (ASM) on ASM-02'],
+      kpis: kpis('2.0000', '4780.0000', '0.0000', '57.0000', '0.0000', '93.3000'),
+    });
+    await open({ ...COMPUTED, scenarios: [...COMPUTED.scenarios, whatIf] });
+    const choice = renderer.root.find((n) => is(n, 'DynamicTable') && n.props.label === 'Which option do you approve?');
+    expect(choice.findAll((n) => is(n, 'Radio')).map((r) => r.props.label)).toEqual(['Earliest due date first', 'Keep the sequence', 'What-if 1']);
+    expect(rowsOf('Which option do you approve?')[2]).toBe('MO-1001 op 10 (ASM) on ASM-02 3 2 4,780 min 0 57');
   });
 
   it('asks for a reason before approving another option or rejecting, and sends none without one', async () => {
@@ -1108,8 +1123,12 @@ describe('the decision and its Jira actions', () => {
     await open(COMPUTED);
     await act(async () => button(renderer, 'Reject the recommendation').props.onClick());
     expect(all(renderer)).toContain('Say why you are rejecting the recommendation.');
-    const radios = () => renderer.root.find((n) => is(n, 'RadioGroup') && n.props.name === 'qorren-decide-option');
-    act(() => radios().props.onChange({ target: { value: 'sA' } }));
+    const radio = (value: string) => renderer.root.find((n) => is(n, 'Radio') && n.props.value === value);
+    act(() => radio('sA').props.onChange({ target: { value: 'sA' } }));
+    // The chosen row moves with the choice.
+    expect(radio('sA').props.isChecked).toBe(true);
+    expect(radio('sB').props.isChecked).toBe(false);
+    expect(renderer.root.find((n) => is(n, 'DynamicTable') && n.props.label === 'Which option do you approve?').props.highlightedRowIndex).toBe(1);
     expect(renderer.root.findAll((n) => (is(n, 'LoadingButton') || is(n, 'Button')) && textOf(n).trim() === 'Reject the recommendation')).toHaveLength(0);
     await act(async () => button(renderer, 'Approve this option').props.onClick());
     expect(all(renderer)).toContain('Say why you are choosing this option instead of the recommended one.');
@@ -1134,7 +1153,7 @@ describe('the decision and its Jira actions', () => {
     expect(stepRows[0].find((n) => is(n, 'Icon')).props.glyph).toBe('check-circle');
     expect(circle(stepRows[1]).props.xcss.borderColor).toBe('color.border.brand');
     expect(textOf(stepRows[1])).toContain('To do');
-    expect(renderer.root.findAll((n) => is(n, 'RadioGroup'))).toHaveLength(0);
+    expect(renderer.root.findAll((n) => is(n, 'Radio'))).toHaveLength(0);
     expect(buttons(renderer, 'Try a change').every((b) => b.props.isDisabled === true)).toBe(true);
     expect(buttons(renderer, 'Review and approve')).toHaveLength(0);
     expect(renderer.root.findAll((n) => is(n, 'Lozenge') && textOf(n).trim() === 'Approved' && n.props.appearance === 'success').length).toBeGreaterThan(0);
