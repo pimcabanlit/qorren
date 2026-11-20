@@ -689,7 +689,8 @@ const Comparison = ({ scenarios, recommendedId, onShow, onShowTimeline }: { scen
     <WideTable>
       <DynamicTable
         label="Options side by side"
-        highlightedRowIndex={recommended >= 0 ? recommended : undefined}
+        // A list, not the number: DynamicTable ignores a highlighted row index of 0, the first row.
+        highlightedRowIndex={recommended >= 0 ? [recommended] : undefined}
         head={tableHead(
           [
             { key: 'option', content: 'Option' },

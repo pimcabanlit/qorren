@@ -482,7 +482,7 @@ describe('the Disruptions page', () => {
     expect(textOf(headline)).toContain('Keep the sequence');
     expect(textOf(headline)).toContain('Ranked 2 of 2 feasible options');
     const table = renderer.root.find((n) => is(n, 'DynamicTable') && n.props.label === 'Options side by side');
-    expect(table.props.highlightedRowIndex).toBe(2);
+    expect(table.props.highlightedRowIndex).toEqual([2]);
   });
 
   it('says so when no option is feasible', async () => {
@@ -1081,7 +1081,8 @@ describe('the decision and its Jira actions', () => {
     expect(radios.map((r) => `${r.props.label}${r.props.isChecked ? ' (chosen)' : ''}`)).toEqual(['Earliest due date first (chosen)', 'Keep the sequence']);
     expect(radios.every((r) => r.props.name === 'qorren-decide-option')).toBe(true);
     expect(rowsOf('Which option do you approve?')).toEqual(['Recommended 1 0 0 min 0 2', '2 1 120 min 2 1']);
-    expect(choice.props.highlightedRowIndex).toBe(0);
+    // As a list: DynamicTable takes a bare 0 for no highlight at all.
+    expect(choice.props.highlightedRowIndex).toEqual([0]);
     // The steps, as a list in the style of Jira's setup lists: one card, a circle per step on a dashed line,
     // the step to do now ringed in blue, a later one greyed out with a lock until an option is approved.
     expect(renderer.root.findAll((n) => is(n, 'ProgressTracker'))).toHaveLength(0);
@@ -1128,7 +1129,7 @@ describe('the decision and its Jira actions', () => {
     // The chosen row moves with the choice.
     expect(radio('sA').props.isChecked).toBe(true);
     expect(radio('sB').props.isChecked).toBe(false);
-    expect(renderer.root.find((n) => is(n, 'DynamicTable') && n.props.label === 'Which option do you approve?').props.highlightedRowIndex).toBe(1);
+    expect(renderer.root.find((n) => is(n, 'DynamicTable') && n.props.label === 'Which option do you approve?').props.highlightedRowIndex).toEqual([1]);
     expect(renderer.root.findAll((n) => (is(n, 'LoadingButton') || is(n, 'Button')) && textOf(n).trim() === 'Reject the recommendation')).toHaveLength(0);
     await act(async () => button(renderer, 'Approve this option').props.onClick());
     expect(all(renderer)).toContain('Say why you are choosing this option instead of the recommended one.');

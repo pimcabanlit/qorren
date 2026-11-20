@@ -358,6 +358,10 @@ export const DecisionSection = ({ detail, onChanged }: Props) => {
   );
 };
 
+// The head's band reaches a little past the table's left edge (see table-head.tsx); cut there, it starts in
+// line with the step's text above it.
+const clipBand = xcss({ overflowX: 'hidden' });
+
 /** A what-if's changes, in line with its name beside the radio button. */
 const underRadio = xcss({ paddingInlineStart: 'space.300' });
 
@@ -384,53 +388,56 @@ const ColumnName = ({ name, hint }: { name: string; hint: string | undefined }) 
 const ChoiceTable = ({ choices, recommendedId, chosenId, onChoose }: { choices: ScenarioCard[]; recommendedId: string | undefined; chosenId: string | undefined; onChoose: (id: string) => void }) => {
   const chosen = choices.findIndex((s) => s.scenarioId === chosenId);
   return (
-    <DynamicTable
-      label="Which option do you approve?"
-      highlightedRowIndex={chosen >= 0 ? chosen : undefined}
-      head={tableHead(
-        [
-          { key: 'option', content: 'Option' },
-          { key: 'rank', content: <ColumnName name="Rank" hint={RANK_COLUMN_HINT} /> },
-          ...CHOICE_COLUMNS.map((name) => ({ key: name, content: <End><ColumnName name={kpiLabel(name)} hint={KPI_HINTS[name]} /></End> })),
-        ],
-        { inset: true },
-      )}
-      rows={choices.map((s) => {
-        const kpis = new Map(s.kpis.map((k) => [k.name, k]));
-        return {
-          key: s.scenarioId,
-          cells: [
-            {
-              key: 'option',
-              content: (
-                <Inset>
-                  <Stack>
-                    <Inline space="space.100" alignBlock="center">
-                      <Radio name="qorren-decide-option" value={s.scenarioId} label={choiceTitle(s)} isChecked={s.scenarioId === chosenId} onChange={() => onChoose(s.scenarioId)} />
-                      {s.scenarioId === recommendedId ? <Lozenge appearance="information">Recommended</Lozenge> : null}
-                    </Inline>
-                    {s.strategy === 'MANUAL'
-                      ? s.changes.map((c) => (
-                          <Box key={c} xcss={underRadio}>
-                            <Text size="small" color="color.text.subtle">
-                              {c}
-                            </Text>
-                          </Box>
-                        ))
-                      : null}
-                  </Stack>
-                </Inset>
-              ),
-            },
-            { key: 'rank', content: s.rank === null ? '' : <Badge appearance={s.rank === 1 ? 'primary' : 'default'}>{s.rank}</Badge> },
-            ...CHOICE_COLUMNS.map((name) => {
-              const k = kpis.get(name);
-              return { key: name, content: <End><Text>{k ? formatKpi(k.value, k.unit) : '–'}</Text></End> };
-            }),
+    <Box xcss={clipBand}>
+      <DynamicTable
+        label="Which option do you approve?"
+        // A list, not the number: DynamicTable ignores a highlighted row index of 0, the first row.
+        highlightedRowIndex={chosen >= 0 ? [chosen] : undefined}
+        head={tableHead(
+          [
+            { key: 'option', content: 'Option' },
+            { key: 'rank', content: <ColumnName name="Rank" hint={RANK_COLUMN_HINT} /> },
+            ...CHOICE_COLUMNS.map((name) => ({ key: name, content: <End><ColumnName name={kpiLabel(name)} hint={KPI_HINTS[name]} /></End> })),
           ],
-        };
-      })}
-    />
+          { inset: true },
+        )}
+        rows={choices.map((s) => {
+          const kpis = new Map(s.kpis.map((k) => [k.name, k]));
+          return {
+            key: s.scenarioId,
+            cells: [
+              {
+                key: 'option',
+                content: (
+                  <Inset>
+                    <Stack>
+                      <Inline space="space.100" alignBlock="center">
+                        <Radio name="qorren-decide-option" value={s.scenarioId} label={choiceTitle(s)} isChecked={s.scenarioId === chosenId} onChange={() => onChoose(s.scenarioId)} />
+                        {s.scenarioId === recommendedId ? <Lozenge appearance="information">Recommended</Lozenge> : null}
+                      </Inline>
+                      {s.strategy === 'MANUAL'
+                        ? s.changes.map((c) => (
+                            <Box key={c} xcss={underRadio}>
+                              <Text size="small" color="color.text.subtle">
+                                {c}
+                              </Text>
+                            </Box>
+                          ))
+                        : null}
+                    </Stack>
+                  </Inset>
+                ),
+              },
+              { key: 'rank', content: s.rank === null ? '' : <Badge appearance={s.rank === 1 ? 'primary' : 'default'}>{s.rank}</Badge> },
+              ...CHOICE_COLUMNS.map((name) => {
+                const k = kpis.get(name);
+                return { key: name, content: <End><Text>{k ? formatKpi(k.value, k.unit) : '–'}</Text></End> };
+              }),
+            ],
+          };
+        })}
+      />
+    </Box>
   );
 };
 
