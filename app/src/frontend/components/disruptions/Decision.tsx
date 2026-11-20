@@ -363,10 +363,12 @@ const CHOICE_COLUMNS = [
   { name: 'LATE_ORDERS', width: xcss({ width: '88px' }) },
   { name: 'TOTAL_LATENESS', width: xcss({ width: '104px' }) },
   { name: 'SAFETY_BREACH_QTY', width: xcss({ width: '128px' }) },
-  { name: 'OPS_MOVED', width: xcss({ width: '128px' }) },
+  { name: 'OPS_MOVED', width: xcss({ width: '124px' }) },
 ];
-const rankColumn = xcss({ width: '56px' });
-const optionColumn = xcss({ flexGrow: 1, minWidth: '0px' });
+const rankColumn = xcss({ width: '48px' });
+// The option takes the space the other columns leave, whatever its text: from a width of 0, not from its
+// text's width, which would squeeze the figures' columns on a row with a long change.
+const optionColumn = xcss({ flexGrow: 1, width: '0px', minWidth: '0px' });
 
 /** Rows shown before the list scrolls: the best ranked five. */
 export const CHOICES_SHOWN = 5;
