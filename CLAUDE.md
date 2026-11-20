@@ -153,7 +153,7 @@ forge lint          # after every manifest change; needs the signed-in CLI, so C
   summary and the step list), `numbers.ts` (the number check), `trace.ts` (where each number in a summary came from), `test-set.ts` and `test-runs.ts` (the agent test
   set's questions and scoring, and its runs in KVS), and `prompt/qorren-planner.txt` (the agent's prompt, a
   manifest resource).
-- `app/src/graph/related.ts`: related Jira issues and Confluence pages through Teamwork Graph, after Qorren's own links.
+- `app/src/graph/related.ts`: related Jira issues and Confluence pages through Teamwork Graph, after Qorren's own links, and from the graph who each issue is assigned to and who wrote each policy page (persisted queries, keys in `QUERY_KEYS`).
   `app/src/graph/related-graph.ts`: the Related work diagram's boxes and lines, from the disruption's effects, plant
   rows, decision, Jira issues and the graph's answer (`buildRelatedGraph` is pure). `app/src/shared/related-graph.ts`
   is its contract and the checks on every message across the Frame. `app/src/frame/related-graph/`: the Frame (a

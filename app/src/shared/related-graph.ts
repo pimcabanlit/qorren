@@ -56,14 +56,15 @@ export interface GraphNode {
   target: GraphTarget | null;
   /**
    * Where in its lane, top to bottom: groups follow each other, and rows stack inside a group. A plant
-   * chain is one group (policy, part, purchase order line); an action and its assignee are one group;
-   * the disruption, its decision and the person who decided are rows 0 to 2 of the centre.
+   * chain is one group (who keeps the policy, policy, part, purchase order line); an action and its
+   * assignee are one group; the disruption's assignee, the disruption, its decision and the person who
+   * decided are rows -1 to 2 of the centre.
    */
   group: number;
   row: number;
 }
 
-/** GRAPH: Teamwork Graph returned this link. QORREN: from Qorren's own rows, or read from Jira. */
+/** GRAPH: Teamwork Graph returned this link or this person. QORREN: from Qorren's own rows, or read from Jira. */
 export type GraphEdgeSource = 'GRAPH' | 'QORREN';
 
 export interface GraphEdge {
@@ -107,6 +108,7 @@ export const EDGE_LABELS = {
   approvedBy: 'Approved by',
   chosenBy: 'Chosen by',
   assignee: 'Assignee',
+  maintainedBy: 'Maintained by',
   notYet: 'Not yet',
 } as const;
 
