@@ -263,6 +263,62 @@ not its unrelated sections). Choices made while building:
     notes; and the agent test set passes at least as often as before with fewer action calls per
     question.
 
+### Phase 4.1: Related work as a graph (from Fri Nov 20, before the Dec 14 feature freeze)
+
+Pim's request (Nov 20): show Related work as a diagram, in the style of the Teamwork Graph sketch, with
+every box clickable and leading to its source. It strengthens the Teamwork Graph bonus prize and shows it
+in a few seconds of video. It is a sub-phase of Phase 4 task 6, and it changes how Related work looks,
+not what it reads.
+
+Decisions made before building:
+
+- **Drawn in a `Frame`.** UI Kit can't draw lines or place boxes at exact positions, so the diagram is an
+  SVG in a Custom UI resource embedded with the UI Kit `Frame` component (one per module; Jira global
+  pages support it). It is bundled with the app and runs on Atlassian like the rest of Qorren: no
+  outside scripts, fonts or styles, no egress, no new scopes, and no `unsafe-inline` content permission.
+  The diagram is drawn in code, without a diagram library.
+- **Built from the disruption's effects, not from its type.** Each `disruption_effect` target is the box
+  beside the disruption, then the plant data that follows from it: a late delivery shows the purchase
+  order, the part and the production orders that need it ("Delayed"); a machine down shows the machine
+  and the orders on it ("Down"); a quality hold shows the part and the orders that need it ("On hold"); a
+  priority change shows the production order and the orders it pushes back ("Reprioritised"). Several
+  effects give several boxes. Policy pages show where they are linked: safety stock pages to parts,
+  changeover pages to machines ("Governed by").
+- **The same Jira and decision side for every disruption:** its Jira issue, the action issues with their
+  assignees, the decision record page and the person who decided.
+- **Honest lines.** A line is solid ("From Teamwork Graph") only when Teamwork Graph returned that link;
+  today that is Jira-to-Jira links, from the persisted query. Every other line is one of Qorren's own
+  links, dashed. With the graph unavailable, every line is dashed and the existing message shows.
+- **Fixed lanes:** plant data on the left, the disruption in the centre, Jira on the right, the decision
+  below. Each lane shows at most three boxes and "+N more". Before a decision, the decision record and
+  action boxes show faded as "not yet".
+- **People, not teams.** Qorren stores an account for each action, so assignees show a name and photo
+  read from the Jira data Qorren already reads; anything an existing scope can't give gets a plain label
+  ("Planner").
+- **Plain icons, not product logos,** so nothing third party is drawn by Qorren (submission rules).
+- **Every box is a link:** a Jira issue or Confluence page opens it; a part, machine or production order
+  goes to Qorren's own page for it; a person opens their profile. Links are keyboard reachable.
+- **The current list stays** under the diagram, for screen readers and as the fallback if the Frame
+  fails.
+
+1. **The graph's data.** One read for the disruption's nodes and edges, with a shared contract, built in
+   code from stored rows and the Teamwork Graph answer, and a pure layout function that places them in
+   their lanes.
+   Done when: tests on the sample plant give the expected boxes, lines, labels and links for each of the
+   four effect types and for a disruption with two effects; before a decision the decision and action
+   boxes are placeholders; with the graph unavailable no line is marked as from Teamwork Graph; and the
+   same input always gives the same layout.
+2. **The Frame.** The Custom UI resource, its build, and its place in the manifest and on the Related work
+   section, in light and dark themes.
+   Done when: `forge lint` passes with the scopes unchanged; CI builds the resource; on the demo site the
+   diagram draws for a late delivery (POL-3001) and a machine down (ASM-02), every box opens its source,
+   and it fits the section at 1280px in full screen, with a screenshot of each.
+3. **Fallback and readiness.** The list under the diagram, a text alternative, and the
+   `forge-app-review` and `forge-security-review` skills on the manifest change.
+   Done when: with the Frame failing, Related work still lists the items with no error; every review
+   finding is fixed or answered in the PR; and architecture.md, requirements-map.md, forge-setup.md and
+   CLAUDE.md describe the Frame and its build.
+
 ### Phase 5: Product readiness (Tue Dec 8 to Mon Dec 14)
 
 1. **Fresh-install test.** Install on a second, clean site with only the setup instructions, as a judge
