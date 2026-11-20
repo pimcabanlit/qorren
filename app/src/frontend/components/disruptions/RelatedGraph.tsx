@@ -17,6 +17,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Frame } from '@forge/react';
 import { events, router } from '@forge/bridge';
 import { GRAPH_EVENTS, parseOpen, parseReady, type GraphTarget, type RelatedGraph } from '../../../shared/related-graph';
+import { frameHeight } from '../../../frame/related-graph/layout';
 
 /** The targets that stay inside the disruption page. */
 export type InsideTarget = Extract<GraphTarget, { type: 'ORDER' | 'TIMELINE' | 'SECTION' }>;
@@ -80,5 +81,7 @@ export const RelatedGraphFrame = ({ graph, onInside }: { graph: RelatedGraph; on
   // A new graph (the section loaded again) goes to the Frame that is already listening.
   useEffect(send, [graph]);
 
-  return <Frame resource={RELATED_GRAPH_RESOURCE} width="100%" />;
+  // A set height, from the same layout the Frame draws with: Frame's auto-resize left the diagram cut off
+  // behind a scrollbar on Jira (Nov 20).
+  return <Frame resource={RELATED_GRAPH_RESOURCE} width="100%" height={`${frameHeight(graph)}px`} />;
 };

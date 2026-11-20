@@ -88,6 +88,7 @@ const { filterDisruptions, NO_FILTERS } = await import('../src/frontend/componen
 const { Panel } = await import('../src/frontend/issue-panel');
 const { AgentTestSet } = await import('../src/frontend/components/admin/AgentTestSet');
 const { rovoReference } = await import('../src/frontend/components/disruptions/Context');
+const { frameHeight } = await import('../src/frame/related-graph/layout');
 const { GetStarted } = await import('../src/frontend/components/admin/GetStarted');
 const { TimelineBody } = await import('../src/frontend/components/disruptions/Timeline');
 const { Routed } = await import('../src/frontend/global-page');
@@ -1074,7 +1075,10 @@ describe('what surrounds a disruption: similar decisions, related work and Rovo'
     handlers.getOptionTimeline = () => null;
     await open(COMPUTED);
     await openSection('Related work');
-    expect(renderer.root.find((n) => is(n, 'Frame')).props.resource).toBe('related-graph');
+    const frame = renderer.root.find((n) => is(n, 'Frame'));
+    expect(frame.props.resource).toBe('related-graph');
+    // Sized from the same layout the Frame draws with, so nothing is cut off behind a scrollbar.
+    expect(frame.props.height).toBe(`${frameHeight(graph as never)}px`);
     // The list stays, as the text alternative and the fallback.
     expect(all(renderer)).toContain('QRN-1: ASM-02 down');
     // Nothing is sent until the Frame says it is ready, and then only to that Frame.
