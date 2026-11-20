@@ -522,7 +522,8 @@ describe('the Disruptions page', () => {
     // No status line under the title: the page header has no lozenges.
     expect(nav.findAll((n) => is(n, 'Lozenge') && ['Needs decision', 'Machine down', 'Late delivery'].includes(textOf(n).trim()))).toHaveLength(0);
     // Each detail is a box as on Jira's summary page: an icon on a tile, the fact in bold, and what it is under it.
-    const boxes = renderer.root.findAll((n) => is(n, 'Inline') && n.props.alignBlock === 'stretch');
+    const stepInlines = renderer.root.findAll((n) => String(n.props.testId ?? '').startsWith('qorren-step-')).flatMap((r) => r.findAll((n) => is(n, 'Inline')));
+    const boxes = renderer.root.findAll((n) => is(n, 'Inline') && n.props.alignBlock === 'stretch' && !stepInlines.includes(n));
     expect(boxes.map((row) => row.findAll((n) => is(n, 'Icon')).map((i) => i.props.glyph))).toEqual([['warning'], ['tools', 'calendar', 'work-item']]);
     const fact = (label: string) => {
       // The innermost Stack that holds the label: the fact and its label, nothing else.
@@ -1077,8 +1078,25 @@ describe('the decision and its Jira actions', () => {
       'Earliest due date first (recommended): 0 late orders · 0 min late · 0 below safety stock · 2 operations moved',
       'Keep the sequence (ranked 2): 1 late order · 120 min late · 2 below safety stock · 1 operation moved',
     ]);
-    const steps = renderer.root.find((n) => is(n, 'ProgressTracker')).props.items as Array<{ label: string; status: string }>;
-    expect(steps.map((i) => `${i.label}: ${i.status}`)).toEqual(['Approve an option: current', 'Create Jira actions: unvisited']);
+    // The steps, as a list in the style of Jira's setup lists: one card, a circle per step on a dashed line,
+    // the step to do now ringed in blue, a later one greyed out with a lock until an option is approved.
+    expect(renderer.root.findAll((n) => is(n, 'ProgressTracker'))).toHaveLength(0);
+    const card = renderer.root.find((n) => n.props.testId === 'qorren-final-approval' && is(n, 'Box'));
+    expect(card.props.xcss).toMatchObject({ backgroundColor: 'elevation.surface.raised', boxShadow: 'elevation.shadow.raised' });
+    const stepRows = card.findAll((n) => is(n, 'Box') && String(n.props.testId ?? '').startsWith('qorren-step-'));
+    expect(stepRows.map((r) => r.props.testId)).toEqual(['qorren-step-approve', 'qorren-step-actions']);
+    const titles = stepRows.map((r) => textOf(r.find((n) => is(n, 'Heading'))).trim());
+    expect(titles).toEqual(['Approve an option', 'Create Jira actions']);
+    const circle = (r: ReactTestInstance) => r.find((n) => is(n, 'Box') && n.props.xcss?.borderRadius === 'radius.full');
+    expect(circle(stepRows[0]).props.xcss.borderColor).toBe('color.border.brand');
+    expect(circle(stepRows[1]).props.xcss.opacity).toBe('opacity.disabled');
+    expect(textOf(stepRows[1])).toContain('Opens once an option is approved');
+    expect(stepRows[1].find((n) => is(n, 'Icon')).props.glyph).toBe('lock');
+    // The dashed line runs from the first circle down to the next; nothing above the first or below the last.
+    const dashes = (r: ReactTestInstance) => r.findAll((n) => is(n, 'Box') && n.props.xcss?.borderRightStyle === 'dashed').length;
+    expect(stepRows.map(dashes)).toEqual([1, 1]);
+    // The form is in the first step, and the decision buttons come straight after it.
+    expect(stepRows[0].findAll((n) => is(n, 'RadioGroup'))).toHaveLength(1);
     await act(async () => button(renderer, 'Approve this option').props.onClick());
     await flush();
     expect(calls.find((c) => c.name === 'decide')?.payload).toEqual({ disruptionId: 'd-new', scenarioId: 'sB', verdict: 'APPROVE', rationale: '' });
@@ -1108,6 +1126,14 @@ describe('the decision and its Jira actions', () => {
     handlers.confirmActions = () => ({ ok: true, message: 'Created QRN-1, QRN-2.', created: ['QRN-1', 'QRN-2'] });
     await open(APPROVED);
     expect(all(renderer)).toContain('Approved: Earliest due date first');
+    // Approving is done: its circle is green with a tick, and creating the actions is the step to do now.
+    const stepRows = renderer.root.findAll((n) => is(n, 'Box') && String(n.props.testId ?? '').startsWith('qorren-step-'));
+    const circle = (r: ReactTestInstance) => r.find((n) => is(n, 'Box') && n.props.xcss?.borderRadius === 'radius.full');
+    expect(circle(stepRows[0]).props.xcss.borderColor).toBe('color.border.success');
+    expect(stepRows[0].find((n) => is(n, 'Image')).props.alt).toBe('Approve an option: done');
+    expect(stepRows[0].find((n) => is(n, 'Icon')).props.glyph).toBe('check-circle');
+    expect(circle(stepRows[1]).props.xcss.borderColor).toBe('color.border.brand');
+    expect(textOf(stepRows[1])).toContain('To do');
     expect(renderer.root.findAll((n) => is(n, 'RadioGroup'))).toHaveLength(0);
     expect(buttons(renderer, 'Try a change').every((b) => b.props.isDisabled === true)).toBe(true);
     expect(buttons(renderer, 'Review and approve')).toHaveLength(0);
@@ -1142,7 +1168,11 @@ describe('the decision and its Jira actions', () => {
     act(() => renderer.unmount());
     handlers.writeDecisionPage = () => ({ ok: true, message: 'Wrote it.', page: { id: '1', href: '/wiki/pages/viewpage.action?pageId=1' } });
     await open({ ...APPROVED, confluence: true });
-    await act(async () => button(renderer, 'Write a decision record in Confluence').props.onClick());
+    // Three steps with Confluence; writing the record can be done now, though the actions come first.
+    const stepRows = renderer.root.findAll((n) => is(n, 'Box') && String(n.props.testId ?? '').startsWith('qorren-step-'));
+    expect(stepRows.map((r) => r.props.testId)).toEqual(['qorren-step-approve', 'qorren-step-actions', 'qorren-step-record']);
+    expect(button(renderer, 'Write the decision record').props.appearance).toBe('default');
+    await act(async () => button(renderer, 'Write the decision record').props.onClick());
     expect(calls.some((c) => c.name === 'writeDecisionPage')).toBe(false);
     await act(async () => button(renderer, 'Write the page').props.onClick());
     await flush();

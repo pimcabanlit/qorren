@@ -117,8 +117,11 @@ The worked example in the data dictionary, step by step: purchase order line `PO
    when each was made beside its name rather than in a column, so the table fits without scrolling sideways;
    then their violations), Similar Cases (such as an earlier delay from the same supplier, with what
    was chosen and whether its follow-up actions were done), Related work (issues and pages from Teamwork
-   Graph and the stored links), Agent's work (Rovo's summary in a purple card), and Final approval (a
-   progress tracker: approve an option, create the Jira actions, write the decision record). Tooltips give
+   Graph and the stored links), Agent's work (Rovo's summary in a purple card), and Final approval (one card listing
+   its steps in the style of Jira's own setup lists: approve an option, create the Jira actions, write the decision
+   record. Each step has a circle with its icon on a dashed line, green with a tick when done, ringed in blue when
+   it is the one to do now, greyed out with a lock while it waits for an approval; then its title, what it does,
+   what it holds (the choice of options, the actions table) and a status line with what to do). Tooltips give
    the basis of feasibility and of the ranking; an order's risk (material, capacity and delivery) is in its working. Every figure and every affected
    order can be selected to **show the working**: the stored rows it comes from, with the figure added up
    again in code and checked against the one shown ([data-dictionary.md](data-dictionary.md), Show the

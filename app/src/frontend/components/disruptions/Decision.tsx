@@ -1,14 +1,19 @@
-// Final approval: one guided path, with a progress tracker for its steps. First the planner approves the
-// recommended option, approves another feasible one (with a reason), or rejects the recommendation (with a
-// reason); every feasible option is listed with its key figures, so the choice is in view. Once an option
-// is approved, its follow-up actions can be created in Jira after the planner checks the list, and, when
-// Confluence is connected, the decision can be written as a page. A Jira flag confirms each step.
+// Final approval: one guided path, laid out as a list of steps in the style of Jira's own setup lists: a
+// circle with an icon for each step on a dashed line, its title, what it does, what it holds, and a status
+// line with what to do. First the planner approves the recommended option, approves another feasible one
+// (with a reason), or rejects the recommendation (with a reason); every feasible option is listed with its
+// key figures, so the choice is in view. Once an option is approved, its follow-up actions can be created in
+// Jira after the planner checks the list, and, when Confluence is connected, the decision can be written as a
+// page. A step that waits for an earlier one is greyed out with a lock. A Jira flag confirms each step.
 
 import React, { useEffect, useState } from 'react';
 import {
+  Box,
   Button,
   DynamicTable,
   Heading,
+  Icon,
+  Image,
   Inline,
   Label,
   Link,
@@ -19,12 +24,13 @@ import {
   ModalHeader,
   ModalTitle,
   ModalTransition,
-  ProgressTracker,
+  Pressable,
   RadioGroup,
   Stack,
   Text,
   TextArea,
   User,
+  xcss,
 } from '@forge/react';
 import { ACTION_TYPE_LABELS, RATIONALE_MAX, type ActionView, type DecisionView } from '../../../shared/integrations';
 import type { DisruptionDetail, ScenarioCard } from '../../../shared/planning';
@@ -36,6 +42,10 @@ import { actionStatus, StatusLozenge } from '../status';
 import { tableHead } from '../table-head';
 import { ActionsModal } from './ActionsModal';
 import { textValue } from './common';
+import approveIcon from '../../assets/final-approve.svg';
+import actionsIcon from '../../assets/final-actions.svg';
+import recordIcon from '../../assets/final-record.svg';
+import doneIcon from '../../assets/final-done.svg';
 
 const DECISION_WORDS = { APPROVED: 'Approved', MODIFIED: 'Approved instead of the recommendation', REJECTED: 'Recommendation rejected' } as const;
 
@@ -71,9 +81,117 @@ interface Props {
   onChanged: () => void;
 }
 
+/** Where a step stands: done, the one to do now, one that can be done, or one that waits for an earlier step. */
+export type StepState = 'done' | 'current' | 'open' | 'locked';
+
+const STEP_ICONS = { approve: approveIcon, actions: actionsIcon, record: recordIcon } as const;
+
+const circleStyle = { width: '38px', height: '38px', borderRadius: 'radius.full', borderWidth: 'border.width', borderStyle: 'solid', padding: 'space.100', overflow: 'hidden' } as const;
+const CIRCLES: Record<StepState, ReturnType<typeof xcss>> = {
+  done: xcss({ ...circleStyle, borderColor: 'color.border.success', backgroundColor: 'color.background.success' }),
+  current: xcss({ ...circleStyle, borderColor: 'color.border.brand', backgroundColor: 'elevation.surface' }),
+  open: xcss({ ...circleStyle, borderColor: 'color.border', backgroundColor: 'elevation.surface' }),
+  locked: xcss({ ...circleStyle, borderColor: 'color.border', backgroundColor: 'elevation.surface', opacity: 'opacity.disabled' }),
+};
+// The dashed line that joins the circles, down their middle. The part above a circle lines it up with the
+// step's title; the first step has none to draw there, the last none below.
+const lineStyle = { width: '19px', borderRightStyle: 'dashed', borderRightWidth: 'border.width', borderRightColor: 'color.border' } as const;
+const lineAbove = xcss({ ...lineStyle, height: '12px' });
+const spaceAbove = xcss({ height: '12px' });
+const lineBelow = xcss({ ...lineStyle, flexGrow: 1 });
+// The step's text: a rule under it, starting at the text, as in Jira's own setup lists; none under the last.
+const textStyle = { flexGrow: 1, minWidth: '0px', paddingBlockStart: 'space.250', paddingBlockEnd: 'space.300' } as const;
+const stepText = xcss({ ...textStyle, borderBottomStyle: 'solid', borderBottomWidth: 'border.width', borderBottomColor: 'color.border' });
+const lastStepText = xcss({ ...textStyle, paddingBlockEnd: 'space.0' });
+const divider = xcss({ height: '16px', borderLeftStyle: 'solid', borderLeftWidth: 'border.width', borderLeftColor: 'color.border' });
+
+interface StepRowProps {
+  icon: keyof typeof STEP_ICONS;
+  title: string;
+  description: string;
+  state: StepState;
+  isFirst: boolean;
+  isLast: boolean;
+  children?: React.ReactNode;
+  meta?: React.ReactNode;
+}
+
+/** One step: a circle with its icon on the dashed line, then its title, what it does, what it holds and its status. */
+const StepRow = ({ icon, title, description, state, isFirst, isLast, children, meta }: StepRowProps) => (
+  <Box testId={`qorren-step-${icon}`}>
+    <Inline space="space.200" alignBlock="stretch">
+      <Stack>
+        <Box xcss={isFirst ? spaceAbove : lineAbove} />
+        <Box xcss={CIRCLES[state]}>
+          <Image src={state === 'done' ? doneIcon : STEP_ICONS[icon]} alt={state === 'done' ? `${title}: done` : ''} width={20} height={20} />
+        </Box>
+        {isLast ? null : <Box xcss={lineBelow} />}
+      </Stack>
+      <Box xcss={isLast ? lastStepText : stepText}>
+        <Stack space="space.150">
+          <Stack space="space.050">
+            <Heading as="h3" size="small">
+              {title}
+            </Heading>
+            {/* In a Box, the paragraph drops the margin Jira gives one on its own. */}
+            <Box>
+              <Text color={state === 'locked' ? 'color.text.subtlest' : 'color.text'}>{description}</Text>
+            </Box>
+          </Stack>
+          {children}
+          {meta}
+        </Stack>
+      </Box>
+    </Inline>
+  </Box>
+);
+
+const STATUS_ICONS = {
+  done: { glyph: 'check-circle', color: 'color.icon.success' },
+  todo: { glyph: 'recent', color: 'color.icon.subtle' },
+  locked: { glyph: 'lock', color: 'color.icon.subtle' },
+} as const;
+
+/** A step's status line: an icon and a few words, then, after a thin rule, what to do. */
+const StepMeta = ({ status, text, children }: { status: keyof typeof STATUS_ICONS; text: React.ReactNode; children?: React.ReactNode }) => (
+  <Inline space="space.150" alignBlock="center" shouldWrap>
+    <Inline space="space.050" alignBlock="center">
+      <Icon glyph={STATUS_ICONS[status].glyph} label="" size="small" color={STATUS_ICONS[status].color} />
+      {typeof text === 'string' ? (
+        <Text size="small" color="color.text.subtle">
+          {text}
+        </Text>
+      ) : (
+        text
+      )}
+    </Inline>
+    {children ? <Box xcss={divider} /> : null}
+    {children}
+  </Inline>
+);
+
+const linkAction = xcss({
+  backgroundColor: 'color.background.neutral.subtle',
+  borderRadius: 'radius.small',
+  paddingInline: 'space.0',
+  ':hover': { textDecoration: 'underline' },
+});
+
+/** An action in a step's status line that isn't the next thing to do: link-coloured text, as in Jira's setup lists. */
+const LinkAction = ({ children, onClick, testId }: { children: string; onClick: () => void; testId: string }) => (
+  <Pressable testId={testId} xcss={linkAction} onClick={onClick}>
+    <Text color="color.link">{children}</Text>
+  </Pressable>
+);
+
 export const DecisionSection = ({ detail, onChanged }: Props) => {
   const [decisions, setDecisions] = useState<DecisionView[]>(detail.decisions);
   useEffect(() => setDecisions(detail.decisions), [detail.decisions]);
+  const [actionsOpen, setActionsOpen] = useState(false);
+  const [pageOpen, setPageOpen] = useState(false);
+  const [writing, setWriting] = useState(false);
+  const [notice, setNotice] = useState<string>();
+  const zone = detail.timezone;
 
   // The action work items' status lives in Jira: read it once when the screen opens.
   const hasIssues = detail.decisions.some((d) => d.actions.some((a) => a.jiraIssueKey));
@@ -94,38 +212,165 @@ export const DecisionSection = ({ detail, onChanged }: Props) => {
   const rejected = decisions.filter((d) => d.status === 'REJECTED');
 
   // The steps: approve, create the Jira actions, and (with Confluence) write the decision record.
-  const actionsDone = !!approved && approved.actions.length > 0 && approved.actions.every((a) => a.jiraIssueKey);
-  const pageDone = !!approved?.page;
-  const steps = [
-    { id: 'approve', label: 'Approve an option', done: !!approved },
-    { id: 'actions', label: 'Create Jira actions', done: actionsDone },
-    ...(detail.confluence ? [{ id: 'record', label: 'Write the decision record', done: pageDone }] : []),
-  ];
-  const current = steps.findIndex((s) => !s.done);
+  const created = approved?.actions.filter((a) => a.jiraIssueKey).length ?? 0;
+  const actionsDone = !!approved && approved.actions.length > 0 && created === approved.actions.length;
+  const page = approved?.page ?? null;
+  const actionsState: StepState = !approved ? 'locked' : actionsDone ? 'done' : 'current';
+  const recordState: StepState = !approved ? 'locked' : page ? 'done' : actionsDone ? 'current' : 'open';
+  const waiting = 'Opens once an option is approved';
+
+  const writePage = async () => {
+    if (!approved) return;
+    setWriting(true);
+    try {
+      const result = await invoke('writeDecisionPage', { decisionId: approved.decisionId });
+      if (result.ok) {
+        setNotice(undefined);
+        setPageOpen(false);
+        flag('success', 'Decision record written', result.message);
+        onChanged();
+      } else setNotice(result.message);
+    } catch (error) {
+      setNotice(failed('write the decision record', error));
+    } finally {
+      setWriting(false);
+    }
+  };
 
   return (
-    <Stack space="space.300">
-      <Heading as="h2" size="small">
-        Final approval
-      </Heading>
-      <ProgressTracker
-        label="Steps to a decision"
-        items={steps.map((s, i) => ({
-          id: s.id,
-          label: s.label,
-          percentageComplete: s.done ? 100 : 0,
-          status: s.done ? 'visited' : i === current ? 'current' : 'unvisited',
-        }))}
-      />
-      {approved ? <Approved decision={approved} detail={detail} onChanged={onChanged} /> : <Decide detail={detail} onChanged={onChanged} />}
-      {rejected.length > 0 ? (
-        <Stack space="space.050">
-          {rejected.map((d) => (
-            <Text key={d.decisionId} size="small" color="color.text.subtle">{`${d.scenarioName} was rejected ${formatPlantTime(d.decidedAt, detail.timezone)}: ${d.rationale ?? ''}`}</Text>
-          ))}
-        </Stack>
-      ) : null}
-    </Stack>
+    <Card tone="raised" testId="qorren-final-approval">
+      <Stack space="space.050">
+        <Heading as="h2" size="small">
+          Final approval
+        </Heading>
+        <Box>
+          <StepRow
+            icon="approve"
+            title="Approve an option"
+            description={approved ? `${DECISION_WORDS[approved.status]}: ${approved.scenarioName}.` : 'Choose how to reschedule around the disruption. Approving records the decision in Qorren only; Jira work items come in the next step, after you check them.'}
+            state={approved ? 'done' : 'current'}
+            isFirst
+            isLast={false}
+            meta={
+              approved ? (
+                <StepMeta
+                  status="done"
+                  text={
+                    <Inline space="space.050" alignBlock="center">
+                      <Text size="small" color="color.text.subtle">
+                        Decided by
+                      </Text>
+                      <User accountId={approved.decidedBy} />
+                      <Text size="small" color="color.text.subtle">{`on ${formatPlantTime(approved.decidedAt, zone)}`}</Text>
+                    </Inline>
+                  }
+                />
+              ) : null
+            }
+          >
+            {approved ? (approved.rationale ? <Box><Text>{`Reason: ${approved.rationale}`}</Text></Box> : null) : <Decide detail={detail} onChanged={onChanged} />}
+            {rejected.length > 0 ? (
+              <Stack space="space.050">
+                {rejected.map((d) => (
+                  <Text key={d.decisionId} size="small" color="color.text.subtle">{`${d.scenarioName} was rejected ${formatPlantTime(d.decidedAt, zone)}: ${d.rationale ?? ''}`}</Text>
+                ))}
+              </Stack>
+            ) : null}
+          </StepRow>
+          <StepRow
+            icon="actions"
+            title="Create Jira actions"
+            description="Check the follow-up actions drafted from the approved schedule, such as calling a supplier or moving a job, then create them as Jira work items."
+            state={actionsState}
+            isFirst={false}
+            isLast={!detail.confluence}
+            meta={
+              !approved ? (
+                <StepMeta status="locked" text={waiting} />
+              ) : actionsDone ? (
+                <StepMeta status="done" text={`${created} work item${created === 1 ? '' : 's'} created`}>
+                  <LinkAction testId="qorren-review-actions" onClick={() => setActionsOpen(true)}>
+                    Review the actions
+                  </LinkAction>
+                </StepMeta>
+              ) : (
+                <StepMeta status="todo" text={approved.actions.length === 0 ? 'To do' : `${created} of ${approved.actions.length} created`}>
+                  <Button appearance={approved.actions.length === 0 ? 'primary' : 'default'} onClick={() => setActionsOpen(true)}>
+                    {approved.actions.length === 0 ? 'Create Jira actions' : 'Review the actions'}
+                  </Button>
+                </StepMeta>
+              )
+            }
+          >
+            {approved && approved.actions.length > 0 ? <ActionsTable actions={approved.actions} /> : null}
+          </StepRow>
+          {detail.confluence ? (
+            <StepRow
+              icon="record"
+              title="Write the decision record"
+              description="One Confluence page with the disruption, the options compared, this decision, the affected orders and the follow-up actions."
+              state={recordState}
+              isFirst={false}
+              isLast
+              meta={
+                !approved ? (
+                  <StepMeta status="locked" text={waiting} />
+                ) : page ? (
+                  <StepMeta status="done" text="Written">
+                    <Link href={page.href} openNewTab>
+                      Open the Confluence page
+                    </Link>
+                  </StepMeta>
+                ) : (
+                  <StepMeta status="todo" text="To do">
+                    <Button appearance={actionsDone ? 'primary' : 'default'} onClick={() => setPageOpen(true)}>
+                      Write the decision record
+                    </Button>
+                  </StepMeta>
+                )
+              }
+            />
+          ) : null}
+        </Box>
+        {notice && !pageOpen ? <Text color="color.text.danger">{notice}</Text> : null}
+      </Stack>
+
+      <ModalTransition>
+        {actionsOpen && approved ? (
+          <ActionsModal
+            decisionId={approved.decisionId}
+            onClose={() => setActionsOpen(false)}
+            onCreated={(message) => {
+              setActionsOpen(false);
+              flag('success', 'Jira work items created', message);
+              onChanged();
+            }}
+          />
+        ) : null}
+        {pageOpen ? (
+          <Modal onClose={() => setPageOpen(false)}>
+            <ModalHeader>
+              <ModalTitle>Write the decision record?</ModalTitle>
+            </ModalHeader>
+            <ModalBody>
+              <Text>
+                Qorren creates one page in the Qorren space, as you, with the disruption, the options compared, this decision, the affected orders, the follow-up actions and the references behind every
+                figure. Writing it again later finds the same page.
+              </Text>
+              {notice ? <Text color="color.text.danger">{notice}</Text> : null}
+            </ModalBody>
+            <ModalFooter>
+              <Button appearance="subtle" onClick={() => setPageOpen(false)}>
+                Cancel
+              </Button>
+              <LoadingButton appearance="primary" isLoading={writing} onClick={writePage}>
+                Write the page
+              </LoadingButton>
+            </ModalFooter>
+          </Modal>
+        ) : null}
+      </ModalTransition>
+    </Card>
   );
 };
 
@@ -203,111 +448,7 @@ const Decide = ({ detail, onChanged }: Props) => {
           </LoadingButton>
         ) : null}
       </Inline>
-      <Text size="small" color="color.text.subtle">
-        Approving records the decision in Qorren only. Jira work items are created in the next step, after you check them.
-      </Text>
       {notice ? <Text color="color.text.danger">{notice}</Text> : null}
-    </Stack>
-  );
-};
-
-const Approved = ({ decision, detail, onChanged }: { decision: DecisionView; detail: DisruptionDetail; onChanged: () => void }) => {
-  const [actionsOpen, setActionsOpen] = useState(false);
-  const [pageOpen, setPageOpen] = useState(false);
-  const [writing, setWriting] = useState(false);
-  const [notice, setNotice] = useState<string>();
-  const zone = detail.timezone;
-  const allCreated = decision.actions.length > 0 && decision.actions.every((a) => a.jiraIssueKey);
-
-  const writePage = async () => {
-    setWriting(true);
-    try {
-      const result = await invoke('writeDecisionPage', { decisionId: decision.decisionId });
-      if (result.ok) {
-        setNotice(undefined);
-        setPageOpen(false);
-        flag('success', 'Decision record written', result.message);
-        onChanged();
-      } else setNotice(result.message);
-    } catch (error) {
-      setNotice(failed('write the decision record', error));
-    } finally {
-      setWriting(false);
-    }
-  };
-
-  return (
-    <Stack space="space.200">
-      <Card tone="success">
-        <Stack space="space.100">
-          <Heading as="h3" size="xsmall">{`${DECISION_WORDS[decision.status]}: ${decision.scenarioName}`}</Heading>
-          <Inline space="space.050" alignBlock="center">
-            <Text>Decided by</Text>
-            <User accountId={decision.decidedBy} />
-            <Text>{`on ${formatPlantTime(decision.decidedAt, zone)}.`}</Text>
-          </Inline>
-          {decision.rationale ? <Text>{`Reason: ${decision.rationale}`}</Text> : null}
-        </Stack>
-      </Card>
-
-      <Stack space="space.100">
-        <Heading as="h3" size="xsmall">
-          Follow-up actions
-        </Heading>
-        {decision.actions.length > 0 ? <ActionsTable actions={decision.actions} /> : <Text color="color.text.subtle">No Jira actions yet.</Text>}
-        <Inline space="space.100">
-          <Button appearance={decision.actions.length === 0 ? 'primary' : 'default'} onClick={() => setActionsOpen(true)}>
-            {decision.actions.length === 0 ? 'Create Jira actions' : 'Review the actions'}
-          </Button>
-          {detail.confluence && !decision.page ? (
-            <Button appearance={allCreated ? 'primary' : 'default'} onClick={() => setPageOpen(true)}>
-              Write a decision record in Confluence
-            </Button>
-          ) : null}
-        </Inline>
-      </Stack>
-      {decision.page ? (
-        <Text>
-          Decision record: <Link href={decision.page.href} openNewTab>open the Confluence page</Link>
-        </Text>
-      ) : null}
-      {notice ? <Text color="color.text.danger">{notice}</Text> : null}
-
-      <ModalTransition>
-        {actionsOpen ? (
-          <ActionsModal
-            decisionId={decision.decisionId}
-            onClose={() => setActionsOpen(false)}
-            onCreated={(message) => {
-              setActionsOpen(false);
-              flag('success', 'Jira work items created', message);
-              onChanged();
-            }}
-          />
-        ) : null}
-        {pageOpen ? (
-          <Modal onClose={() => setPageOpen(false)}>
-            <ModalHeader>
-              <ModalTitle>Write the decision record?</ModalTitle>
-            </ModalHeader>
-            <ModalBody>
-              <Text>
-                Qorren creates one page in the Qorren space, as you, with the disruption, the options compared, this decision, the affected orders, the follow-up actions and the references behind every
-                figure. Writing it again later finds the same page.
-              </Text>
-              {notice ? <Text color="color.text.danger">{notice}</Text> : null}
-            </ModalBody>
-            <ModalFooter>
-              <Button appearance="subtle" onClick={() => setPageOpen(false)}>
-                Cancel
-              </Button>
-              <LoadingButton appearance="primary" isLoading={writing} onClick={writePage}>
-                Write the page
-              </LoadingButton>
-            </ModalFooter>
-          </Modal>
-        ) : null}
-      </ModalTransition>
     </Stack>
   );
 };

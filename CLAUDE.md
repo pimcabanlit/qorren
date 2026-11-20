@@ -139,7 +139,7 @@ forge lint          # after every manifest change; needs the signed-in CLI, so C
   what happened, its type, when recorded, its Jira work item, as boxes like Jira's summary page, `SummaryBoxes` in `page.tsx`, then
   `Steps.tsx`, the three illustrated steps from disruption to decision, with SVGs in `frontend/assets/`; Affected orders), Analyze
   (Scenario Analysis, with the recommended option's "Initial Insight" card, the table and the validator's problems each a raised card; Custom Scenario, the what-ifs and their problems, each a raised card),
-  Knowledge (Similar Cases, Related work, Agent's work) and Decide (Final approval), with tooltips on the basis of feasibility and ranking; `Decision.tsx`, `ActionsModal.tsx`, and `Context.tsx` for
+  Knowledge (Similar Cases, Related work, Agent's work) and Decide (Final approval, its steps listed in the style of Jira's setup lists), with tooltips on the basis of feasibility and ranking; `Decision.tsx`, `ActionsModal.tsx`, and `Context.tsx` for
   similar decisions, related work and "Ask Rovo", `Agent.tsx` for the agent's checked summary and steps, also
   on the issue panel, and `Working.tsx` with `working-text.ts` for "show the working": every figure and affected
   order opens the rows behind it, and `Timeline.tsx`: an option's name opens its schedule before and after), `components/admin/` the admin page's Get started steps (`GetStarted.tsx`), Jira and
