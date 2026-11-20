@@ -358,12 +358,15 @@ export const DecisionSection = ({ detail, onChanged }: Props) => {
   );
 };
 
-/** The figures the choice shows, the ones the ranking reads first, with each column's width. */
+/**
+ * The figures the choice shows, the ones the ranking reads first, with each column's width: its name's
+ * width and a little more, so the option's name and its "Recommended" tag keep one line on a 1280px screen.
+ */
 const CHOICE_COLUMNS = [
-  { name: 'LATE_ORDERS', width: xcss({ width: '88px' }) },
-  { name: 'TOTAL_LATENESS', width: xcss({ width: '104px' }) },
-  { name: 'SAFETY_BREACH_QTY', width: xcss({ width: '128px' }) },
-  { name: 'OPS_MOVED', width: xcss({ width: '124px' }) },
+  { name: 'LATE_ORDERS', width: xcss({ width: '80px' }) },
+  { name: 'TOTAL_LATENESS', width: xcss({ width: '96px' }) },
+  { name: 'SAFETY_BREACH_QTY', width: xcss({ width: '120px' }) },
+  { name: 'OPS_MOVED', width: xcss({ width: '116px' }) },
 ];
 const rankColumn = xcss({ width: '48px' });
 // The option takes the space the other columns leave, whatever its text: from a width of 0, not from its
