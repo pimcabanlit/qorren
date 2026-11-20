@@ -192,6 +192,20 @@ export function layoutGraph(graph: RelatedGraph): GraphLayout {
 /** A label's pill width, at the font size in style.css. */
 export const labelWidth = (text: string) => Math.ceil([...text].length * 6.1) + 14;
 
+/**
+ * Room in the Frame beside the diagram itself: the legend under it (one line of 12px text and the gap above
+ * it), the scroller's padding, and a horizontal scrollbar when the section is narrower than the diagram.
+ * Kept generous: too little hides the legend, too much only adds white space.
+ */
+export const FRAME_CHROME = 60;
+
+/**
+ * The Frame's height for a graph, in pixels. The section sets it on the Frame (Frame's own auto-resize
+ * didn't fit the diagram on Jira, Nov 20), and the diagram is drawn at its own size, never scaled, so
+ * this height is exact whatever the section's width.
+ */
+export const frameHeight = (graph: RelatedGraph): number => layoutGraph(graph).height + FRAME_CHROME;
+
 /** Shortens a text to about `max` characters, ending in an ellipsis when cut. */
 export function clip(text: string, max: number): string {
   const chars = [...text.replace(/\s+/g, ' ').trim()];

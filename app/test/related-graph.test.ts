@@ -17,7 +17,7 @@ import {
   type GraphNode,
   type RelatedGraph,
 } from '../src/shared/related-graph';
-import { clip, initials, layoutGraph, nodeHeight } from '../src/frame/related-graph/layout';
+import { clip, FRAME_CHROME, frameHeight, initials, layoutGraph, nodeHeight } from '../src/frame/related-graph/layout';
 import { graphView, nodeName, type ViewNode } from '../src/frame/related-graph/view';
 
 const order = (id: string, number: string, due: string, atRisk = false): OrderFact => ({ id, number, itemCode: 'ASM-100', due, atRisk });
@@ -266,6 +266,10 @@ describe('the diagram layout', () => {
     const noOrders = layoutGraph(buildRelatedGraph(facts([{ ...PRIORITY, orders: [] }]), NOT_SET_UP()));
     expect(noOrders.width).toBeLessThan(l.width);
     expect(layoutGraph(full)).toEqual(l);
+  });
+
+  it('gives the Frame the diagram\'s own height and room for the legend', () => {
+    expect(frameHeight(full)).toBe(layoutGraph(full).height + FRAME_CHROME);
   });
 
   it('shortens long texts and makes initials', () => {
