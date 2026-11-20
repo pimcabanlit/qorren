@@ -64,14 +64,22 @@ export const End = ({ children }: { children: React.ReactNode }) => (
 );
 
 const scroll = xcss({ overflowX: 'auto' });
-const wide = xcss({ minWidth: '1150px' });
+// DynamicTable always leaves 24px under the table for its page buttons. On one page there are none, so this
+// takes the space back and a card ends as close under the table as it starts above it.
+const scrollOnePage = xcss({ overflowX: 'auto', marginBlockEnd: 'space.negative.300' });
+/** xcss takes fixed styles only, so each width a table needs is one of these. */
+const MIN_WIDTHS = {
+  '1150px': xcss({ minWidth: '1150px' }),
+  '840px': xcss({ minWidth: '840px' }),
+} as const;
 
 /**
  * A table with many columns: it keeps at least the width its column names need on one or two lines, and
- * scrolls sideways in a narrower space rather than squeezing them.
+ * scrolls sideways in a narrower space rather than squeezing them. The width is what its columns need:
+ * the options' nine, or fewer. Say when the rows run to more than one page, so the page buttons keep their space.
  */
-export const WideTable = ({ children }: { children: React.ReactNode }) => (
-  <Box xcss={scroll}>
-    <Box xcss={wide}>{children}</Box>
+export const WideTable = ({ children, minWidth = '1150px', onePage = true }: { children: React.ReactNode; minWidth?: keyof typeof MIN_WIDTHS; onePage?: boolean }) => (
+  <Box xcss={onePage ? scrollOnePage : scroll}>
+    <Box xcss={MIN_WIDTHS[minWidth]}>{children}</Box>
   </Box>
 );

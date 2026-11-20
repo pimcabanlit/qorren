@@ -197,6 +197,10 @@ const select = (r: ReactTestRenderer, inputId: string) => r.root.find((n) => is(
 const choose = (r: ReactTestRenderer, inputId: string, value: string) =>
   act(() => select(r, inputId).props.onChange((select(r, inputId).props.options as Array<{ value: string }>).find((o) => o.value === value)));
 const flush = () => act(async () => {});
+/** Final approval's choice of options, its rows, and which rows are highlighted as chosen. */
+const choiceList = () => renderer.root.find((n) => n.props.testId === 'qorren-choices' && is(n, 'Box'));
+const choiceRows = () => choiceList().findAll((n) => n.props.testId === 'qorren-choice' && is(n, 'Box'));
+const chosenRows = () => choiceRows().flatMap((r, i) => (r.props.xcss.backgroundColor === 'color.background.selected' ? [i] : []));
 const rowsOf = (label: string) => renderer.root.find((n) => is(n, 'DynamicTable') && n.props.label === label).findAll((n) => is(n, 'row')).map((r) => textOf(r).replace(/\s+/g, ' ').trim());
 
 let renderer: ReactTestRenderer;
@@ -482,7 +486,7 @@ describe('the Disruptions page', () => {
     expect(textOf(headline)).toContain('Keep the sequence');
     expect(textOf(headline)).toContain('Ranked 2 of 2 feasible options');
     const table = renderer.root.find((n) => is(n, 'DynamicTable') && n.props.label === 'Options side by side');
-    expect(table.props.highlightedRowIndex).toBe(2);
+    expect(table.props.highlightedRowIndex).toEqual([2]);
   });
 
   it('says so when no option is feasible', async () => {
@@ -522,7 +526,8 @@ describe('the Disruptions page', () => {
     // No status line under the title: the page header has no lozenges.
     expect(nav.findAll((n) => is(n, 'Lozenge') && ['Needs decision', 'Machine down', 'Late delivery'].includes(textOf(n).trim()))).toHaveLength(0);
     // Each detail is a box as on Jira's summary page: an icon on a tile, the fact in bold, and what it is under it.
-    const boxes = renderer.root.findAll((n) => is(n, 'Inline') && n.props.alignBlock === 'stretch');
+    const stepInlines = renderer.root.findAll((n) => String(n.props.testId ?? '').startsWith('qorren-step-')).flatMap((r) => r.findAll((n) => is(n, 'Inline')));
+    const boxes = renderer.root.findAll((n) => is(n, 'Inline') && n.props.alignBlock === 'stretch' && !stepInlines.includes(n));
     expect(boxes.map((row) => row.findAll((n) => is(n, 'Icon')).map((i) => i.props.glyph))).toEqual([['warning'], ['tools', 'calendar', 'work-item']]);
     const fact = (label: string) => {
       // The innermost Stack that holds the label: the fact and its label, nothing else.
@@ -634,14 +639,45 @@ describe('the Disruptions page', () => {
     expect(rowsOf('Options side by side').map((r) => r.split(' · ')[0].split(' ')[0])).toEqual(['Original', 'Earliest', 'Keep']);
     const whatIfs = rowsOf('What-ifs, newest first');
     expect(whatIfs).toHaveLength(2);
-    expect(whatIfs[0]).toBe("What-if 2 MO-1002 op 10 (ASM) on CNC-01 Nov 15, 2026, 19:00 Can't run – – – – 1 error");
+    // When it was made sits beside the name, so there is no Made column to push the table sideways.
+    expect(whatIfs[0]).toBe("What-if 2 Nov 15, 2026, 19:00 MO-1002 op 10 (ASM) on CNC-01 Can't run – – – – 1 error");
     const cantRun = renderer.root.findAll((n) => is(n, 'Tooltip') && textOf(n).trim() === "Can't run");
     expect(cantRun.map((t) => t.props.content)).toEqual([expect.stringMatching(/^It can't run: the validator found 1 error,/)]);
-    expect(whatIfs[1]).toMatch(/^What-if 1 MO-1001 op 10 \(ASM\) on ASM-02 Nov 15, 2026, 18:00 3 2 4,780 min 0 57 None$/);
+    expect(whatIfs[1]).toMatch(/^What-if 1 Nov 15, 2026, 18:00 MO-1001 op 10 \(ASM\) on ASM-02 3 2 4,780 min 0 57 None$/);
+    // Two raised cards, as on Scenario Analysis: the what-ifs with their heading and "Try a change", and the problems.
+    const whatIfCard = renderer.root.find((n) => n.props.testId === 'qorren-whatifs' && is(n, 'Box'));
+    const problemsCard = renderer.root.find((n) => n.props.testId === 'qorren-whatif-problems' && is(n, 'Box'));
+    for (const c of [whatIfCard, problemsCard]) expect(c.props.xcss).toMatchObject({ backgroundColor: 'elevation.surface.raised', boxShadow: 'elevation.shadow.raised', borderStyle: 'solid' });
+    expect(textOf(whatIfCard)).toContain('Custom Scenario');
+    expect(textOf(whatIfCard)).toContain('2 of 20 what-ifs used');
+    expect(whatIfCard.findAll((n) => is(n, 'Button') && textOf(n).trim() === 'Try a change')).toHaveLength(1);
+    expect(textOf(whatIfCard)).not.toContain('Problems the validator found');
+    expect(textOf(problemsCard)).toContain('CNC-01 cannot run MO-1002 op 10');
+    expect(problemsCard.find((n) => is(n, 'Heading')).props).toMatchObject({ as: 'h2', size: 'small' });
+    // The heading and its description sit close together; no hint line under the table.
+    const intro = whatIfCard.find((n) => is(n, 'Stack') && n.props.space === 'space.050' && textOf(n).includes('Custom Scenario'));
+    expect(textOf(intro)).toContain('Test an idea of your own on the original plan');
+    expect(all(renderer)).not.toContain('Select a figure to see every row');
+    // The names keep space from the table's edge, under a head inset the same way; no Made column.
+    const table = whatIfCard.find((n) => is(n, 'DynamicTable') && n.props.label === 'What-ifs, newest first');
+    expect(table.props.head.cells.map((c: { key: string }) => c.key)).toEqual(['whatif', 'rank', 'LATE_ORDERS', 'TOTAL_LATENESS', 'SAFETY_BREACH_QTY', 'OPS_MOVED', 'problems']);
+    expect(table.props.head.cells[0].content.props.inset).toBe(true);
+    for (const row of table.findAll((n) => is(n, 'row'))) expect(row.findAll((n) => typeof n.type === 'function' && n.type.name === 'Inset')).toHaveLength(1);
+    // One page of what-ifs: the card ends as close under the table as it starts above it.
+    const scroller = whatIfCard.find((n) => is(n, 'Box') && n.props.xcss?.overflowX === 'auto');
+    expect(scroller.props.xcss.marginBlockEnd).toBe('space.negative.300');
     expect(menuLabels()).toContain('Custom Scenario 2');
     // Nothing is new until the planner makes a what-if on this screen.
     expect(renderer.root.findAll((n) => is(n, 'Lozenge') && textOf(n).trim() === 'New')).toHaveLength(0);
     expect(all(renderer)).toContain('2 of 20 what-ifs used');
+  });
+
+  it('keeps the space for the page buttons once the what-ifs run to a second page', async () => {
+    const many = Array.from({ length: 11 }, (_, i) => ({ ...WHAT_IF_1, scenarioId: `s-w${i + 1}`, name: `What-if ${i + 1} · MO-1001 op 10 (ASM) on ASM-02` }));
+    await open({ ...COMPUTED, scenarios: [...COMPUTED.scenarios, ...many], whatIfsUsed: 11 });
+    const whatIfCard = renderer.root.find((n) => n.props.testId === 'qorren-whatifs' && is(n, 'Box'));
+    const scroller = whatIfCard.find((n) => is(n, 'Box') && n.props.xcss?.overflowX === 'auto');
+    expect(scroller.props.xcss.marginBlockEnd).toBeUndefined();
   });
 
   it('marks the what-if just made, opens Custom Scenario on it, and says it is infeasible with its problem shown', async () => {
@@ -667,7 +703,7 @@ describe('the Disruptions page', () => {
     const text = all(renderer);
     expect(text).toContain('What-if 2 is infeasible');
     expect(text).toContain('The validator found 1 error.');
-    expect(rowsOf('What-ifs, newest first')[0]).toMatch(/^What-if 2 New MO-1002/);
+    expect(rowsOf('What-ifs, newest first')[0]).toMatch(/^What-if 2 New Nov 15, 2026, 19:00 MO-1002/);
     expect(select(renderer, 'qorren-violations-whatifs').props.value).toEqual({ value: 's-w2', label: 'What-if 2' });
     expect(text).toContain('CNC-01 cannot run MO-1002 op 10');
   });
@@ -1040,18 +1076,73 @@ describe('the decision and its Jira actions', () => {
     handlers.decide = () => ({ ok: true, id: 'dec-1' });
     await open(COMPUTED);
     expect(all(renderer)).toContain('Approving records the decision in Qorren only');
-    const radios = renderer.root.find((n) => is(n, 'RadioGroup') && n.props.name === 'qorren-decide-option');
-    expect(radios.props.value).toBe('sB');
-    expect((radios.props.options as Array<{ label: string }>).map((o) => o.label)).toEqual([
-      'Earliest due date first (recommended): 0 late orders · 0 min late · 0 below safety stock · 2 operations moved',
-      'Keep the sequence (ranked 2): 1 late order · 120 min late · 2 below safety stock · 1 operation moved',
-    ]);
-    const steps = renderer.root.find((n) => is(n, 'ProgressTracker')).props.items as Array<{ label: string; status: string }>;
-    expect(steps.map((i) => `${i.label}: ${i.status}`)).toEqual(['Approve an option: current', 'Create Jira actions: unvisited']);
+    // The choice: a radio button with each option's name, its rank and its figures in columns, the
+    // recommended one chosen at first, tagged and highlighted; no question above it, the step says it.
+    expect(all(renderer)).not.toContain('Which option do you approve?');
+    const choice = choiceList();
+    const radios = choice.findAll((n) => is(n, 'Radio'));
+    expect(radios.map((r) => `${r.props.label}${r.props.isChecked ? ' (chosen)' : ''}`)).toEqual(['Earliest due date first (chosen)', 'Keep the sequence']);
+    expect(radios.every((r) => r.props.name === 'qorren-decide-option')).toBe(true);
+    expect(textOf(choice.children[0] as ReactTestInstance).replace(/\s+/g, ' ').trim()).toBe('Option Rank Late orders Total lateness Below safety stock Operations moved');
+    expect(choiceRows().map((r) => textOf(r).replace(/\s+/g, ' ').trim())).toEqual(['Recommended 1 0 0 min 0 2', '2 1 120 min 2 1']);
+    expect(chosenRows()).toEqual([0]);
+    // Every row is the same height, so five fill the list exactly; two options don't scroll.
+    expect(choiceRows().every((r) => r.props.xcss.height === '48px')).toBe(true);
+    expect(choice.findAll((n) => is(n, 'Box') && n.props.xcss?.overflowY === 'auto')).toHaveLength(0);
+    // The steps, as a list in the style of Jira's setup lists: one card, a circle per step on a dashed line,
+    // the step to do now ringed in blue, a later one greyed out with a lock until an option is approved.
+    expect(renderer.root.findAll((n) => is(n, 'ProgressTracker'))).toHaveLength(0);
+    const card = renderer.root.find((n) => n.props.testId === 'qorren-final-approval' && is(n, 'Box'));
+    expect(card.props.xcss).toMatchObject({ backgroundColor: 'elevation.surface.raised', boxShadow: 'elevation.shadow.raised' });
+    const stepRows = card.findAll((n) => is(n, 'Box') && String(n.props.testId ?? '').startsWith('qorren-step-'));
+    expect(stepRows.map((r) => r.props.testId)).toEqual(['qorren-step-approve', 'qorren-step-actions']);
+    const titles = stepRows.map((r) => textOf(r.find((n) => is(n, 'Heading'))).trim());
+    expect(titles).toEqual(['Approve an option', 'Create Jira actions']);
+    const circle = (r: ReactTestInstance) => r.find((n) => is(n, 'Box') && n.props.xcss?.borderRadius === 'radius.full');
+    expect(circle(stepRows[0]).props.xcss.borderColor).toBe('color.border.brand');
+    expect(circle(stepRows[1]).props.xcss.opacity).toBe('opacity.disabled');
+    expect(textOf(stepRows[1])).toContain('Opens once an option is approved');
+    expect(stepRows[1].find((n) => is(n, 'Icon')).props.glyph).toBe('lock');
+    // The dashed line runs from the first circle down to the next; nothing above the first or below the last.
+    const dashes = (r: ReactTestInstance) => r.findAll((n) => is(n, 'Box') && n.props.xcss?.borderRightStyle === 'dashed').length;
+    expect(stepRows.map(dashes)).toEqual([1, 1]);
+    // The form is in the first step, and the decision buttons come straight after it.
+    expect(stepRows[0].findAll((n) => is(n, 'Radio'))).toHaveLength(2);
     await act(async () => button(renderer, 'Approve this option').props.onClick());
     await flush();
     expect(calls.find((c) => c.name === 'decide')?.payload).toEqual({ disruptionId: 'd-new', scenarioId: 'sB', verdict: 'APPROVE', rationale: '' });
     expect(flags).toHaveLength(1);
+  });
+
+  it('offers a feasible what-if by its short name, with its changes under it and its figures in the columns', async () => {
+    const whatIf = card({
+      scenarioId: 's-w1', name: 'What-if 1 · MO-1001 op 10 (ASM) on ASM-02', strategy: 'MANUAL', rank: 3, changes: ['MO-1001 op 10 (ASM) on ASM-02'],
+      kpis: kpis('2.0000', '4780.0000', '0.0000', '57.0000', '0.0000', '93.3000'),
+    });
+    await open({ ...COMPUTED, scenarios: [...COMPUTED.scenarios, whatIf] });
+    expect(choiceList().findAll((n) => is(n, 'Radio')).map((r) => r.props.label)).toEqual(['Earliest due date first', 'Keep the sequence', 'What-if 1']);
+    expect(textOf(choiceRows()[2]).replace(/\s+/g, ' ').trim()).toBe('MO-1001 op 10 (ASM) on ASM-02 3 2 4,780 min 0 57');
+    // The change is on one line, cut short with its whole text on hover, so the row keeps its height.
+    const change = choiceRows()[2].find((n) => is(n, 'Text') && n.props.maxLines === 1);
+    expect(textOf(change).trim()).toBe('MO-1001 op 10 (ASM) on ASM-02');
+    expect(choiceRows()[2].find((n) => is(n, 'Tooltip')).props.content).toBe('MO-1001 op 10 (ASM) on ASM-02');
+  });
+
+  it('shows the best five options and scrolls the rest under the column names', async () => {
+    const whatIfs = [1, 2, 3, 4, 5].map((i) =>
+      card({ scenarioId: `s-w${i}`, name: `What-if ${i} · MO-100${i} op 10 (ASM) on ASM-02`, strategy: 'MANUAL', rank: i + 2, changes: [`MO-100${i} op 10 (ASM) on ASM-02`], kpis: kpis('2.0000', '4780.0000', '0.0000', '57.0000', '0.0000', '93.3000') }),
+    );
+    await open({ ...COMPUTED, scenarios: [...COMPUTED.scenarios, ...whatIfs] });
+    expect(choiceRows()).toHaveLength(7);
+    // The rows sit in a box five rows high that scrolls; the column names stay above it, with room at
+    // their end for the scroll bar so the figures stay under their names.
+    const scroller = choiceList().find((n) => is(n, 'Box') && n.props.xcss?.overflowY === 'auto');
+    expect(scroller.props.xcss.maxHeight).toBe(`${5 * 48}px`);
+    expect(scroller.findAll((n) => n.props.testId === 'qorren-choice' && is(n, 'Box'))).toHaveLength(7);
+    expect(textOf(scroller)).not.toContain('Late orders');
+    const head = choiceList().children[0] as ReactTestInstance;
+    expect(head.findAll((n) => is(n, 'Box') && n.props.xcss?.width === '15px')).toHaveLength(1);
+    expect(button(renderer, 'Approve this option')).toBeDefined();
   });
 
   it('asks for a reason before approving another option or rejecting, and sends none without one', async () => {
@@ -1059,8 +1150,12 @@ describe('the decision and its Jira actions', () => {
     await open(COMPUTED);
     await act(async () => button(renderer, 'Reject the recommendation').props.onClick());
     expect(all(renderer)).toContain('Say why you are rejecting the recommendation.');
-    const radios = () => renderer.root.find((n) => is(n, 'RadioGroup') && n.props.name === 'qorren-decide-option');
-    act(() => radios().props.onChange({ target: { value: 'sA' } }));
+    const radio = (value: string) => renderer.root.find((n) => is(n, 'Radio') && n.props.value === value);
+    act(() => radio('sA').props.onChange({ target: { value: 'sA' } }));
+    // The chosen row moves with the choice.
+    expect(radio('sA').props.isChecked).toBe(true);
+    expect(radio('sB').props.isChecked).toBe(false);
+    expect(chosenRows()).toEqual([1]);
     expect(renderer.root.findAll((n) => (is(n, 'LoadingButton') || is(n, 'Button')) && textOf(n).trim() === 'Reject the recommendation')).toHaveLength(0);
     await act(async () => button(renderer, 'Approve this option').props.onClick());
     expect(all(renderer)).toContain('Say why you are choosing this option instead of the recommended one.');
@@ -1077,7 +1172,15 @@ describe('the decision and its Jira actions', () => {
     handlers.confirmActions = () => ({ ok: true, message: 'Created QRN-1, QRN-2.', created: ['QRN-1', 'QRN-2'] });
     await open(APPROVED);
     expect(all(renderer)).toContain('Approved: Earliest due date first');
-    expect(renderer.root.findAll((n) => is(n, 'RadioGroup'))).toHaveLength(0);
+    // Approving is done: its circle is green with a tick, and creating the actions is the step to do now.
+    const stepRows = renderer.root.findAll((n) => is(n, 'Box') && String(n.props.testId ?? '').startsWith('qorren-step-'));
+    const circle = (r: ReactTestInstance) => r.find((n) => is(n, 'Box') && n.props.xcss?.borderRadius === 'radius.full');
+    expect(circle(stepRows[0]).props.xcss.borderColor).toBe('color.border.success');
+    expect(stepRows[0].find((n) => is(n, 'Image')).props.alt).toBe('Approve an option: done');
+    expect(stepRows[0].find((n) => is(n, 'Icon')).props.glyph).toBe('check-circle');
+    expect(circle(stepRows[1]).props.xcss.borderColor).toBe('color.border.brand');
+    expect(textOf(stepRows[1])).toContain('To do');
+    expect(renderer.root.findAll((n) => is(n, 'Radio'))).toHaveLength(0);
     expect(buttons(renderer, 'Try a change').every((b) => b.props.isDisabled === true)).toBe(true);
     expect(buttons(renderer, 'Review and approve')).toHaveLength(0);
     expect(renderer.root.findAll((n) => is(n, 'Lozenge') && textOf(n).trim() === 'Approved' && n.props.appearance === 'success').length).toBeGreaterThan(0);
@@ -1111,7 +1214,11 @@ describe('the decision and its Jira actions', () => {
     act(() => renderer.unmount());
     handlers.writeDecisionPage = () => ({ ok: true, message: 'Wrote it.', page: { id: '1', href: '/wiki/pages/viewpage.action?pageId=1' } });
     await open({ ...APPROVED, confluence: true });
-    await act(async () => button(renderer, 'Write a decision record in Confluence').props.onClick());
+    // Three steps with Confluence; writing the record can be done now, though the actions come first.
+    const stepRows = renderer.root.findAll((n) => is(n, 'Box') && String(n.props.testId ?? '').startsWith('qorren-step-'));
+    expect(stepRows.map((r) => r.props.testId)).toEqual(['qorren-step-approve', 'qorren-step-actions', 'qorren-step-record']);
+    expect(button(renderer, 'Write the decision record').props.appearance).toBe('default');
+    await act(async () => button(renderer, 'Write the decision record').props.onClick());
     expect(calls.some((c) => c.name === 'writeDecisionPage')).toBe(false);
     await act(async () => button(renderer, 'Write the page').props.onClick());
     await flush();
