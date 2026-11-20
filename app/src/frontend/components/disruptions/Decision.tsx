@@ -42,7 +42,7 @@ import { flag } from '../../flags';
 import { failed, invoke } from '../../invoke';
 import { Card } from '../page';
 import { actionStatus, StatusLozenge } from '../status';
-import { End, HeadText, Inset, tableHead } from '../table-head';
+import { tableHead } from '../table-head';
 import { ActionsModal } from './ActionsModal';
 import { textValue } from './common';
 import { KPI_HINTS, RANK_COLUMN_HINT } from './hints';
@@ -358,85 +358,121 @@ export const DecisionSection = ({ detail, onChanged }: Props) => {
   );
 };
 
-// The head's band reaches a little past the table's left edge (see table-head.tsx); cut there, it starts in
-// line with the step's text above it.
-const clipBand = xcss({ overflowX: 'hidden' });
+/** The figures the choice shows, the ones the ranking reads first, with each column's width. */
+const CHOICE_COLUMNS = [
+  { name: 'LATE_ORDERS', width: xcss({ width: '88px' }) },
+  { name: 'TOTAL_LATENESS', width: xcss({ width: '104px' }) },
+  { name: 'SAFETY_BREACH_QTY', width: xcss({ width: '128px' }) },
+  { name: 'OPS_MOVED', width: xcss({ width: '128px' }) },
+];
+const rankColumn = xcss({ width: '56px' });
+const optionColumn = xcss({ flexGrow: 1, minWidth: '0px' });
+
+/** Rows shown before the list scrolls: the best ranked five. */
+export const CHOICES_SHOWN = 5;
+/**
+ * Every row is the same height, one line or two, so five rows fill the list's height exactly. With
+ * Box's border-box sizing, the row's rule is inside its 48px.
+ */
+const ROW = { height: '48px', paddingInline: 'space.100', borderBottomStyle: 'solid', borderBottomWidth: 'border.width', borderBottomColor: 'color.border' } as const;
+const ROWS = {
+  oneLine: xcss({ ...ROW, paddingBlock: 'space.150' }),
+  twoLines: xcss({ ...ROW, paddingBlock: 'space.050' }),
+  oneLineChosen: xcss({ ...ROW, paddingBlock: 'space.150', backgroundColor: 'color.background.selected' }),
+  twoLinesChosen: xcss({ ...ROW, paddingBlock: 'space.050', backgroundColor: 'color.background.selected' }),
+};
+const scrollRows = xcss({ maxHeight: '240px', overflowY: 'auto' });
+// The column names on a neutral band, as on every table head, with the head's rule under it.
+const headBand = xcss({
+  backgroundColor: 'elevation.surface.sunken',
+  paddingInline: 'space.100',
+  paddingBlock: 'space.100',
+  borderBottomStyle: 'solid',
+  borderBottomWidth: 'border.width.selected',
+  borderBottomColor: 'color.border',
+});
+// Over a list that scrolls, the head leaves the scroll bar's width at its end, so the figures stay under their names.
+const scrollBarSpace = xcss({ width: '15px' });
 
 /** A what-if's changes, in line with its name beside the radio button. */
 const underRadio = xcss({ paddingInlineStart: 'space.300' });
 
-/** The figures the choice shows, the ones the ranking reads first. */
-const CHOICE_COLUMNS = ['LATE_ORDERS', 'TOTAL_LATENESS', 'SAFETY_BREACH_QTY', 'OPS_MOVED'];
-
 /** "What-if 2 · MO-1001 op 10 (ASM) before …" → "What-if 2": its changes are listed under it. */
 const choiceTitle = (s: ScenarioCard) => (s.strategy === 'MANUAL' ? s.name.split(' · ')[0] : s.name);
 
-const ColumnName = ({ name, hint }: { name: string; hint: string | undefined }) =>
-  hint ? (
-    <Tooltip content={hint}>
-      <HeadText>{name}</HeadText>
-    </Tooltip>
-  ) : (
-    <HeadText>{name}</HeadText>
+const ColumnName = ({ name, hint, end = false }: { name: string; hint: string | undefined; end?: boolean }) => {
+  const text = (
+    <Text size="small" weight="bold" color="color.text.subtle" align={end ? 'end' : 'start'}>
+      {name}
+    </Text>
   );
+  return hint ? <Tooltip content={hint}>{text}</Tooltip> : text;
+};
 
 /**
- * The feasible options to choose from, best ranked first, as a table: a radio button with each option's
- * name (a what-if's changes under it), its rank, and its key figures in columns, so they line up and
- * compare at a glance. The chosen row is highlighted.
+ * The feasible options to choose from, best ranked first: a radio button with each option's name (a
+ * what-if's changes under it, on one line), its rank, and its key figures in columns, so they line up and
+ * compare at a glance. The chosen row is highlighted. Past five options the rows scroll under the column
+ * names, so the list never pushes the reason and the approve button out of a full screen.
  */
-const ChoiceTable = ({ choices, recommendedId, chosenId, onChoose }: { choices: ScenarioCard[]; recommendedId: string | undefined; chosenId: string | undefined; onChoose: (id: string) => void }) => {
-  const chosen = choices.findIndex((s) => s.scenarioId === chosenId);
+const ChoiceList = ({ choices, recommendedId, chosenId, onChoose }: { choices: ScenarioCard[]; recommendedId: string | undefined; chosenId: string | undefined; onChoose: (id: string) => void }) => {
+  const scrolls = choices.length > CHOICES_SHOWN;
+  const rows = choices.map((s) => {
+    const kpis = new Map(s.kpis.map((k) => [k.name, k]));
+    const changes = s.strategy === 'MANUAL' && s.changes.length > 0 ? s.changes.join('; ') : null;
+    const chosen = s.scenarioId === chosenId;
+    return (
+      <Box key={s.scenarioId} testId="qorren-choice" xcss={changes ? (chosen ? ROWS.twoLinesChosen : ROWS.twoLines) : chosen ? ROWS.oneLineChosen : ROWS.oneLine}>
+        <Inline alignBlock="center">
+          <Box xcss={optionColumn}>
+            <Stack>
+              <Inline space="space.100" alignBlock="center">
+                <Radio name="qorren-decide-option" value={s.scenarioId} label={choiceTitle(s)} isChecked={chosen} onChange={() => onChoose(s.scenarioId)} />
+                {s.scenarioId === recommendedId ? <Lozenge appearance="information">Recommended</Lozenge> : null}
+              </Inline>
+              {changes ? (
+                <Box xcss={underRadio}>
+                  <Tooltip content={changes}>
+                    <Text size="small" color="color.text.subtle" maxLines={1}>
+                      {changes}
+                    </Text>
+                  </Tooltip>
+                </Box>
+              ) : null}
+            </Stack>
+          </Box>
+          <Box xcss={rankColumn}>{s.rank === null ? null : <Badge appearance={s.rank === 1 ? 'primary' : 'default'}>{s.rank}</Badge>}</Box>
+          {CHOICE_COLUMNS.map(({ name, width }) => {
+            const k = kpis.get(name);
+            return (
+              <Box key={name} xcss={width}>
+                <Text align="end">{k ? formatKpi(k.value, k.unit) : '–'}</Text>
+              </Box>
+            );
+          })}
+        </Inline>
+      </Box>
+    );
+  });
   return (
-    <Box xcss={clipBand}>
-      <DynamicTable
-        label="Which option do you approve?"
-        // A list, not the number: DynamicTable ignores a highlighted row index of 0, the first row.
-        highlightedRowIndex={chosen >= 0 ? [chosen] : undefined}
-        head={tableHead(
-          [
-            { key: 'option', content: 'Option' },
-            { key: 'rank', content: <ColumnName name="Rank" hint={RANK_COLUMN_HINT} /> },
-            ...CHOICE_COLUMNS.map((name) => ({ key: name, content: <End><ColumnName name={kpiLabel(name)} hint={KPI_HINTS[name]} /></End> })),
-          ],
-          { inset: true },
-        )}
-        rows={choices.map((s) => {
-          const kpis = new Map(s.kpis.map((k) => [k.name, k]));
-          return {
-            key: s.scenarioId,
-            cells: [
-              {
-                key: 'option',
-                content: (
-                  <Inset>
-                    <Stack>
-                      <Inline space="space.100" alignBlock="center">
-                        <Radio name="qorren-decide-option" value={s.scenarioId} label={choiceTitle(s)} isChecked={s.scenarioId === chosenId} onChange={() => onChoose(s.scenarioId)} />
-                        {s.scenarioId === recommendedId ? <Lozenge appearance="information">Recommended</Lozenge> : null}
-                      </Inline>
-                      {s.strategy === 'MANUAL'
-                        ? s.changes.map((c) => (
-                            <Box key={c} xcss={underRadio}>
-                              <Text size="small" color="color.text.subtle">
-                                {c}
-                              </Text>
-                            </Box>
-                          ))
-                        : null}
-                    </Stack>
-                  </Inset>
-                ),
-              },
-              { key: 'rank', content: s.rank === null ? '' : <Badge appearance={s.rank === 1 ? 'primary' : 'default'}>{s.rank}</Badge> },
-              ...CHOICE_COLUMNS.map((name) => {
-                const k = kpis.get(name);
-                return { key: name, content: <End><Text>{k ? formatKpi(k.value, k.unit) : '–'}</Text></End> };
-              }),
-            ],
-          };
-        })}
-      />
+    <Box testId="qorren-choices">
+      <Box xcss={headBand}>
+        <Inline alignBlock="center">
+          <Box xcss={optionColumn}>
+            <ColumnName name="Option" hint={undefined} />
+          </Box>
+          <Box xcss={rankColumn}>
+            <ColumnName name="Rank" hint={RANK_COLUMN_HINT} />
+          </Box>
+          {CHOICE_COLUMNS.map(({ name, width }) => (
+            <Box key={name} xcss={width}>
+              <ColumnName name={kpiLabel(name)} hint={KPI_HINTS[name]} end />
+            </Box>
+          ))}
+          {scrolls ? <Box xcss={scrollBarSpace} /> : null}
+        </Inline>
+      </Box>
+      {scrolls ? <Box xcss={scrollRows}>{rows}</Box> : rows}
     </Box>
   );
 };
@@ -487,12 +523,7 @@ const Decide = ({ detail, onChanged }: Props) => {
 
   return (
     <Stack space="space.200">
-      <Stack space="space.075">
-        <Text weight="bold" size="small">
-          Which option do you approve?
-        </Text>
-        <ChoiceTable choices={choices} recommendedId={recommendedId} chosenId={scenarioId} onChoose={setScenarioId} />
-      </Stack>
+      <ChoiceList choices={choices} recommendedId={recommendedId} chosenId={scenarioId} onChoose={setScenarioId} />
       <Stack space="space.050">
         <Label labelFor="qorren-decide-reason">{needsReason ? 'Why this option (required)' : 'Reason'}</Label>
         <TextArea id="qorren-decide-reason" maxLength={RATIONALE_MAX} value={rationale} onChange={(e) => setRationale(textValue(e))} />

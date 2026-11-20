@@ -121,8 +121,9 @@ The worked example in the data dictionary, step by step: purchase order line `PO
    its steps in the style of Jira's own setup lists: approve an option, create the Jira actions, write the decision
    record. Each step has a circle with its icon on a dashed line, green with a tick when done, ringed in blue when
    it is the one to do now, greyed out with a lock while it waits for an approval; then its title, what it does,
-   what it holds (the choice of options, as a table with a radio button, the rank and the key figures in columns for
-   each feasible option, the chosen row highlighted; the actions table) and a status line with what to do). Tooltips give
+   what it holds (the choice of options, as rows with a radio button, the rank and the key figures in columns for
+   each feasible option, the chosen row highlighted, the best five shown and the rest scrolling under the column
+   names, so the approve button shows in full screen on a 1280 by 800 screen; the actions table) and a status line with what to do). Tooltips give
    the basis of feasibility and of the ranking; an order's risk (material, capacity and delivery) is in its working. Every figure and every affected
    order can be selected to **show the working**: the stored rows it comes from, with the figure added up
    again in code and checked against the one shown ([data-dictionary.md](data-dictionary.md), Show the

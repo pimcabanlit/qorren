@@ -197,6 +197,10 @@ const select = (r: ReactTestRenderer, inputId: string) => r.root.find((n) => is(
 const choose = (r: ReactTestRenderer, inputId: string, value: string) =>
   act(() => select(r, inputId).props.onChange((select(r, inputId).props.options as Array<{ value: string }>).find((o) => o.value === value)));
 const flush = () => act(async () => {});
+/** Final approval's choice of options, its rows, and which rows are highlighted as chosen. */
+const choiceList = () => renderer.root.find((n) => n.props.testId === 'qorren-choices' && is(n, 'Box'));
+const choiceRows = () => choiceList().findAll((n) => n.props.testId === 'qorren-choice' && is(n, 'Box'));
+const chosenRows = () => choiceRows().flatMap((r, i) => (r.props.xcss.backgroundColor === 'color.background.selected' ? [i] : []));
 const rowsOf = (label: string) => renderer.root.find((n) => is(n, 'DynamicTable') && n.props.label === label).findAll((n) => is(n, 'row')).map((r) => textOf(r).replace(/\s+/g, ' ').trim());
 
 let renderer: ReactTestRenderer;
@@ -1072,17 +1076,19 @@ describe('the decision and its Jira actions', () => {
     handlers.decide = () => ({ ok: true, id: 'dec-1' });
     await open(COMPUTED);
     expect(all(renderer)).toContain('Approving records the decision in Qorren only');
-    // The choice is a table: a radio button with each option's name, its rank and its figures in columns,
-    // the recommended one chosen at first, tagged and highlighted.
-    const choice = renderer.root.find((n) => is(n, 'DynamicTable') && n.props.label === 'Which option do you approve?');
-    expect(choice.props.head.cells.map((c: { key: string }) => c.key)).toEqual(['option', 'rank', 'LATE_ORDERS', 'TOTAL_LATENESS', 'SAFETY_BREACH_QTY', 'OPS_MOVED']);
-    expect(choice.props.head.cells[0].content.props.inset).toBe(true);
+    // The choice: a radio button with each option's name, its rank and its figures in columns, the
+    // recommended one chosen at first, tagged and highlighted; no question above it, the step says it.
+    expect(all(renderer)).not.toContain('Which option do you approve?');
+    const choice = choiceList();
     const radios = choice.findAll((n) => is(n, 'Radio'));
     expect(radios.map((r) => `${r.props.label}${r.props.isChecked ? ' (chosen)' : ''}`)).toEqual(['Earliest due date first (chosen)', 'Keep the sequence']);
     expect(radios.every((r) => r.props.name === 'qorren-decide-option')).toBe(true);
-    expect(rowsOf('Which option do you approve?')).toEqual(['Recommended 1 0 0 min 0 2', '2 1 120 min 2 1']);
-    // As a list: DynamicTable takes a bare 0 for no highlight at all.
-    expect(choice.props.highlightedRowIndex).toEqual([0]);
+    expect(textOf(choice.children[0] as ReactTestInstance).replace(/\s+/g, ' ').trim()).toBe('Option Rank Late orders Total lateness Below safety stock Operations moved');
+    expect(choiceRows().map((r) => textOf(r).replace(/\s+/g, ' ').trim())).toEqual(['Recommended 1 0 0 min 0 2', '2 1 120 min 2 1']);
+    expect(chosenRows()).toEqual([0]);
+    // Every row is the same height, so five fill the list exactly; two options don't scroll.
+    expect(choiceRows().every((r) => r.props.xcss.height === '48px')).toBe(true);
+    expect(choice.findAll((n) => is(n, 'Box') && n.props.xcss?.overflowY === 'auto')).toHaveLength(0);
     // The steps, as a list in the style of Jira's setup lists: one card, a circle per step on a dashed line,
     // the step to do now ringed in blue, a later one greyed out with a lock until an option is approved.
     expect(renderer.root.findAll((n) => is(n, 'ProgressTracker'))).toHaveLength(0);
@@ -1114,9 +1120,29 @@ describe('the decision and its Jira actions', () => {
       kpis: kpis('2.0000', '4780.0000', '0.0000', '57.0000', '0.0000', '93.3000'),
     });
     await open({ ...COMPUTED, scenarios: [...COMPUTED.scenarios, whatIf] });
-    const choice = renderer.root.find((n) => is(n, 'DynamicTable') && n.props.label === 'Which option do you approve?');
-    expect(choice.findAll((n) => is(n, 'Radio')).map((r) => r.props.label)).toEqual(['Earliest due date first', 'Keep the sequence', 'What-if 1']);
-    expect(rowsOf('Which option do you approve?')[2]).toBe('MO-1001 op 10 (ASM) on ASM-02 3 2 4,780 min 0 57');
+    expect(choiceList().findAll((n) => is(n, 'Radio')).map((r) => r.props.label)).toEqual(['Earliest due date first', 'Keep the sequence', 'What-if 1']);
+    expect(textOf(choiceRows()[2]).replace(/\s+/g, ' ').trim()).toBe('MO-1001 op 10 (ASM) on ASM-02 3 2 4,780 min 0 57');
+    // The change is on one line, cut short with its whole text on hover, so the row keeps its height.
+    const change = choiceRows()[2].find((n) => is(n, 'Text') && n.props.maxLines === 1);
+    expect(textOf(change).trim()).toBe('MO-1001 op 10 (ASM) on ASM-02');
+    expect(choiceRows()[2].find((n) => is(n, 'Tooltip')).props.content).toBe('MO-1001 op 10 (ASM) on ASM-02');
+  });
+
+  it('shows the best five options and scrolls the rest under the column names', async () => {
+    const whatIfs = [1, 2, 3, 4, 5].map((i) =>
+      card({ scenarioId: `s-w${i}`, name: `What-if ${i} · MO-100${i} op 10 (ASM) on ASM-02`, strategy: 'MANUAL', rank: i + 2, changes: [`MO-100${i} op 10 (ASM) on ASM-02`], kpis: kpis('2.0000', '4780.0000', '0.0000', '57.0000', '0.0000', '93.3000') }),
+    );
+    await open({ ...COMPUTED, scenarios: [...COMPUTED.scenarios, ...whatIfs] });
+    expect(choiceRows()).toHaveLength(7);
+    // The rows sit in a box five rows high that scrolls; the column names stay above it, with room at
+    // their end for the scroll bar so the figures stay under their names.
+    const scroller = choiceList().find((n) => is(n, 'Box') && n.props.xcss?.overflowY === 'auto');
+    expect(scroller.props.xcss.maxHeight).toBe(`${5 * 48}px`);
+    expect(scroller.findAll((n) => n.props.testId === 'qorren-choice' && is(n, 'Box'))).toHaveLength(7);
+    expect(textOf(scroller)).not.toContain('Late orders');
+    const head = choiceList().children[0] as ReactTestInstance;
+    expect(head.findAll((n) => is(n, 'Box') && n.props.xcss?.width === '15px')).toHaveLength(1);
+    expect(button(renderer, 'Approve this option')).toBeDefined();
   });
 
   it('asks for a reason before approving another option or rejecting, and sends none without one', async () => {
@@ -1129,7 +1155,7 @@ describe('the decision and its Jira actions', () => {
     // The chosen row moves with the choice.
     expect(radio('sA').props.isChecked).toBe(true);
     expect(radio('sB').props.isChecked).toBe(false);
-    expect(renderer.root.find((n) => is(n, 'DynamicTable') && n.props.label === 'Which option do you approve?').props.highlightedRowIndex).toEqual([1]);
+    expect(chosenRows()).toEqual([1]);
     expect(renderer.root.findAll((n) => (is(n, 'LoadingButton') || is(n, 'Button')) && textOf(n).trim() === 'Reject the recommendation')).toHaveLength(0);
     await act(async () => button(renderer, 'Approve this option').props.onClick());
     expect(all(renderer)).toContain('Say why you are choosing this option instead of the recommended one.');
