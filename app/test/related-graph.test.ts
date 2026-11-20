@@ -254,8 +254,16 @@ describe('the related work graph', () => {
 
   it('is the same graph for the same facts, and every line joins two boxes in it', () => {
     for (const chains of [[DELAY], [MACHINE], [QUALITY], [PRIORITY], [DELAY, MACHINE, QUALITY, PRIORITY]]) {
-      const a = buildRelatedGraph(facts(chains, { decision: DECISION }), DECIDED());
-      const b = buildRelatedGraph(facts(chains, { decision: DECISION }), DECIDED());
+      // With the people Teamwork Graph adds above the disruption and above each policy (row -1).
+      const people = () => {
+        const lookup = DECIDED();
+        lookup.issues.set('QRN-1', { id: '10001', summary: 'POL-3001 late', assignee: { accountId: 'acc-1', displayName: 'Ephraim Cabanlit' } });
+        return { ...lookup, graphAssignees: new Map([['QRN-1', [{ accountId: 'acc-1', name: 'Ephraim Cabanlit' }]]]) };
+      };
+      const keepers = new Map([['9001', [{ accountId: 'acc-5', name: 'Carla Diaz' }]], ['9002', [{ accountId: 'acc-6', name: 'Dan Uy' }]]]);
+      const a = buildRelatedGraph(facts(chains, { decision: DECISION }), people(), keepers);
+      const b = buildRelatedGraph(facts(chains, { decision: DECISION }), people(), keepers);
+      expect(a.nodes.some((n) => n.id === 'owner')).toBe(true);
       expect(a).toEqual(b);
       const ids = new Set(a.nodes.map((n) => n.id));
       expect(ids.size).toBe(a.nodes.length);

@@ -212,7 +212,7 @@ const MAX_NODES = 120;
 const MAX_EDGES = 240;
 
 const str = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : null);
-const place = (v: unknown) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 1000 ? v : null);
+const place = (v: unknown, min = 0) => (typeof v === 'number' && Number.isInteger(v) && v >= min && v <= 1000 ? v : null);
 
 /** A graph as received from the other side of the Frame, checked field by field; a bad box or line is dropped. */
 export function parseGraph(value: unknown): RelatedGraph | null {
@@ -227,7 +227,8 @@ export function parseGraph(value: unknown): RelatedGraph | null {
     const title = str(n.title, 300);
     const detail = str(n.detail, 300);
     const group = place(n.group);
-    const row = place(n.row);
+    // Row -1 is a person above the first box of a group: the disruption's assignee, a policy's writer.
+    const row = place(n.row, -1);
     const kind = KINDS.find((k) => k === n.kind);
     const lane = LANES.find((l) => l === n.lane);
     const state = n.state === 'DONE' || n.state === 'PENDING' ? n.state : null;
