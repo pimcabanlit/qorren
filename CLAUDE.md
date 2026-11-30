@@ -118,7 +118,8 @@ forge lint          # after every manifest change; needs the signed-in CLI, so C
 - `app/src/atlassian/`: `client.ts` (Jira and Confluence calls as the user, errors, scope and admin checks) and
   `settings.ts` (the Jira project and Confluence space, in KVS). `app/src/jira/`: `setup.ts` (create or map the
   project and issue types) and `issues.ts` (create, find by the `qorren-link` property, link, status).
-  `app/src/confluence/pages.ts`: the space, policy page links, the decision record page.
+  `app/src/confluence/pages.ts`: the space, policy page links (safety stock, changeover, a work center's breakdown
+  procedure), the decision record page.
 - `app/sample-plant/`: the sample plant as CSV files; `app/src/sample/files.generated.ts` embeds them (Forge
   bundles code, not data files).
 - `app/src/lifecycle.ts`: install and upgrade trigger. `app/src/resolvers.ts`: resolvers for the pages and the

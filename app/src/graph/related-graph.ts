@@ -6,7 +6,8 @@
 //   that need the part; a machine down shows the machine and the orders planned on it during the
 //   outage; a quality hold shows the part and the orders that need it; a priority change shows the
 //   order and the orders it pushes back in the chosen option. Policy pages show where an admin linked
-//   them: safety stock pages to parts, changeover pages to a machine's work center.
+//   them: safety stock pages to parts, and to a machine its work center's breakdown procedure (or,
+//   without one, its changeover page).
 // - The right side and the centre are the same for every disruption: who the disruption's issue is
 //   assigned to above it, the decision record and the person who decided below it, and its Jira work
 //   items with their assignees. Before a decision they show as placeholders ("Not yet"). Each policy
@@ -460,6 +461,7 @@ function ordersPushedBack(execute: Execute, scenarioId: string | null, orderId: 
 
 const SAFETY_STOCK = 'Safety stock policy';
 const CHANGEOVER = 'Changeover rules';
+const BREAKDOWN = 'Breakdown procedure';
 
 async function itemFact(execute: Execute, itemId: string): Promise<ItemFact | null> {
   const [r] = await select<Row>(execute, 'SELECT item_id, item_code, item_name, safety_stock_page_id FROM core_item WHERE item_id = ?', [itemId]);
@@ -518,18 +520,24 @@ export async function readGraphFacts(execute: Execute, disruptionId: string, vie
       case 'EQUIPMENT_UNAVAILABLE': {
         const [m] = await select<Row>(execute, 'SELECT equipment_id, equipment_code, equipment_name, work_center_id FROM core_equipment WHERE equipment_id = ?', [e.equipmentId]);
         if (!m) break;
-        const [rule] = await select<Row>(
-          execute,
-          'SELECT policy_page_id FROM core_changeover_rule WHERE work_center_id = ? AND policy_page_id IS NOT NULL ORDER BY policy_page_id LIMIT 1',
-          [text(m.work_center_id)],
-        );
+        // The work center's breakdown procedure governs a machine that is down; without one, its changeover rules.
+        const [procedure] = await select<Row>(execute, 'SELECT breakdown_page_id FROM core_work_center WHERE work_center_id = ? AND breakdown_page_id IS NOT NULL', [
+          text(m.work_center_id),
+        ]);
+        const [rule] = procedure
+          ? []
+          : await select<Row>(
+              execute,
+              'SELECT policy_page_id FROM core_changeover_rule WHERE work_center_id = ? AND policy_page_id IS NOT NULL ORDER BY policy_page_id LIMIT 1',
+              [text(m.work_center_id)],
+            );
         const [w] = await select<Row>(execute, 'SELECT window_start, window_end FROM disruption_effect WHERE effect_id = ?', [stored.effectId]);
         const code = text(m.equipment_code);
         chains.push({
           type: 'EQUIPMENT_UNAVAILABLE',
           machine: { id: text(m.equipment_id), code, name: text(m.equipment_name) },
           detail: capitalise(stored.text.startsWith(`${code} `) ? stored.text.slice(code.length + 1) : stored.text),
-          policy: rule ? { pageId: text(rule.policy_page_id), label: CHANGEOVER } : null,
+          policy: procedure ? { pageId: text(procedure.breakdown_page_id), label: BREAKDOWN } : rule ? { pageId: text(rule.policy_page_id), label: CHANGEOVER } : null,
           orders: w ? await ordersOnMachine(execute, text(m.equipment_id), timeText(w.window_start), optText(w.window_end) ? timeText(w.window_end) : null, atRisk) : [],
         });
         break;

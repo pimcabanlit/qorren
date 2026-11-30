@@ -1,6 +1,7 @@
 // Policy excerpts for the agent (architecture.md, Context engineering, rule 3): excerpts, not whole
-// pages. The policy pages linked to the rows a disruption touches (safety stock of the delayed or held
-// item, changeover rules of the work centers whose operations change or whose machine is down) are read
+// pages. The policy pages linked to the rows a disruption touches (the breakdown procedure of the work
+// center whose machine is down, read first, then safety stock of the delayed or held item and changeover
+// rules of the work centers whose operations change or whose machine is down) are read
 // as the user, turned into plain text and split by heading. Code keeps the sections that mention the
 // item, its category, the work center, or the words mapped to the disruption's effect type, at most
 // EXCERPTS of about EXCERPT_CHARS each. Each carries its page title, ID and version and is returned
@@ -9,7 +10,7 @@
 
 import { route } from '@forge/api';
 import { confluenceCall, rethrowAuth, type Atlassian } from '../atlassian/client';
-import { policyPagesFor } from '../confluence/pages';
+import { breakdownPagesFor, policyPagesFor } from '../confluence/pages';
 import { select, type Execute } from '../data/db';
 import { optText, text, type Row } from '../planning/values';
 
@@ -118,7 +119,11 @@ export interface PolicyResult {
 
 /** Up to EXCERPTS excerpts from the policy pages linked to what the disruption touches. */
 export async function readPolicyExcerpts(execute: Execute, atl: Atlassian, disruptionId: string, scenarioId: string | null, log: (line: string) => void): Promise<PolicyResult> {
-  const pages = [...(scenarioId ? await policyPagesFor(execute, disruptionId, scenarioId) : []), ...(await downMachinePages(execute, disruptionId))];
+  const pages = [
+    ...(await breakdownPagesFor(execute, disruptionId)),
+    ...(scenarioId ? await policyPagesFor(execute, disruptionId, scenarioId) : []),
+    ...(await downMachinePages(execute, disruptionId)),
+  ];
   const unique = pages.filter((p, i) => pages.findIndex((q) => q.pageId === p.pageId) === i).slice(0, PAGES_READ);
   if (unique.length === 0) return { linked: 0, excerpts: [], unreadable: 0 };
   const words = await matchWords(execute, disruptionId);

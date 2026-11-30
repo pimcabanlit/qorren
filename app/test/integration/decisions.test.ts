@@ -8,7 +8,7 @@
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { memorySettings } from '../../src/atlassian/settings';
-import { linkPolicyPage, setSpace, writeDecisionPage } from '../../src/confluence/pages';
+import { linkPolicyPage, policyTargets, setSpace, unlinkPolicyPage, writeDecisionPage } from '../../src/confluence/pages';
 import { runDataJob } from '../../src/data/job';
 import { runJiraSetup } from '../../src/jira/setup';
 import { confirmActions, getActionProposals, syncActionStatuses } from '../../src/planning/confirm-actions';
@@ -250,6 +250,32 @@ describe.skipIf(!TIDB_URL)('decisions, Jira actions and Confluence against TiDB'
     const [result] = await runDataJob(db.execute, [changed], { sourceSystem: 'SAMPLE', startedBy: 'test-account', clock: () => now });
     expect(result.outcome).toBe('IMPORTED');
     expect(await count('core_item', "safety_stock_page_id = '65601'")).toBe(withStock);
+  });
+
+  it('links a breakdown procedure to any work center, keeps it on a re-import and unlinks it', async () => {
+    atl.pages.push({ id: '65604', title: 'Pump assembly breakdown procedure', spaceId: '98305', version: 4, body: '' });
+    const asm = (await db.rows<{ id: string }>("SELECT work_center_id AS id FROM core_work_center WHERE work_center_code = 'WC-ASM'"))[0].id;
+    // WC-ASM has no changeover rules: a changeover page can't be linked, a breakdown procedure can.
+    expect(await count('core_changeover_rule', 'work_center_id = ?', [asm])).toBe(0);
+    expect(await linkPolicyPage(db.execute, atl, store, { pageId: '65604', kind: 'CHANGEOVER', targetIds: [asm] })).toEqual({ ok: false, message: 'That work center has no changeover rules.' });
+    expect((await policyTargets(db.execute)).workCenters.find((w) => w.id === asm)).toMatchObject({ code: 'WC-ASM', rules: 0 });
+    expect((await linkPolicyPage(db.execute, atl, store, { pageId: '65604', kind: 'BREAKDOWN', targetIds: [] })).ok).toBe(false);
+    expect((await linkPolicyPage(db.execute, atl, store, { pageId: '65604', kind: 'BREAKDOWN', targetIds: ['not-a-work-center'] })).ok).toBe(false);
+    expect(await linkPolicyPage(db.execute, atl, store, { pageId: '65604', kind: 'BREAKDOWN', targetIds: [asm] })).toEqual({
+      ok: true,
+      message: 'Linked "Pump assembly breakdown procedure" as the breakdown procedure of WC-ASM.',
+    });
+    expect(await count('core_work_center', "breakdown_page_id = '65604' AND breakdown_page_version = 4")).toBe(1);
+
+    const centers = SAMPLE_PLANT_FILES.find((f) => f.table === 'raw_work_center')!;
+    const changed = { ...centers, text: centers.text.replace('Pump assembly', 'Pump assembly cell') };
+    expect(changed.text).not.toBe(centers.text);
+    const [result] = await runDataJob(db.execute, [changed], { sourceSystem: 'SAMPLE', startedBy: 'test-account', clock: () => now });
+    expect(result.outcome).toBe('IMPORTED');
+    expect(await count('core_work_center', "breakdown_page_id = '65604' AND work_center_name = 'Pump assembly cell'")).toBe(1);
+
+    expect((await unlinkPolicyPage(db.execute, { pageId: '65604', kind: 'BREAKDOWN' })).ok).toBe(true);
+    expect(await count('core_work_center', 'breakdown_page_id IS NOT NULL')).toBe(0);
   });
 
   it('writes the decision record page once, with the figures and references, only when Confluence is connected', async () => {

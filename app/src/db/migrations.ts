@@ -1274,6 +1274,17 @@ export const MIGRATIONS: readonly Migration[] = [
     table: 'schedule_operation',
     statement: 'ALTER TABLE schedule_operation ADD COLUMN IF NOT EXISTS resumed_at DATETIME',
   },
+  // After 0.5.1: a work center's breakdown procedure, a Confluence page linked from the admin page.
+  {
+    name: 'v073_alter_core_work_center',
+    table: 'core_work_center',
+    statement: 'ALTER TABLE core_work_center ADD COLUMN IF NOT EXISTS breakdown_page_id VARCHAR(64)',
+  },
+  {
+    name: 'v074_alter_core_work_center',
+    table: 'core_work_center',
+    statement: 'ALTER TABLE core_work_center ADD COLUMN IF NOT EXISTS breakdown_page_version INT',
+  },
 ];
 
 /** True for a migration that creates a table (v001 to v058), false for one that adds an index or a column. */

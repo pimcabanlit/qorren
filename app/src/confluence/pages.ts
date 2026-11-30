@@ -2,10 +2,12 @@
 // site). Everything here is optional: without Confluence the screens hide these options.
 //
 // - The Qorren space: an existing space the admin picks. Qorren doesn't create spaces.
-// - Policy pages: a page (safety stock policy, changeover matrix) linked to the rows it documents, as
-//   the page ID and version in core_item and core_changeover_rule. Qorren never reads a number out of
-//   a page: the values stay in SQL, and the link says which page they came from. A re-import keeps
-//   the links (src/data/transform.ts).
+// - Policy pages: a page (safety stock policy, changeover matrix, breakdown procedure) linked to the
+//   rows it documents, as the page ID and version in core_item, core_changeover_rule and
+//   core_work_center. Qorren never reads a number out of a page: the values stay in SQL, and the link
+//   says which page they came from. A re-import keeps the links (src/data/transform.ts). A breakdown
+//   procedure holds no values at all: it is what the plant does when a machine of that work center
+//   stops, cited by the decision record, quoted by the agent and shown in Related work.
 // - Decision record pages: after the planner confirms, an approved decision is written as a page in
 //   the space, with its figures read from SQL and the references behind them. The title is unique per
 //   decision, so writing again finds the page instead of making a second one. Its ID and version go in
@@ -35,6 +37,9 @@ import {
 } from '../shared/integrations';
 
 const PAGE_ID = /^\d{1,20}$/;
+
+/** How a breakdown procedure's link is named, here, in the agent's excerpts and in the decision record. */
+export const breakdownLabel = (workCenterCode: string) => `Breakdown procedure of ${workCenterCode}`;
 const KPI_ORDER = ['LATE_ORDERS', 'TOTAL_LATENESS', 'SAFETY_BREACH_QTY', 'OPS_MOVED', 'START_SHIFT_MINUTES', 'ON_TIME_RATE', 'UTILIZATION', 'CHANGEOVER_TIME'];
 
 interface PageInfo {
@@ -68,7 +73,12 @@ export async function confluenceStatus(execute: Execute, atl: Atlassian, store: 
         'JOIN core_work_center w ON w.work_center_id = r.work_center_id WHERE r.policy_page_id IS NOT NULL ' +
         'GROUP BY r.policy_page_id, w.work_center_code ORDER BY w.work_center_code, r.policy_page_id LIMIT 50',
     );
-    const ids = [...new Set([...safety, ...changeover].map((r) => text(r.page_id)))].filter((id) => PAGE_ID.test(id));
+    const breakdown = await select<Row>(
+      execute,
+      'SELECT breakdown_page_id AS page_id, breakdown_page_version AS version, work_center_code FROM core_work_center WHERE breakdown_page_id IS NOT NULL ' +
+        'ORDER BY work_center_code LIMIT 50',
+    );
+    const ids = [...new Set([...safety, ...changeover, ...breakdown].map((r) => text(r.page_id)))].filter((id) => PAGE_ID.test(id));
     const titles = new Map<string, string>();
     if (ids.length > 0 && scopesGranted) {
       try {
@@ -84,6 +94,9 @@ export async function confluenceStatus(execute: Execute, atl: Atlassian, store: 
     }
     for (const r of changeover) {
       policies.push({ kind: 'CHANGEOVER', pageId: text(r.page_id), title: titles.get(text(r.page_id)) ?? null, version: version(r.version), rows: Number(r.n), target: `Changeover rules of ${text(r.work_center_code)}` });
+    }
+    for (const r of breakdown) {
+      policies.push({ kind: 'BREAKDOWN', pageId: text(r.page_id), title: titles.get(text(r.page_id)) ?? null, version: version(r.version), rows: 1, target: breakdownLabel(text(r.work_center_code)) });
     }
   }
   return { connected, scopesGranted, space: space ? { id: space.spaceId, key: space.spaceKey, name: space.spaceName } : null, policies };
@@ -123,7 +136,7 @@ export async function policyTargets(execute: Execute): Promise<PolicyTargets> {
   const centers = await select<Row>(
     execute,
     'SELECT w.work_center_id, w.work_center_code, w.work_center_name, COUNT(r.changeover_rule_id) AS n FROM core_work_center w ' +
-      'JOIN core_changeover_rule r ON r.work_center_id = w.work_center_id GROUP BY w.work_center_id, w.work_center_code, w.work_center_name ORDER BY w.work_center_code LIMIT 200',
+      'LEFT JOIN core_changeover_rule r ON r.work_center_id = w.work_center_id GROUP BY w.work_center_id, w.work_center_code, w.work_center_name ORDER BY w.work_center_code LIMIT 200',
   );
   return {
     items: items.map((r) => ({ id: text(r.item_id), code: text(r.item_code), name: text(r.item_name), safetyStock: text(r.safety_stock_qty).replace(/\.?0+$/, '') })),
@@ -169,6 +182,12 @@ export async function linkPolicyPage(execute: Execute, atl: Atlassian, store: Se
     return { ok: true, message: `Linked "${page.title}" to the safety stock of ${n} item${n === 1 ? '' : 's'}.` };
   }
   if (ids.length !== 1) return { ok: false, message: 'Choose one work center.' };
+  if (kind === 'BREAKDOWN') {
+    const [center] = await select<Row>(execute, 'SELECT work_center_code FROM core_work_center WHERE work_center_id = ?', ids);
+    if (!center) return { ok: false, message: 'Choose a work center of this site.' };
+    await execute('UPDATE core_work_center SET breakdown_page_id = ?, breakdown_page_version = ? WHERE work_center_id = ?', [page.id, page.version, ids[0]]);
+    return { ok: true, message: `Linked "${page.title}" as the breakdown procedure of ${text(center.work_center_code)}.` };
+  }
   const [rules] = await select<Row>(execute, 'SELECT COUNT(*) AS n FROM core_changeover_rule WHERE work_center_id = ?', ids);
   const n = Number(rules?.n ?? 0);
   if (n === 0) return { ok: false, message: 'That work center has no changeover rules.' };
@@ -181,6 +200,7 @@ export async function unlinkPolicyPage(execute: Execute, input: unknown): Promis
   const pageId = typeof r.pageId === 'string' && PAGE_ID.test(r.pageId) ? r.pageId : undefined;
   if (!pageId || !POLICY_KINDS.some((k) => k === r.kind)) return { ok: false, message: 'Choose a linked page.' };
   if (r.kind === 'SAFETY_STOCK') await execute('UPDATE core_item SET safety_stock_page_id = NULL, safety_stock_page_version = NULL WHERE safety_stock_page_id = ?', [pageId]);
+  else if (r.kind === 'BREAKDOWN') await execute('UPDATE core_work_center SET breakdown_page_id = NULL, breakdown_page_version = NULL WHERE breakdown_page_id = ?', [pageId]);
   else await execute('UPDATE core_changeover_rule SET policy_page_id = NULL, policy_page_version = NULL WHERE policy_page_id = ?', [pageId]);
   return { ok: true, message: 'The link was removed. The page itself was not changed.' };
 }
@@ -352,7 +372,26 @@ async function decisionPageBody(
 }
 
 /** Policy pages linked to the delayed or held items and to the work centers whose operations change. */
-export async function policyPagesFor(execute: Execute, disruptionId: string, scenarioId: string): Promise<Array<{ label: string; pageId: string; version: number | null }>> {
+type LinkedPage = { label: string; pageId: string; version: number | null };
+
+/** The breakdown procedure of each work center whose machine the disruption takes down. */
+export async function breakdownPagesFor(execute: Execute, disruptionId: string): Promise<LinkedPage[]> {
+  const rows = await select<Row>(
+    execute,
+    'SELECT DISTINCT w.work_center_code, w.breakdown_page_id, w.breakdown_page_version FROM disruption_effect e JOIN core_equipment eq ON eq.equipment_id = e.target_entity_id ' +
+      "JOIN core_work_center w ON w.work_center_id = eq.work_center_id WHERE e.disruption_id = ? AND e.effect_type = 'EQUIPMENT_UNAVAILABLE' AND e.status = 'ACTIVE' " +
+      'AND w.breakdown_page_id IS NOT NULL ORDER BY w.work_center_code LIMIT 5',
+    [disruptionId],
+  );
+  return rows.map((r) => ({
+    label: breakdownLabel(text(r.work_center_code)),
+    pageId: text(r.breakdown_page_id),
+    version: r.breakdown_page_version === null || r.breakdown_page_version === undefined ? null : Number(r.breakdown_page_version),
+  }));
+}
+
+/** The policy pages a decision record cites: breakdown procedures first, then safety stock and changeover pages. */
+export async function policyPagesFor(execute: Execute, disruptionId: string, scenarioId: string): Promise<LinkedPage[]> {
   const items = await select<Row>(
     execute,
     'SELECT DISTINCT i.item_code, i.safety_stock_page_id, i.safety_stock_page_version FROM disruption_effect e ' +
@@ -370,6 +409,7 @@ export async function policyPagesFor(execute: Execute, disruptionId: string, sce
   );
   const v = (x: unknown) => (x === null || x === undefined ? null : Number(x));
   return [
+    ...(await breakdownPagesFor(execute, disruptionId)),
     ...items.map((r) => ({ label: `Safety stock of ${text(r.item_code)}`, pageId: text(r.safety_stock_page_id), version: v(r.safety_stock_page_version) })),
     ...centers.map((r) => ({ label: `Changeover rules of ${text(r.work_center_code)}`, pageId: text(r.policy_page_id), version: v(r.version) })),
   ];

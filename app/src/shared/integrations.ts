@@ -66,7 +66,7 @@ export interface MapProjectRequest {
 
 /* --- Admin page: Confluence ----------------------------------------------------------------------- */
 
-export const POLICY_KINDS = ['SAFETY_STOCK', 'CHANGEOVER'] as const;
+export const POLICY_KINDS = ['SAFETY_STOCK', 'CHANGEOVER', 'BREAKDOWN'] as const;
 export type PolicyKind = (typeof POLICY_KINDS)[number];
 
 export interface ConfluenceSetupStatus {
@@ -88,16 +88,20 @@ export interface ConfluencePageList {
   truncated: boolean;
 }
 
-/** What a policy page can document: items with a safety stock, or one work center's changeover rules. */
+/**
+ * What a policy page can document: items with a safety stock, one work center's changeover rules, or
+ * one work center's breakdown procedure (any work center, with or without changeover rules).
+ */
 export interface PolicyTargets {
   items: Array<{ id: string; code: string; name: string; safetyStock: string }>;
+  /** Every work center; `rules` is how many changeover rules it has (0 for none). */
   workCenters: Array<{ id: string; code: string; name: string; rules: number }>;
 }
 
 export interface LinkPolicyRequest {
   pageId: string;
   kind: PolicyKind;
-  /** SAFETY_STOCK: item IDs (empty means every item with a safety stock). CHANGEOVER: one work center ID. */
+  /** SAFETY_STOCK: item IDs (empty means every item with a safety stock). CHANGEOVER and BREAKDOWN: one work center ID. */
   targetIds: string[];
 }
 

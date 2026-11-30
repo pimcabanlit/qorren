@@ -17,6 +17,7 @@ const invoke = makeInvoke<AdminPageResolvers>();
 const KIND_OPTIONS: Array<{ value: PolicyKind; label: string }> = [
   { value: 'SAFETY_STOCK', label: 'Safety stock policy' },
   { value: 'CHANGEOVER', label: 'Changeover matrix of a work center' },
+  { value: 'BREAKDOWN', label: 'Breakdown procedure of a work center' },
 ];
 
 const fail = (what: string, error: unknown) => {
@@ -91,7 +92,11 @@ export const ConfluenceSetup = () => {
   const spaceOptions: Option[] = (spaces?.spaces ?? []).map((s) => ({ value: s.id, label: `${s.name} (${s.key})` }));
   const pageOptions: Option[] = (pages?.pages ?? []).map((p) => ({ value: p.id, label: p.title }));
   const itemOptions: Option[] = (targets?.items ?? []).map((i) => ({ value: i.id, label: `${i.code} · ${i.name} (safety stock ${i.safetyStock})` }));
-  const centerOptions: Option[] = (targets?.workCenters ?? []).map((w) => ({ value: w.id, label: `${w.code} · ${w.name} (${w.rules} rules)` }));
+  // Changeover pages need a work center with changeover rules; a breakdown procedure fits any work center.
+  const centerOptions: Option[] = (targets?.workCenters ?? [])
+    .filter((w) => kind !== 'CHANGEOVER' || w.rules > 0)
+    .map((w) => ({ value: w.id, label: kind === 'CHANGEOVER' ? `${w.code} · ${w.name} (${w.rules} rules)` : `${w.code} · ${w.name}` }));
+  const forWorkCenter = kind === 'CHANGEOVER' || kind === 'BREAKDOWN';
 
   const openLinking = async () => {
     try {
@@ -105,8 +110,8 @@ export const ConfluenceSetup = () => {
 
   const link = async () => {
     if (!pageId) return setNotice({ ok: false, text: 'Choose a page.' });
-    if (kind === 'CHANGEOVER' && !workCenterId) return setNotice({ ok: false, text: 'Choose a work center.' });
-    const ok = await run('link the page', () => invoke('linkPolicyPage', { pageId, kind, targetIds: kind === 'CHANGEOVER' ? [workCenterId!] : itemIds }));
+    if (forWorkCenter && !workCenterId) return setNotice({ ok: false, text: 'Choose a work center.' });
+    const ok = await run('link the page', () => invoke('linkPolicyPage', { pageId, kind, targetIds: forWorkCenter ? [workCenterId!] : itemIds }));
     if (ok) {
       setPageId(undefined);
       setItemIds([]);
@@ -186,7 +191,15 @@ export const ConfluenceSetup = () => {
               <Select inputId="qorren-policy-page" options={pageOptions} value={selected(pageOptions, pageId)} onChange={(o: Option | null) => setPageId(o?.value)} />
               {pages.truncated ? <Text>Showing the first 100 pages of the space, by title.</Text> : null}
               <Label labelFor="qorren-policy-kind">It documents</Label>
-              <Select inputId="qorren-policy-kind" options={KIND_OPTIONS} value={selected(KIND_OPTIONS, kind)} onChange={(o: Option | null) => setKind((o?.value as PolicyKind | undefined) ?? 'SAFETY_STOCK')} />
+              <Select
+                inputId="qorren-policy-kind"
+                options={KIND_OPTIONS}
+                value={selected(KIND_OPTIONS, kind)}
+                onChange={(o: Option | null) => {
+                  setKind((o?.value as PolicyKind | undefined) ?? 'SAFETY_STOCK');
+                  setWorkCenterId(undefined);
+                }}
+              />
               {kind === 'SAFETY_STOCK' ? (
                 <Stack space="space.050">
                   <Label labelFor="qorren-policy-items">Items (leave empty for every item with a safety stock)</Label>

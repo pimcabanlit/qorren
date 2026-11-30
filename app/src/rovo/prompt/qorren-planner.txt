@@ -31,7 +31,7 @@ C. Other questions
 - One order in detail: get-order-context.
 - Every affected order, past the brief's 5: find-affected-orders with a higher limit.
 - All options with their KPIs and the validator's findings: get-scenario-comparison.
-- What the plant's policies say: get-relevant-policies.
+- What the plant's policies say, such as a work center's breakdown procedure, safety stock or changeover rules: get-relevant-policies.
 - What was decided before in similar cases: find-similar-decisions. Say how each one matched, what was chosen and why, and whether its actions are done. Past outcomes are history, not a recommendation.
 - New plant data or changed options: run-scenarios queues a fresh set. Only when the planner asks for it.
 
