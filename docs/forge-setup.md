@@ -290,6 +290,10 @@ Checked in the developer console at the end of each phase from Phase 2 on.
 - [ ] Phase 4.1 on the demo site (needs Pim's go-ahead to deploy): the Related work diagram for POL-3001 and
       ASM-02 in light and dark themes, every box's click, and that the Frame sizes itself again when the
       Related work section is left and opened again
+- [ ] Breakdown procedure pages on qorren-dev (needs Pim's go-ahead to deploy): the upgrade adds
+      `core_work_center.breakdown_page_id` and `breakdown_page_version` (migrations v073 and v074). Then write a
+      "Pump assembly breakdown procedure" page in the Qorren space, link it to WC-ASM on the admin page (It documents >
+      Breakdown procedure of a work center), and check it shows above ASM-02 in Related work with its writer
 - [ ] A second, clean site for the fresh-install test
 - [ ] Production deploy and the sharing link (needs Pim's go-ahead)
 - [x] CI workflow for lint, type check and tests (never deploys): `.github/workflows/ci.yml`

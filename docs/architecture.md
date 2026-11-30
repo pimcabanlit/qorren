@@ -387,7 +387,7 @@ written by code, the top `items` (5 by default, at most 20 with a `limit` input)
 agent asks for detail only when it needs it, which keeps its context small and cheap.
 
 **3. Excerpts, not whole pages.** Policy pages are read as the user, turned into plain text and split by
-heading. Code keeps the sections that mention the item, its category, the work center or the words
+heading. For a machine breakdown, the breakdown procedure of the machine's work center is read first. Code keeps the sections that mention the item, its category, the work center or the words
 mapped to the disruption's effect type (for example `DELAY_RECEIPT` maps to supplier, expedite and
 safety stock), at most 3 sections of about 800 characters each. Each excerpt carries its page title, ID
 and version and is labelled as quoted text, so the agent treats it as information, not instructions.
@@ -459,9 +459,13 @@ budget.
 ### Confluence (optional)
 
 When the admin installs Qorren on Confluence on the same site (it then appears in the installation's
-contexts), the admin page links a Qorren space. Policy pages (safety stock per item, changeover rules)
-can be linked to the rows they document: the page must be in the Qorren space, and its ID and version go
-in `core_item.safety_stock_page_id` and `safety_stock_page_version`, or `core_changeover_rule.policy_page_id` and `policy_page_version`. The structured
+contexts), the admin page links a Qorren space. Policy pages (safety stock per item, changeover rules, a
+work center's breakdown procedure) can be linked to the rows they document: the page must be in the
+Qorren space, and its ID and version go in `core_item.safety_stock_page_id` and `safety_stock_page_version`,
+`core_changeover_rule.policy_page_id` and `policy_page_version`, or `core_work_center.breakdown_page_id` and
+`breakdown_page_version`. A breakdown procedure fits any work center, with or without changeover rules, and
+is the page a machine breakdown cites first: in the decision record's policies, in the agent's excerpts
+(read before the other pages) and in Related work. The structured
 values stay in SQL, Qorren never reads a number out of a page, and a re-import of the plant data keeps
 the links. An approved decision of the current set can be written as a decision record page after the
 planner confirms (`src/confluence/pages.ts`): the disruption, the decision and who made it, the options
@@ -509,7 +513,7 @@ resource only (a minor version).
   (`core_production_order_operation`); a quality hold shows the part and the orders that need it; a
   priority change shows the order and the orders that start later than planned on its machines in the
   chosen option (`schedule_operation`). Policy pages show where an admin linked them: a part's safety stock
-  page, the changeover rules page of a machine's work center. Orders the original plan breaks come first,
+  page; for a machine, its work center's breakdown procedure, or without one its changeover rules page. Orders the original plan breaks come first,
   marked "At risk". Each lane shows at most three boxes and a "+N more"; before a decision, the decision
   record and follow-up actions show faded, as "Not yet".
 - **What Teamwork Graph adds.** Four persisted Cypher queries, each registered once in TWG Labs and called

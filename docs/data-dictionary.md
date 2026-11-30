@@ -407,6 +407,8 @@ horizon").
 | `work_center_name` | VARCHAR(150) | No | | Name |
 | `capacity_uom` | VARCHAR(32) | No | | Capacity unit |
 | `status` | VARCHAR(32) | No | | `ACTIVE`, `INACTIVE` |
+| `breakdown_page_id` | VARCHAR(64) | Yes | | **Added after 0.5.1 (migration v073).** Confluence breakdown procedure page for the work center: what the plant does when one of its machines stops. Set from the admin page (the page must be in the Qorren space), for any work center, with or without changeover rules; a re-import keeps it. It holds no values Qorren reads |
+| `breakdown_page_version` | INT | Yes | | **Added after 0.5.1 (migration v074).** The page's version when it was linked |
 
 **core_equipment.** UK: `(plant_id, equipment_code)`.
 

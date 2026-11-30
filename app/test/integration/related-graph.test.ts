@@ -5,6 +5,7 @@
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { memorySettings } from '../../src/atlassian/settings';
+import { policyPagesFor } from '../../src/confluence/pages';
 import { runDataJob } from '../../src/data/job';
 import { readRelatedGraph } from '../../src/graph/related-graph';
 import { runJiraSetup } from '../../src/jira/setup';
@@ -13,6 +14,7 @@ import { decide } from '../../src/planning/decisions';
 import { recordDisruption } from '../../src/planning/disruptions';
 import { getDisruption } from '../../src/planning/read';
 import { computeScenarios, type ScenarioRunBody } from '../../src/planning/scenarios';
+import { readPolicyExcerpts } from '../../src/rovo/policies';
 import { SAMPLE_PLANT_FILES } from '../../src/sample/files.generated';
 import { parseGraph, type GraphNode, type RelatedGraph } from '../../src/shared/related-graph';
 import { FakeAtlassian } from '../support/fake-atlassian';
@@ -147,6 +149,42 @@ describe.skipIf(!TIDB_URL)('the related work diagram against TiDB', () => {
     const policy = node(graph, 'POLICY', 'Changeover rules');
     expect(policy.target).toEqual({ type: 'PAGE', pageId: '9002', href: '/wiki/pages/viewpage.action?pageId=9002' });
     expect(graph.edges.find((e) => e.from === m.id && e.to === policy.id)?.label).toBe('Governed by');
+  });
+
+  it("a machine whose work center has a breakdown procedure shows it, cites it first and quotes it to the agent", async () => {
+    atl.pages.push({
+      id: '65603',
+      title: 'Pump assembly breakdown procedure',
+      spaceId: '98305',
+      version: 2,
+      body: '<h2>When a machine stops</h2><p>Call maintenance, then move the waiting jobs to the other assembly cell.</p><h2>Canteen</h2><p>Open from 7 to 3.</p>',
+    });
+    const setProcedure = (code: string, pageId: string | null) =>
+      db.execute('UPDATE core_work_center SET breakdown_page_id = ?, breakdown_page_version = ? WHERE work_center_code = ?', [pageId, pageId ? 2 : null, code]);
+    await setProcedure('WC-ASM', '65603');
+    try {
+      // Pump assembly has no changeover rules, but a breakdown procedure fits any work center.
+      const { graph } = await read(machine);
+      wellFormed(graph);
+      const policy = node(graph, 'POLICY', 'Breakdown procedure');
+      expect(policy.target).toEqual({ type: 'PAGE', pageId: '65603', href: '/wiki/pages/viewpage.action?pageId=65603' });
+      expect(graph.edges.find((e) => e.from === node(graph, 'MACHINE', 'ASM-02').id && e.to === policy.id)?.label).toBe('Governed by');
+
+      // The decision record cites it first, and the agent reads it first, as excerpts that mention the breakdown.
+      const scenarioId = (await getDisruption(db.execute, machine, now))!.recommendation!.scenarioId;
+      expect((await policyPagesFor(db.execute, machine, scenarioId))[0]).toEqual({ label: 'Breakdown procedure of WC-ASM', pageId: '65603', version: 2 });
+      const read65603 = await readPolicyExcerpts(db.execute, atl, machine, scenarioId, () => {});
+      expect(read65603.excerpts[0]).toMatchObject({ pageId: '65603', linkedTo: 'Breakdown procedure of WC-ASM', heading: 'When a machine stops' });
+      expect(read65603.excerpts.map((x) => x.text).join(' ')).not.toContain('Canteen');
+
+      // A work center with both: the breakdown procedure governs its machine, not the changeover page.
+      expect(node((await read(tester)).graph, 'POLICY', 'Changeover rules').target).toMatchObject({ pageId: '9002' });
+      await setProcedure('WC-TEST', '65603');
+      expect(node((await read(tester)).graph, 'POLICY', 'Breakdown procedure').target).toMatchObject({ pageId: '65603' });
+    } finally {
+      await setProcedure('WC-ASM', null);
+      await setProcedure('WC-TEST', null);
+    }
   });
 
   it('a quality hold: HSG-200 with what is held, and the orders that need it', async () => {

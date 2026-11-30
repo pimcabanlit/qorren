@@ -223,8 +223,8 @@ not its unrelated sections). Choices made while building:
    affected orders and decision.
    Done when: the panel renders on qorren-dev for a linked issue and shows an empty state for others.
 4. **Confluence decision record.** If Confluence is connected, an approved decision can be written as a
-   page (after confirmation) and linked from the decision. Policy pages (safety stock, changeover matrix)
-   can be linked to the rows they document.
+   page (after confirmation) and linked from the decision. Policy pages (safety stock, changeover matrix,
+   a work center's breakdown procedure) can be linked to the rows they document.
    Done when: the page is created on qorren-dev with the decision's figures and references, and without
    Confluence connected the option is hidden, not broken.
 5. **Rovo agent and actions.** A `rovo:agent` with the ten actions in
@@ -289,8 +289,8 @@ Decisions made before building:
   order, the part and the production orders that need it ("Delayed"); a machine down shows the machine
   and the orders on it ("Down"); a quality hold shows the part and the orders that need it ("On hold"); a
   priority change shows the production order and the orders it pushes back ("Reprioritised"). Several
-  effects give several boxes. Policy pages show where they are linked: safety stock pages to parts,
-  changeover pages to machines ("Governed by").
+  effects give several boxes. Policy pages show where they are linked: safety stock pages to parts, and
+  to machines their work center's breakdown procedure, or without one its changeover page ("Governed by").
 - **The same Jira and decision side for every disruption:** its Jira issue, the action issues with their
   assignees, the decision record page and the person who decided.
 - **Honest lines.** A line is solid ("From Teamwork Graph") only when Teamwork Graph returned that link;
