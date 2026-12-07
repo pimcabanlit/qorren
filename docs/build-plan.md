@@ -423,20 +423,20 @@ maintenance request to an approved decision, back to that request, and closes on
 when they approved: the context, not the ranking alone, is why they can approve with confidence.
 
 Decided with Pim on Dec 7: the walkthrough is told in five stages, each named in the narration and as a
-caption on its first shot. The app's side menu says Overview, Analyze, Knowledge and Decide, so the caption is
-what ties a stage to the screens. The fifth stage was first called Learn; it is Remember, because Qorren keeps
-the decision and brings it back for the next similar case, and records no outcome and trains no model.
+caption on its first shot, with Pim's narration in the script. The app's side menu says Overview, Analyze,
+Knowledge and Decide, so the caption is what ties a stage to the screens. Learn means Qorren keeps the decision,
+its reason and its follow-up actions and brings them back in Similar Cases for the next similar disruption; it
+records no outcome and trains no model. The question-card scene is out. The script's new times run from 0:45 to
+4:00 for the stages, then the recap; the shot list below still has the older times until the opening and the
+request scene are retimed.
 
-| Stage | Shots | What happens |
+| Stage | Script scenes | What happens |
 | --- | --- | --- |
-| Capture | 0:50–1:30 | The planner agent reads the breakdown request and fills in Qorren's form; the planner checks it and records the disruption |
-| Assess | 1:45–2:00 | Qorren finds the affected orders, their customers, operations and due dates, and every figure opens the rows behind it |
-| Evaluate | 2:00–2:50 | The scheduling engine, not AI, works out the alternative schedules, its validator checks the hard constraints, the options are ranked, and the planner tests their own ideas |
-| Decide | 2:50–4:15 | The planner reviews similar past decisions, the connected Jira and Confluence context and Rovo's second opinion, then approves an option |
-| Remember | 4:15–4:25 | Qorren records the decision and its reason, links the follow-up actions in Jira and Confluence, and brings the case back when a similar disruption happens |
-
-The 1:30–1:45 question cards come between Capture and Assess, and the 4:25–4:45 recap closes the video after
-Remember.
+| Capture | 2 (0:45–1:05) | The planner agent reads the breakdown request and fills in Qorren's form; the planner checks it and records the disruption |
+| Assess | 3 (1:05–1:25) | Qorren finds the affected orders, their customers, operations and due dates, and every figure opens the rows behind it |
+| Evaluate | 4–5 (1:25–2:15) | The scheduling engine, not AI, works out the alternative schedules, its validator checks the hard constraints, the options are ranked, and the planner tests their own ideas |
+| Decide | 6–9 (2:15–3:45) | The planner reviews similar past decisions, the connected Jira and Confluence context and Rovo's second opinion, then approves an option |
+| Learn | 10 (3:45–4:00) | Qorren records the decision and its reason, links the follow-up actions in Jira and Confluence, and brings the case back when a similar disruption happens |
 
 | Time | Shot | What it proves |
 | --- | --- | --- |
