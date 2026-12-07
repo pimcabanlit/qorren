@@ -400,7 +400,7 @@ breakdown that starts as a Jira Service Management request. Decided on Nov 30: t
 engine with the sample plant, is the Claude doc [Qorren final demo case](https://claude.ai/artifact/RFbc5jij3oEASmRsPP4kLs)
 (MO-1003 is the order to follow, three past cases, a breakdown procedure page for WC-ASM). Also on Nov 30, Pim asked
 for a scene that shows the questions Qorren can answer: it comes at 1:30, once the disruption is recorded, paid for
-with 5 seconds from the agent's scene and 5 from Custom Scenario, and the later scenes open on those questions.
+with 5 seconds from the agent's scene and 5 from Custom Scenario, and the later scenes open on those questions (dropped on Dec 7).
 
 The opening is narrated, about 140 words in 50 seconds, in this spirit (the words can change; the order
 should not):
@@ -426,32 +426,31 @@ Decided with Pim on Dec 7: the walkthrough is told in five stages, each named in
 caption on its first shot, with Pim's narration in the script. The app's side menu says Overview, Analyze,
 Knowledge and Decide, so the caption is what ties a stage to the screens. Learn means Qorren keeps the decision,
 its reason and its follow-up actions and brings them back in Similar Cases for the next similar disruption; it
-records no outcome and trains no model. The question-card scene is out. The script's new times run from 0:45 to
-4:00 for the stages, then the recap; the shot list below still has the older times until the opening and the
-request scene are retimed.
+records no outcome and trains no model. The question-card scene is out. Also on Dec 7, Pim asked for Jira Service
+Management to be named and for how Qorren extends it: the request scene (0:50–1:10) names it and closes on the
+positioning line, and the stages run from 1:10 to 4:25, then the recap.
 
 | Stage | Script scenes | What happens |
 | --- | --- | --- |
-| Capture | 2 (0:45–1:05) | The planner agent reads the breakdown request and fills in Qorren's form; the planner checks it and records the disruption |
-| Assess | 3 (1:05–1:25) | Qorren finds the affected orders, their customers, operations and due dates, and every figure opens the rows behind it |
-| Evaluate | 4–5 (1:25–2:15) | The scheduling engine, not AI, works out the alternative schedules, its validator checks the hard constraints, the options are ranked, and the planner tests their own ideas |
-| Decide | 6–9 (2:15–3:45) | The planner reviews similar past decisions, the connected Jira and Confluence context and Rovo's second opinion, then approves an option |
-| Learn | 10 (3:45–4:00) | Qorren records the decision and its reason, links the follow-up actions in Jira and Confluence, and brings the case back when a similar disruption happens |
+| Capture | 2 (1:10–1:30) | The planner agent reads the breakdown request and fills in Qorren's form; the planner checks it and records the disruption |
+| Assess | 3 (1:30–1:50) | Qorren finds the affected orders, their customers, operations and due dates, and every figure opens the rows behind it |
+| Evaluate | 4–5 (1:50–2:40) | The scheduling engine, not AI, works out the alternative schedules, its validator checks the hard constraints, the options are ranked, and the planner tests their own ideas |
+| Decide | 6–9 (2:40–4:10) | The planner reviews similar past decisions, the connected Jira and Confluence context and Rovo's second opinion, then approves an option |
+| Learn | 10 (4:10–4:25) | Qorren records the decision and its reason, links the follow-up actions in Jira and Confluence, and brings the case back when a similar disruption happens |
 
 | Time | Shot | What it proves |
 | --- | --- | --- |
 | 0:00–0:50 | The narrated opening. The "machine goes down" cut is the maintenance request arriving in the Plant maintenance queue of Jira Service Management. Graphics to be worked out | A real, everyday planning problem that needs connected context |
-| 0:50–1:10 | The maintenance portal's "Report a maintenance issue": ASM-02 down with a spindle fault on Dec 9 from 10:00, back by 18:00 (an 8-hour repair). It becomes a request (PM-1 on the demo site) | Qorren meets disruptions where they are reported |
+| 0:50–1:10 | The maintenance portal's "Report a maintenance issue": ASM-02 down with a spindle fault on Dec 9 from 10:00, back by 18:00 (an 8-hour repair). It becomes a request (PM-1 on the demo site) in Jira Service Management. Closes on the positioning line: "Jira Service Management tells you a machine is down. Qorren tells you what that does to your orders, and what to do about it." | Qorren meets disruptions where they are reported, and extends Jira Service Management from the machine to the orders |
 | 1:10–1:30 | On the request, Agents › Qorren planner: "Record this disruption in Qorren." The agent reads the request and returns Qorren's form filled in (ASM-02, down Dec 9 10:00, back 18:00, the request's key); it saves nothing. The planner checks it in the "Record disruption" dialog and clicks Record disruption | A Rovo agent with actions; the agent proposes, the planner records |
-| 1:30–1:45 | What can Qorren answer? The disruption opens on its Disruption Issue section (what happened, in boxes, and the three steps from disruption to decision), then a question card appears beside each section of the side menu: Affected orders, "Which orders does this hit?"; Scenario Analysis, "What are my options?"; Custom Scenario, "Will my own idea work?"; Similar Cases, "Has this happened before?"; Related work, "What else is going on?"; Agent's work, "Can I check the AI's reasoning?"; Final approval, "What happens when I approve?". The cards are added in the edit; each later shot up to Final approval opens on its question as a caption for about two seconds | The questions a planner would chase across tools are answered in one place, each from a named source |
-| 1:45–2:00 | Affected orders: five orders for four customers. Open MO-1003's working: it was already running on ASM-02 at 10:00, so it can't simply move | From a machine to the orders that depend on it |
-| 2:00–2:30 | Scenario Analysis: the original plan infeasible (five jobs on ASM-02 clash with the repair), the four options in plain words, the recommended option (Move to other machines) as the "Initial Insight" card at the top, ranked first in the table (1 order late by 35 minutes, against 2 late by 205 for Keep the sequence); the Rank tooltip. Clicking it opens its schedule before and after: MO-1009, MO-1008 and MO-1011 move to ASM-01, MO-1020 moves to ASM-02 to make room, and MO-1003 pauses for the repair | The deterministic engine and its validator decide feasibility and rank |
-| 2:30–2:50 | Custom Scenario: MO-1009's assembly moved to MAS-01, Line B's idle motor bench, comes back "Can't run" (MAS-01 is not listed as able to run it); moved to ASM-01 it can run, ranks second and is marked New. (Moving it onto ASM-02 during the breakdown can run: the engine waits for the repair, so it doesn't make the point) | The planner explores; only the validator calls a schedule feasible |
-| 2:50–3:05 | Similar Cases: three past cases on Dec 8, approved on purpose before recording, closest first: ASM-02 (same machine), ASM-01 (same work center, WC-ASM) and CNC-01 (same kind of disruption), each with what was chosen, the figures then, the reason and its actions' status, one CNC-01 follow-up still open | Memory of past decisions, matched by code |
-| 3:05–3:20 | Related work as a diagram: ASM-02 Down, governed by the WC-ASM breakdown procedure in Confluence with its writer, the orders at risk, and from Teamwork Graph the older vibration report and an open bearing work item on ASM-02, linked to the request, with their assignees | Teamwork Graph context at the moment of decision |
-| 3:20–3:50 | Ask Rovo for a second opinion before approving: which orders still end up late and for which customer, what was decided the last times and whether the follow-ups got done, earlier warning signs in Jira, and what the breakdown procedure says (a Confluence excerpt); then save it as notes. It notices ASM-02 has stopped three times in under three weeks. Then Agent's work: "Every number checked" and "Where each number came from" | The agent investigates across siloed sources, explains and is checked |
-| 3:50–4:15 | "Review and approve" opens Final approval, the last section of the side menu, with its list of steps: Approve this option; Qorren drafts the actions; owners and due dates; confirm; the Jira work items appear, with Jira's flag | Human approval before any Jira or Confluence write |
-| 4:15–4:25 | Back on the request: the six action issues linked to it, then a quick cut to the decision record page in Confluence, and Related work again with the actions, the record and who approved | The loop closes on the original request |
+| 1:30–1:50 | Affected orders: five orders for four customers. Open MO-1003's working: it was already running on ASM-02 at 10:00, so it can't simply move | From a machine to the orders that depend on it |
+| 1:50–2:20 | Scenario Analysis: the original plan infeasible (five jobs on ASM-02 clash with the repair), the four options in plain words, the recommended option (Move to other machines) as the "Initial Insight" card at the top, ranked first in the table (1 order late by 35 minutes, against 2 late by 205 for Keep the sequence); the Rank tooltip. Clicking it opens its schedule before and after: MO-1009, MO-1008 and MO-1011 move to ASM-01, MO-1020 moves to ASM-02 to make room, and MO-1003 pauses for the repair | The deterministic engine and its validator decide feasibility and rank |
+| 2:20–2:40 | Custom Scenario: MO-1009's assembly moved to MAS-01, Line B's idle motor bench, comes back "Can't run" (MAS-01 is not listed as able to run it); moved to ASM-01 it can run, ranks second and is marked New. (Moving it onto ASM-02 during the breakdown can run: the engine waits for the repair, so it doesn't make the point) | The planner explores; only the validator calls a schedule feasible |
+| 2:40–2:55 | Similar Cases: three past cases on Dec 8, approved on purpose before recording, closest first: ASM-02 (same machine), ASM-01 (same work center, WC-ASM) and CNC-01 (same kind of disruption), each with what was chosen, the figures then, the reason and its actions' status, one CNC-01 follow-up still open | Memory of past decisions, matched by code |
+| 2:55–3:10 | Related work as a diagram: ASM-02 Down, governed by the WC-ASM breakdown procedure in Confluence with its writer, the orders at risk, and from Teamwork Graph the older vibration report and an open bearing work item on ASM-02, linked to the request, with their assignees | Teamwork Graph context at the moment of decision |
+| 3:10–3:40 | Ask Rovo for a second opinion before approving: which orders still end up late and for which customer, what was decided the last times and whether the follow-ups got done, earlier warning signs in Jira, and what the breakdown procedure says (a Confluence excerpt); then save it as notes. It notices ASM-02 has stopped three times in under three weeks. Then Agent's work: "Every number checked" and "Where each number came from" | The agent investigates across siloed sources, explains and is checked |
+| 3:40–4:10 | "Review and approve" opens Final approval, the last section of the side menu, with its list of steps: Approve this option; Qorren drafts the actions; owners and due dates; confirm; the Jira work items appear, with Jira's flag | Human approval before any Jira or Confluence write |
+| 4:10–4:25 | Back on the request: the six action issues linked to it, then a quick cut to the decision record page in Confluence, and Related work again with the actions, the record and who approved | The loop closes on the original request |
 | 4:25–4:45 | What the planner knew: a recap built from the walkthrough's own screens, five cards gathering around the Approve this option button. Orders at stake (the engine), Last time (Similar Cases), The warning signs (Teamwork Graph), The rules (Confluence), The reasoning, checked (Agent's work). Narration: "Look at what the planner had when they clicked Approve. Not just an answer: the orders at stake, what happened last time, the warning signs nobody connected, the rules that apply, and reasoning they could check. That's the difference between a guess and a decision you can stand behind." | Build with context, ship with confidence: the confidence comes from connected context at the moment of decision, answering the opening's "It's all there, just not connected" |
 | 4:45–4:50 | End card: "Qorren. Context in, confidence out." | |
 
@@ -459,12 +458,12 @@ Before recording (the script's checklist and the final demo case have the rest):
 on purpose, the older vibration request and the bearing work item linked to the walkthrough's request, the
 WC-ASM breakdown procedure linked to a Confluence page on the admin page, and the
 agent named "Qorren planner" in the request's Agents list (on Nov 16 it still showed its Phase 1 name,
-"Qorren (spike)"), a still of each recap screen captured during the take for the closing cards, and a clean still of the Disruption Issue
-section with the side menu unfolded for the question cards.
+"Qorren (spike)"), and a still of each recap screen captured during the take for the closing cards.
 
 The positioning line "Jira Service Management tells you a machine is down. Qorren tells you what that does
-to your orders, and what to do about it" left the video on Nov 16 to make room for the recap. It stays in
-the written submission, next to Atlassian's own manufacturing offer (`docs/concept.md`).
+to your orders, and what to do about it" left the video on Nov 16 to make room for the recap, and came back on
+Dec 7 at the end of the request scene. It stays in the written submission too, next to Atlassian's own
+manufacturing offer (`docs/concept.md`).
 
 Rules for the video: no copyrighted music, no real company names or logos, fictional plant data only,
 readable text at 1080p, captions on.
