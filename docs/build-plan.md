@@ -422,6 +422,22 @@ from SUP-CAST. The walkthrough then takes the machine that went down, ASM-02 (As
 maintenance request to an approved decision, back to that request, and closes on what the planner knew
 when they approved: the context, not the ranking alone, is why they can approve with confidence.
 
+Decided with Pim on Dec 7: the walkthrough is told in five stages, each named in the narration and as a
+caption on its first shot. The app's side menu says Overview, Analyze, Knowledge and Decide, so the caption is
+what ties a stage to the screens. The fifth stage was first called Learn; it is Remember, because Qorren keeps
+the decision and brings it back for the next similar case, and records no outcome and trains no model.
+
+| Stage | Shots | What happens |
+| --- | --- | --- |
+| Capture | 0:50–1:30 | The planner agent reads the breakdown request and fills in Qorren's form; the planner checks it and records the disruption |
+| Assess | 1:45–2:00 | Qorren finds the affected orders, their customers, operations and due dates, and every figure opens the rows behind it |
+| Evaluate | 2:00–2:50 | The scheduling engine, not AI, works out the alternative schedules, its validator checks the hard constraints, the options are ranked, and the planner tests their own ideas |
+| Decide | 2:50–4:15 | The planner reviews similar past decisions, the connected Jira and Confluence context and Rovo's second opinion, then approves an option |
+| Remember | 4:15–4:25 | Qorren records the decision and its reason, links the follow-up actions in Jira and Confluence, and brings the case back when a similar disruption happens |
+
+The 1:30–1:45 question cards come between Capture and Assess, and the 4:25–4:45 recap closes the video after
+Remember.
+
 | Time | Shot | What it proves |
 | --- | --- | --- |
 | 0:00–0:50 | The narrated opening. The "machine goes down" cut is the maintenance request arriving in the Plant maintenance queue of Jira Service Management. Graphics to be worked out | A real, everyday planning problem that needs connected context |
