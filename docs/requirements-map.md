@@ -30,7 +30,7 @@ the authority; this is a working summary.
 | Built on Atlassian Forge | Implemented | Forge app `qorren`, registered and scaffolded in `app/` on Nov 15; the Phase 1 manifest (global page, admin page, Forge SQL, lifecycle trigger, queue consumer) passes `forge lint`, was deployed to development and installed on qorren-dev on Nov 15, and the install created all 58 tables ([forge-setup.md](forge-setup.md), Verified) | 1 |
 | Integrates with at least one Atlassian product or capability | In progress | Jira (required product, with a global page and an admin page; Phase 4 built the project setup, the disruption and action issues created after the planner confirms, and a `jira:issuePanel`), Confluence (optional, declared in `app.compatibility`; Phase 4 built decision record pages and policy page links), Rovo agent and actions, Teamwork Graph API. The Phase 4 Jira and Confluence work runs on the demo site (version 4.2.0) | 1–4 |
 | Fits a category | In progress | Apps for Specialized Industries: manufacturing planners get the context to respond to disruptions ([concept.md](concept.md)) | — |
-| Installs in a judge's test environment through an installation link | Not started | Production deploy plus the sharing link; fresh-install test on a clean site | 5 |
+| Installs in a judge's test environment through an installation link | Implemented | Production 2.0.0 deployed and shared with anyone on Dec 14; the production install on qorren-dev ran the judges' steps end to end ([forge-setup.md](forge-setup.md), Verified) | 5 |
 | Runs consistently and works as shown in the video and description | Not started | Fresh-install test; every screen has empty, loading and error states; no hard-coded demo paths | 5 |
 | New project (or rebuilt in Forge after Oct 27) with a manifest and at least one Forge module | Implemented | Created Nov 15, after the submission period opened. The manifest has `jira:globalPage`, `jira:adminPage`, `sql`, `trigger` and `consumer` modules, deployed and installed on qorren-dev on Nov 15 | 1 |
 | Authorized use of any third-party SDKs, APIs or data | Implemented | No third-party APIs or data. The sample plant is fictional and written for Qorren | — |
@@ -45,8 +45,8 @@ the authority; this is a working summary.
 | Video public on YouTube, linked on the form | Not started | | 6 |
 | No third-party trademarks, copyrighted music or other material without permission | Not started | No music or only licensed music; fictional plant, products and suppliers | 6 |
 | Original work, solely owned | Implemented | Written for this project; all rights reserved, no licence granted | — |
-| Installation link for judges | Not started | Developer console > Distribution > Sharing, from `production` | 5 |
-| Instructions for every configuration step and integration | Not started | Setup: install, connect Confluence, activate Rovo, run the admin setup, load the sample plant. Tested on a clean site | 5 |
+| Installation link for judges | Implemented | Developer console > Distribution > Sharing with anyone, from `production` (Dec 14), with `PRIVACY.md` as the privacy policy | 5 |
+| Instructions for every configuration step and integration | Implemented | Install, connect Confluence, Rovo (optional, and how to turn it on), the admin page's Get started steps, the sample plant, then a disruption to the decision record; tested on the clean production install on Dec 14 | 5 |
 | Text description of features and functionality | Not started | From [concept.md](concept.md) and [architecture.md](architecture.md) | 6 |
 | Explanation of how it meets the main technology requirement | Not started | Forge app with Jira, Confluence, Rovo and Teamwork Graph, each with where to see it | 6 |
 | Category and bonus prizes selected, with a write-up per bonus prize | Not started | See below | 6 |
