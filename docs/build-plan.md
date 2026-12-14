@@ -472,15 +472,17 @@ readable text at 1080p, captions on.
 
 - [x] Installation link for judges, made with "Start sharing your app" from the production environment
 - [x] Setup instructions tested on a clean site (Phase 5, task 1)
-- [ ] Demo video under 5 minutes, public on YouTube, showing every bonus prize feature claimed
-- [ ] Category named: Apps for Specialized Industries
-- [ ] Bonus prizes selected, each with a short write-up and where to see it: Best Agents, Best apps with
-      Teamwork Graph (and Best app with Atlassian MCP only if built)
-- [ ] Explanation of how Qorren meets the "Forge app plus an Atlassian product" requirement
-- [ ] Text description of the features and functionality, in English
+- [x] Demo video under 5 minutes, public on YouTube, showing every bonus prize feature claimed
+      (4:59, https://youtu.be/TouxYtRoxc4)
+- [x] Category named: Apps for Specialized Industries
+- [x] Bonus prize selected: Best Agents. The form takes one bonus prize and asks for no separate write-up,
+      so Best apps with Teamwork Graph was not entered; Atlassian MCP was not built
+- [x] Explanation of how Qorren meets the "Forge app plus an Atlassian product" requirement
+- [x] Text description of the features and functionality, in English
 - [x] Setup instructions covering every configuration step and integration a judge must set up
       (Rovo activation, Confluence connection, Jira setup step, sample plant)
-- [ ] Video and materials free of third-party trademarks and copyrighted music
-- [ ] Repository and docs true to what was built ([requirements-map.md](requirements-map.md) up to date)
+- [x] Video and materials free of third-party trademarks and copyrighted music
+- [x] Repository and docs true to what was built ([requirements-map.md](requirements-map.md) up to date)
 - [ ] The app stays installed and working until judging ends on Feb 3, 2027; no breaking deploys before then
-- [ ] Devpost form complete before Tue Dec 22, 12:00 PM Pacific (target Mon Dec 21)
+- [x] Devpost form complete before Tue Dec 22, 12:00 PM Pacific (target Mon Dec 21): submitted Mon Dec 14
+      (Manila); it can still be edited until the deadline
