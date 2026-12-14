@@ -470,15 +470,15 @@ readable text at 1080p, captions on.
 
 ## Submission checklist
 
-- [ ] Installation link for judges, made with "Start sharing your app" from the production environment
-- [ ] Setup instructions tested on a clean site (Phase 5, task 1)
+- [x] Installation link for judges, made with "Start sharing your app" from the production environment
+- [x] Setup instructions tested on a clean site (Phase 5, task 1)
 - [ ] Demo video under 5 minutes, public on YouTube, showing every bonus prize feature claimed
 - [ ] Category named: Apps for Specialized Industries
 - [ ] Bonus prizes selected, each with a short write-up and where to see it: Best Agents, Best apps with
       Teamwork Graph (and Best app with Atlassian MCP only if built)
 - [ ] Explanation of how Qorren meets the "Forge app plus an Atlassian product" requirement
 - [ ] Text description of the features and functionality, in English
-- [ ] Setup instructions covering every configuration step and integration a judge must set up
+- [x] Setup instructions covering every configuration step and integration a judge must set up
       (Rovo activation, Confluence connection, Jira setup step, sample plant)
 - [ ] Video and materials free of third-party trademarks and copyrighted music
 - [ ] Repository and docs true to what was built ([requirements-map.md](requirements-map.md) up to date)
