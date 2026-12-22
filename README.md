@@ -17,7 +17,7 @@ the rows behind it, so it can be checked by hand.
 [Privacy](PRIVACY.md)
 
 [![CI](https://github.com/pimcabanlit/qorren/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/pimcabanlit/qorren/actions/workflows/ci.yml)
-[![Atlassian Forge: production 2.0.0](https://img.shields.io/badge/Atlassian%20Forge-production%202.0.0-0052CC)](#how-its-built)
+[![Atlassian Forge: production 2.1.0](https://img.shields.io/badge/Atlassian%20Forge-production%202.1.0-0052CC)](#how-its-built)
 [![Rovo agent: 10 actions](https://img.shields.io/badge/Rovo%20agent-10%20actions-6554C0)](#the-qorren-planner-agent)
 [![Teamwork Graph: read as the user](https://img.shields.io/badge/Teamwork%20Graph-read%20as%20the%20user-1868DB)](#how-jira-confluence-and-teamwork-graph-are-used)
 [![Codegeist: Apps for Specialized Industries](https://img.shields.io/badge/Codegeist-Apps%20for%20Specialized%20Industries-172B4D)](https://codegeist2026.devpost.com)
