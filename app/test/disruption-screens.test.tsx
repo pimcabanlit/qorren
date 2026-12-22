@@ -211,6 +211,8 @@ const choose = (r: ReactTestRenderer, inputId: string, value: string) =>
 const flush = () => act(async () => {});
 /** Final approval's choice of options, its rows, and which rows are highlighted as chosen. */
 const choiceList = () => renderer.root.find((n) => n.props.testId === 'qorren-choices' && is(n, 'Box'));
+/** The column names' band above the rows. */
+const choiceHead = () => choiceList().find((n) => is(n, 'Box') && n.props.xcss?.backgroundColor === 'elevation.surface.sunken');
 const choiceRows = () => choiceList().findAll((n) => n.props.testId === 'qorren-choice' && is(n, 'Box'));
 const chosenRows = () => choiceRows().flatMap((r, i) => (r.props.xcss.backgroundColor === 'color.background.selected' ? [i] : []));
 const rowsOf = (label: string) => renderer.root.find((n) => is(n, 'DynamicTable') && n.props.label === label).findAll((n) => is(n, 'row')).map((r) => textOf(r).replace(/\s+/g, ' ').trim());
@@ -1164,7 +1166,7 @@ describe('the decision and its Jira actions', () => {
     const radios = choice.findAll((n) => is(n, 'Radio'));
     expect(radios.map((r) => `${r.props.label}${r.props.isChecked ? ' (chosen)' : ''}`)).toEqual(['Earliest due date first (chosen)', 'Keep the sequence']);
     expect(radios.every((r) => r.props.name === 'qorren-decide-option')).toBe(true);
-    expect(textOf(choice.children[0] as ReactTestInstance).replace(/\s+/g, ' ').trim()).toBe('Option Rank Late orders Total lateness Below safety stock Operations moved');
+    expect(textOf(choiceHead()).replace(/\s+/g, ' ').trim()).toBe('Option Rank Late orders Total lateness Below safety stock Operations moved');
     expect(choiceRows().map((r) => textOf(r).replace(/\s+/g, ' ').trim())).toEqual(['Recommended 1 0 0 min 0 2', '2 1 120 min 2 1']);
     expect(chosenRows()).toEqual([0]);
     // Every row is the same height, so five fill the list exactly; two options don't scroll.
@@ -1221,9 +1223,19 @@ describe('the decision and its Jira actions', () => {
     expect(scroller.props.xcss.maxHeight).toBe(`${5 * 48}px`);
     expect(scroller.findAll((n) => n.props.testId === 'qorren-choice' && is(n, 'Box'))).toHaveLength(7);
     expect(textOf(scroller)).not.toContain('Late orders');
-    const head = choiceList().children[0] as ReactTestInstance;
+    const head = choiceHead();
+    expect(textOf(head)).toContain('Late orders');
     expect(head.findAll((n) => is(n, 'Box') && n.props.xcss?.width === '15px')).toHaveLength(1);
     expect(button(renderer, 'Approve this option')).toBeDefined();
+  });
+
+  it('keeps the width its columns need and scrolls sideways in a narrow space, so no name runs into the next row', async () => {
+    await open(COMPUTED);
+    expect(choiceList().props.xcss.overflowX).toBe('auto');
+    // The column names and the rows scroll together, inside one box that never gets narrower than its columns.
+    const inner = choiceList().find((n) => is(n, 'Box') && n.props.xcss?.minWidth === '800px');
+    expect(textOf(inner)).toContain('Late orders');
+    expect(inner.findAll((n) => n.props.testId === 'qorren-choice' && is(n, 'Box'))).toHaveLength(choiceRows().length);
   });
 
   it('asks for a reason before approving another option or rejecting, and sends none without one', async () => {

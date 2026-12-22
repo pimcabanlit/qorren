@@ -372,6 +372,11 @@ const rankColumn = xcss({ width: '48px' });
 // The option takes the space the other columns leave, whatever its text: from a width of 0, not from its
 // text's width, which would squeeze the figures' columns on a row with a long change.
 const optionColumn = xcss({ flexGrow: 1, width: '0px', minWidth: '0px' });
+// The rows have a fixed height, so a name that wraps runs into the next row. The list keeps the width its
+// longest option name, the "Recommended" tag and the figures need, and scrolls sideways in a narrower
+// space, such as a 1280px screen with the side menu open.
+const choicesScroll = xcss({ overflowX: 'auto' });
+const choicesWidth = xcss({ minWidth: '800px' });
 
 /** Rows shown before the list scrolls: the best ranked five. */
 export const CHOICES_SHOWN = 5;
@@ -460,24 +465,26 @@ const ChoiceList = ({ choices, recommendedId, chosenId, onChoose }: { choices: S
     );
   });
   return (
-    <Box testId="qorren-choices">
-      <Box xcss={headBand}>
-        <Inline alignBlock="center">
-          <Box xcss={optionColumn}>
-            <ColumnName name="Option" hint={undefined} />
-          </Box>
-          <Box xcss={rankColumn}>
-            <ColumnName name="Rank" hint={RANK_COLUMN_HINT} />
-          </Box>
-          {CHOICE_COLUMNS.map(({ name, width }) => (
-            <Box key={name} xcss={width}>
-              <ColumnName name={kpiLabel(name)} hint={KPI_HINTS[name]} end />
+    <Box testId="qorren-choices" xcss={choicesScroll}>
+      <Box xcss={choicesWidth}>
+        <Box xcss={headBand}>
+          <Inline alignBlock="center">
+            <Box xcss={optionColumn}>
+              <ColumnName name="Option" hint={undefined} />
             </Box>
-          ))}
-          {scrolls ? <Box xcss={scrollBarSpace} /> : null}
-        </Inline>
+            <Box xcss={rankColumn}>
+              <ColumnName name="Rank" hint={RANK_COLUMN_HINT} />
+            </Box>
+            {CHOICE_COLUMNS.map(({ name, width }) => (
+              <Box key={name} xcss={width}>
+                <ColumnName name={kpiLabel(name)} hint={KPI_HINTS[name]} end />
+              </Box>
+            ))}
+            {scrolls ? <Box xcss={scrollBarSpace} /> : null}
+          </Inline>
+        </Box>
+        {scrolls ? <Box xcss={scrollRows}>{rows}</Box> : rows}
       </Box>
-      {scrolls ? <Box xcss={scrollRows}>{rows}</Box> : rows}
     </Box>
   );
 };
